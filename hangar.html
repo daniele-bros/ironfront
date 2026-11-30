@@ -261,6 +261,861 @@ const MODELS={};
 
 </script>
 <script>
+/* ===== Iron Hangar historically-shaped tank models ===== */
+const TIRE=[.09,.09,.09], HUB=[.28,.28,.26], RIM=[.18,.18,.17], RUST=[.35,.22,.14];
+const WOOD=[.32,.24,.14], CANVAS=[.30,.28,.20], LIGHT=[.7,.68,.55], GLASS=[.2,.25,.28];
+
+function histPaint(t){
+  const n=t.natCode, tier=t.tierN||5, id=t.id||'';
+  const P={
+    de_grey:[[.34,.35,.33],[.24,.25,.24],[.42,.40,.34]],
+    de_gelb:[[.62,.52,.30],[.54,.46,.28],[.50,.44,.26]],
+    nato:[[.30,.34,.24],[.22,.26,.18],[.38,.34,.22]],
+    su:[[.30,.38,.22],[.22,.28,.16],[.40,.36,.20]],
+    us:[[.30,.34,.20],[.22,.24,.14],[.38,.36,.22]],
+    uk:[[.28,.32,.20],[.20,.24,.14],[.36,.32,.20]],
+    fr:[[.34,.36,.24],[.24,.26,.16],[.42,.38,.22]],
+    jp:[[.44,.40,.26],[.32,.28,.16],[.28,.32,.18]],
+    cn:[[.32,.38,.22],[.22,.28,.15],[.40,.36,.20]],
+    se:[[.26,.34,.22],[.18,.24,.16],[.36,.32,.20]],
+    it:[[.34,.38,.26],[.24,.28,.18],[.42,.36,.22]],
+    pl:[[.30,.36,.22],[.22,.26,.16],[.38,.34,.20]],
+    cz:[[.32,.36,.24],[.22,.26,.16],[.40,.34,.20]],
+    ne:[[.46,.50,.40],[.24,.28,.22],[.72,.60,.32]],
+    au:[[.30,.34,.20],[.22,.24,.14],[.38,.36,.22]],
+    fi:[[.30,.34,.20],[.22,.26,.14],[.40,.36,.22]],
+    il:[[.42,.40,.28],[.30,.28,.18],[.36,.34,.22]],
+    kr:[[.30,.34,.20],[.22,.24,.14],[.38,.36,.22]],
+    ch:[[.34,.36,.28],[.24,.26,.20],[.40,.38,.24]],
+    ua:[[.30,.36,.22],[.22,.26,.16],[.38,.34,.20]],
+    hy:[[.36,.36,.32],[.24,.24,.22],[.48,.44,.32]],
+    ax:[[.42,.28,.16],[.22,.18,.14],[.55,.40,.20]]
+  };
+  let key=n;
+  if(n==='de'){
+    const early=/^pz[123]|pz38|hetzer|nbFz|bison/.test(id);
+    key=(early||tier<=3)?'de_grey':'de_gelb';
+  }
+  const modern=/leopard 2|leo2|abrams|m1a|challenger|leclerc|merkava|t-90|t-80|t-72|k2 |armata|kf51|type 10|type 90|type 99|ariete|oplot|t-84|leo_/;
+  if(tier>=11||modern.test((t.name||'')+' '+(t.id||'')))key='nato';
+  const camo=P[key]||P[n]||P.us;
+  let pat=0;
+  if(n==='ne'&&key!=='nato')pat=5;
+  return {camo,pat};
+}
+function makeCamo(pal,pat,seed){
+  const C=pal,s=seed||1;
+  return p=>{
+    const [x,y,z]=p;let c;
+    switch(pat){
+      case 1:{const n=fbm(x*.42+y*.31+3,z*.42-y*.27,s,3);c=n>.62?C[1]:n<.32?C[2]:C[0];break}
+      case 2:{const v=sin((z*.9+y*1.3+x*.25)+vnoise(x*.5,z*.5,s)*2.4);c=v>.4?C[1]:(C[2]&&v<-.75?C[2]:C[0]);break}
+      case 3:{const n=fbm(x*.55+5,z*.55+y*.4,s,3);c=n>.62?C[1]:(C[2]&&abs(sin(z*.7+y*1.1+x*.3))<.07?C[2]:C[0]);break}
+      case 5:{const n=fbm(x*.35+2,z*.35,s,3);const stripe=abs(sin(z*.55+y*.8))<.16;c=stripe?C[2]:n>.55?C[1]:C[0];break}
+      default:c=C[0];
+    }
+    const k=.93+.1*vnoise(x*2.1+y,z*2.1,s+7);
+    return [c[0]*k,c[1]*k,c[2]*k];
+  };
+}
+function shade(fn,k){return p=>{const c=fn(p);return [c[0]*k,c[1]*k,c[2]*k]}}
+
+function addWheel(mb,x,y,z,r,hw,tire,hub){
+  mb.cylX(x-hw,x+hw,y,z,r,12,tire||TIRE);
+  mb.cylX(x-hw*.35,x+hw*1.08,y,z,r*.58,10,hub||HUB);
+  mb.cylX(x+hw*.55,x+hw*1.15,y,z,r*.2,8,STEEL);
+  // rim lip
+  mb.cylX(x-hw,x-hw*.7,y,z,r*.92,12,RIM);
+}
+function addSprocket(mb,x,y,z,r,hw){
+  mb.cylX(x-hw,x+hw,y,z,r*.72,12,STEEL);
+  mb.cylX(x-hw*.5,x+hw*.5,y,z,r*.28,8,HUB);
+  const teeth=12;
+  for(let i=0;i<teeth;i++){
+    const a=i/teeth*PI*2,ca=cos(a),sa=sin(a);
+    const py=y+sa*r*.82,pz=z+ca*r*.82;
+    mb.box(x-hw*.7,py-.07,pz-.06,x+hw*.7,py+.07,pz+.06,STEEL);
+  }
+}
+function addTrackLoop(mb,x0,x1,zF,zR,y0,y1,rF,rR,col){
+  const xa=min(x0,x1),xb=max(x0,x1);
+  mb.box(xa,y0,zR+rR*.4,xb,y0+.11,zF-rF*.4,col);
+  mb.box(xa,y1-.1,zR+rR*.4,xb,y1+.02,zF-rF*.4,col);
+  const cF=zF-rF,cR=zR+rR,segs=7;
+  for(let i=0;i<segs;i++){
+    const a0=-PI/2+i/segs*PI,a1=-PI/2+(i+1)/segs*PI;
+    // front (idler) curve
+    const p0=[xa,y0+rF+sin(a0)*rF,cF+cos(a0)*rF],p1=[xb,y0+rF+sin(a0)*rF,cF+cos(a0)*rF];
+    const p2=[xb,y0+rF+sin(a1)*rF,cF+cos(a1)*rF],p3=[xa,y0+rF+sin(a1)*rF,cF+cos(a1)*rF];
+    mb.quad(p0,p1,p2,p3,col);
+    const b0=[xa,y0+rR+sin(a0)*rR,cR-cos(a0)*rR],b1=[xb,y0+rR+sin(a0)*rR,cR-cos(a0)*rR];
+    const b2=[xb,y0+rR+sin(a1)*rR,cR-cos(a1)*rR],b3=[xa,y0+rR+sin(a1)*rR,cR-cos(a1)*rR];
+    mb.quad(b0,b1,b2,b3,col);
+  }
+  // outer chevron links along the bottom
+  const span=zF-zR-rF-rR,n=max(8,floor(span/.32+0.5));
+  for(let i=0;i<n;i++){
+    const z=zR+rR+.1+(span-0.2)*i/n,zw=.1;
+    mb.box(xa-.01,y0+.01,z,xb+.01,y0+.08,z+zw,[.13,.13,.12]);
+  }
+}
+function addRunningGear(mb,s,camo){
+  const L=s.L,W=s.W,T=s.T||.7,trH=s.trH||1.0,style=s.gear||'torsion';
+  const zF=L/2-.15,zR=-L/2+.15;
+  for(const side of [-1,1]){
+    const xOut=side*(W/2),xIn=side*(W/2-T);
+    const xa=min(xIn,xOut),xb=max(xIn,xOut);
+    // track loop
+    const rId=style==='christie'?.42:style==='churchill'?.28:.36;
+    const rSp=style==='christie'?.38:style==='churchill'?.3:.4;
+    addTrackLoop(mb,xIn,xOut,zF,zR,.02,trH,rId,rSp,TRACK);
+    // sprocket rear, idler front (T-34/Christie also rear drive)
+    addSprocket(mb,side*(W/2-T*.5),rSp+.05,zR+rSp*.15,rSp,T*.28);
+    addWheel(mb,side*(W/2-T*.5),rId+.05,zF-rId*.15,rId,T*.24,TIRE,STEEL);
+    if(style==='interleaved'){
+      const n=s.wheels||8,r=s.wheelR||.40,y=r+.08;
+      const z0=-L/2+.95,z1=L/2-.85;
+      const xO=side*(W/2-T*.32),xI=side*(W/2-T*.78);
+      for(let i=0;i<n;i++)addWheel(mb,xO,y,z0+(z1-z0)*i/max(1,n-1),r,T*.2);
+      for(let i=0;i<n-1;i++)addWheel(mb,xI,y,z0+(z1-z0)*(i+.5)/max(1,n-1),r*.95,T*.18);
+    }else if(style==='christie'){
+      const n=s.wheels||5,r=s.wheelR||.52,y=r+.05;
+      const z0=-L/2+1.05,z1=L/2-.95;
+      for(let i=0;i<n;i++)addWheel(mb,side*(W/2-T*.45),y,z0+(z1-z0)*i/max(1,n-1),r,T*.28);
+    }else if(style==='bogie'){
+      const bog=s.bogies||3,r=s.wheelR||.32,y=r+.08;
+      const z0=-L/2+1.15,z1=L/2-1.05;
+      for(let b=0;b<bog;b++){
+        const zc=z0+(z1-z0)*(b+.5)/bog;
+        // bogie truck
+        mb.box(side*(W/2-T+.02)-side*.02,y+.18,zc-.42,side*(W/2-T*.15),y+.42,zc+.42,STEEL);
+        addWheel(mb,side*(W/2-T*.4),y,zc-.28,r,T*.2);
+        addWheel(mb,side*(W/2-T*.4),y,zc+.28,r,T*.2);
+      }
+      // return rollers
+      const rr=s.returns||3,ry=trH-.16;
+      for(let i=0;i<rr;i++)addWheel(mb,side*(W/2-T*.4),ry,z0+(z1-z0)*(i+.5)/rr,.11,T*.12,TIRE,STEEL);
+    }else if(style==='churchill'){
+      const n=s.wheels||11,r=s.wheelR||.2,y=r+.1;
+      const z0=-L/2+.7,z1=L/2-.65;
+      for(let i=0;i<n;i++)addWheel(mb,side*(W/2-T*.45),y,z0+(z1-z0)*i/max(1,n-1),r,T*.16);
+    }else{
+      // torsion / modern
+      const n=s.wheels||6,r=s.wheelR||.38,y=r+.06;
+      const z0=-L/2+1.0,z1=L/2-.9;
+      for(let i=0;i<n;i++)addWheel(mb,side*(W/2-T*.42),y,z0+(z1-z0)*i/max(1,n-1),r,T*.22);
+      const rr=s.returns==null?2:s.returns,ry=trH-.14;
+      for(let i=0;i<rr;i++)addWheel(mb,side*(W/2-T*.4),ry,z0+(z1-z0)*(i+1)/(rr+1),.12,T*.12,TIRE,STEEL);
+    }
+    // fenders / track guards along the top
+    if(s.fenders!==false){
+      mb.box(xa-.02,trH-.02,zR+.2,xb+.08,trH+.05,zF-.2,camo);
+    }
+  }
+  // lower hull between tracks
+  const wi=W/2-T-.02;
+  mb.box(-wi,.12,zR+.35,wi,trH*.92,zF-.35,shade(camo,.7));
+}
+function addSlopedHull(mb,s,camo,dark){
+  const L=s.L,W=s.W,H=s.H,T=s.T||.7,trH=s.trH||1.0;
+  const yb=trH*.9,yt=H,wLow=s.wLow||(W-T*1.7),wTop=s.wTop||(wLow*(s.sideSlope!=null?1-s.sideSlope:.86));
+  const g=s.glacis!=null?s.glacis:.32; // fraction of L used by glacis
+  const rs=s.rear!=null?s.rear:.16;
+  const zF=L/2,zR=-L/2,zRF=zF-g*L,zRR=zR+rs*L;
+  const nose=s.nose||'glacis';
+  if(nose==='pike'){
+    const tip=zF+.28,zSide=zF-g*L*.55;
+    // lower + upper hull body behind the pike
+    mb.hexa([
+      [-wLow/2,yb,zSide],[wLow/2,yb,zSide],[wLow/2,yb,zR+.15],[-wLow/2,yb,zR+.15],
+      [-wTop/2,yt,zRF],[wTop/2,yt,zRF],[wTop/2,yt,zRR],[-wTop/2,yt,zRR]
+    ],camo);
+    // two pike plates
+    const cLo=[0,yb,tip],cHi=[0,yt,zF-g*L*.12];
+    mb.quad(cLo,[-wLow/2,yb,zSide],[-wTop/2,yt,zRF],cHi,camo);
+    mb.quad(cLo,cHi,[wTop/2,yt,zRF],[wLow/2,yb,zSide],camo);
+    // lower nose under pike
+    mb.hexa([
+      [-wLow/2,.2,zSide],[wLow/2,.2,zSide],[wLow/2,.2,zSide-.4],[-wLow/2,.2,zSide-.4],
+      [-wLow/2,yb,zSide],[wLow/2,yb,zSide],[.0,yb*.3,tip],[.0,yb*.3,tip]
+    ],dark);
+  }else if(nose==='cast'){
+    // Sherman-style: rounded transmission bulge + sloped glacis
+    mb.hexa([
+      [-wLow/2,yb,zRF+.15],[wLow/2,yb,zRF+.15],[wLow/2,yb,zR+.15],[-wLow/2,yb,zR+.15],
+      [-wTop/2,yt,zRF],[wTop/2,yt,zRF],[wTop/2,yt,zRR],[-wTop/2,yt,zRR]
+    ],camo);
+    // glacis
+    mb.quad([-wLow/2,yb,zF-.15],[wLow/2,yb,zF-.15],[wTop/2,yt,zRF],[-wTop/2,yt,zRF],camo);
+    // rounded nose (lathe-ish boxes / cyl)
+    const nr=.62,ny=yb*.6;
+    mb.cylX(-wLow*.42,wLow*.42,ny,zF+.05,nr,14,camo);
+    mb.box(-wLow/2*.95,.12,zF-.65,wLow/2*.95,yb+.05,zF+.15,camo,null,.1,0);
+    // 3-piece nose bolts suggestion
+    for(const x of [-wLow*.28,0,wLow*.28])mb.cylZ(x,ny*.7,zF+.15,zF+.22,.08,.08,8,STEEL);
+  }else if(nose==='churchill'){
+    // long nearly-vertical box, high tracks, stepped front
+    mb.box(-wLow/2,yb,zR+.1,wLow/2,yt,zF-.35,camo,null,.04,.02);
+    mb.box(-wLow/2*.85,yb,zF-.35,wLow/2*.85,yt-.15,zF+.05,camo);
+    mb.box(-wLow/2,trH*.2,zR,wLow/2,yb,zF,dark);
+  }else if(nose==='strv'){
+    // S-tank: wedge, very sloped from nose to rear roof, front engine
+    const zNose=zF+.1;
+    mb.hexa([
+      [-wLow/2,.25,zNose],[wLow/2,.25,zNose],[wLow/2,.25,zR+.2],[-wLow/2,.25,zR+.2],
+      [-wTop/2,H*.55,zNose-.4],[wTop/2,H*.55,zNose-.4],[wTop/2,H,zR+.5],[-wTop/2,H,zR+.5]
+    ],camo);
+    // rear fighting roof slightly raised
+    mb.box(-wTop/2*.9,H-.05,zR+.15,wTop/2*.9,H+.12,zR+L*.45,camo,null,.04,.04);
+  }else if(nose==='modern'){
+    mb.hexa([
+      [-wLow/2,yb,zF-.1],[wLow/2,yb,zF-.1],[wLow/2,yb,zR+.15],[-wLow/2,yb,zR+.15],
+      [-wTop/2,yt,zRF],[wTop/2,yt,zRF],[wTop/2,yt,zRR],[-wTop/2,yt,zRR]
+    ],camo);
+    // arrowhead lower front
+    mb.quad([-wLow/2,yb,zF-.1],[wLow/2,yb,zF-.1],[wLow/2*.4,.25,zF+.15],[-wLow/2*.4,.25,zF+.15],dark);
+  }else{
+    // standard sloped or shallow glacis (Tiger / generic)
+    mb.hexa([
+      [-wLow/2,yb,zF-(s.shallow?0.08:g*L*.25)],[wLow/2,yb,zF-(s.shallow?0.08:g*L*.25)],[wLow/2,yb,zR+.12],[-wLow/2,yb,zR+.12],
+      [-wTop/2,yt,zRF],[wTop/2,yt,zRF],[wTop/2,yt,zRR],[-wTop/2,yt,zRR]
+    ],camo);
+    // lower front plate
+    mb.quad([-wLow/2,yb,zF-(s.shallow?0.08:g*L*.25)],[wLow/2,yb,zF-(s.shallow?0.08:g*L*.25)],[wLow/2,.22,zF+.05],[-wLow/2,.22,zF+.05],dark);
+    mb.quad([-wLow/2,.22,zF+.05],[wLow/2,.22,zF+.05],[wLow/2,.08,zF-.15],[-wLow/2,.08,zF-.15],dark);
+  }
+  // rear plate
+  if(nose!=='strv'){
+    mb.quad([-wLow/2,yb,zR+.12],[ -wTop/2,yt,zRR],[wTop/2,yt,zRR],[wLow/2,yb,zR+.12],camo);
+    mb.box(-wLow/2*.8,.15,zR-.05,wLow/2*.8,yb,zR+.2,dark);
+  }
+  // engine deck grooves
+  if(s.engineDeck!==false&&nose!=='strv'){
+    const z0=zR+rs*L+.15,z1=z0+L*.28;
+    for(let i=0;i<4;i++){
+      const x=-wTop/2*.7+i*(wTop*.35);
+      mb.box(x,yt-.01,z0,x+.28,yt+.03,z1,shade(camo,.55));
+    }
+  }
+  if(nose==='strv'){
+    // front engine grilles
+    for(let i=0;i<5;i++)mb.box(-wTop/2*.7+i*.28,H*.55,zF-.7,-wTop/2*.7+i*.28+.18,H*.55+.04,zF-.15,shade(camo,.5));
+  }
+}
+
+function addCasemate(mb,s,camo,dark){
+  const L=s.L,H=s.H,W=s.W,T=s.T||.7;
+  const w=s.caseW||(W-T*1.5),l=s.caseL||L*.55,h=s.caseH||1.0;
+  const zc=s.caseZ||L*.08; // center of casemate
+  const style=s.caseStyle||'jagd';
+  if(style==='strv')return; // already in hull
+  if(style==='stug'){
+    // low box casemate, sloped front, offset MG shield
+    mb.hexa([
+      [-w/2,H,zc-l/2],[w/2,H,zc-l/2],[w/2,H,zc+l/2],[-w/2,H,zc+l/2],
+      [-w/2*.9,H+h*.7,zc-l/2+.1],[w/2*.9,H+h*.7,zc-l/2+.1],[w/2*.85,H+h,zc+l/2-.2],[-w/2*.85,H+h,zc+l/2-.2]
+    ],camo);
+    // gun mantlet in front of casemate
+    mb.box(-.32,H+.25,zc+l/2-.15,.32,H+h-.05,zc+l/2+.25,shade(camo,.75));
+  }else if(style==='ferdinand'){
+    mb.box(-w/2,H,zc-l/2,w/2,H+h,zc+l/2,camo,null,.06,.08);
+    mb.box(-.4,H+h*.3,zc+l/2-.1,.4,H+h*.85,zc+l/2+.3,shade(camo,.7));
+  }else if(style==='su'){
+    // sloped soviet casemate, taller at rear
+    mb.hexa([
+      [-w/2,H,zc-l/2],[w/2,H,zc-l/2],[w/2,H,zc+l/2],[-w/2,H,zc+l/2],
+      [-w/2*.8,H+h*.75,zc-l/2+.15],[w/2*.8,H+h*.75,zc-l/2+.15],[w/2*.7,H+h,zc+l/2-.25],[-w/2*.7,H+h,zc+l/2-.25]
+    ],camo);
+    mb.cylZ(0,H+h*.5,zc+l/2-.05,zc+l/2+.28,.38,.42,10,shade(camo,.7));
+  }else{
+    // jagd / generic sloped casemate
+    mb.hexa([
+      [-w/2,H,zc-l/2],[w/2,H,zc-l/2],[w/2,H,zc+l/2],[-w/2,H,zc+l/2],
+      [-w/2*.85,H+h*.85,zc-l/2+.15],[w/2*.85,H+h*.85,zc-l/2+.15],[w/2*.7,H+h,zc+l/2-.3],[-w/2*.7,H+h,zc+l/2-.3]
+    ],camo);
+    mb.box(-.38,H+.2,zc+l/2-.2,.38,H+h-.1,zc+l/2+.22,shade(camo,.72));
+  }
+  if(s.cupola!==false)mb.cylY(s.cuX|| -w*.22,s.cuZ||zc-l*.15,H+h-.05,H+h+.28,.22,.2,10,camo);
+}
+
+function addTurret(mb,s,camo,dark){
+  const tl=s.tl,tw=s.tw,th=s.th,style=s.ts||'cast';
+  const hfw=tw*.5,hfl=tl*.5;
+  if(style==='none')return;
+  if(style==='tiger'){
+    // nearly vertical box with a flat roof and a heavy rounded mantlet — not a two-tier cake
+    mb.box(-tw/2,0,-tl*.5,tw/2,th,tl*.32,camo,null,tw*.02,0);
+    // slightly rounded front corners
+    mb.hexa([
+      [-tw/2,0,tl*.32],[tw/2,0,tl*.32],[tw/2*.9,0,tl*.48],[-tw/2*.9,0,tl*.48],
+      [-tw/2,th,tl*.32],[tw/2,th,tl*.32],[tw/2*.82,th,tl*.42],[-tw/2*.82,th,tl*.42]
+    ],camo);
+    mb.box(-.68,th*.12,tl*.36,.68,th*.9,tl*.7,shade(camo,.82));
+    mb.cylZ(0,th*.52,tl*.55,tl*.78,.36,.36,12,shade(camo,.75));
+  }else if(style==='maus'){
+    // huge rounded super-heavy turret
+    mb.lathe(0,0,[
+      [0,tw*.52,tw*.48,tw*.5],
+      [th*.25,tw*.55,tw*.52,tw*.52],
+      [th*.7,tw*.48,tw*.5,tw*.45],
+      [th,tw*.28,tw*.32,tw*.26]
+    ],14,camo);
+    mb.box(-.85,th*.15,tl*.2,.85,th*.9,tl*.72,shade(camo,.82));
+    mb.cylZ(0,th*.52,tl*.5,tl*.82,.48,.5,12,shade(camo,.75));
+  }else if(style==='henschel'){
+    // King Tiger production turret: rounded front, sloped sides, flat rear
+    mb.hexa([
+      [-tw*.48,0,-tl*.45],[tw*.48,0,-tl*.45],[tw*.42,0,tl*.4],[-tw*.42,0,tl*.4],
+      [-tw*.38,th,-tl*.4],[tw*.38,th,-tl*.4],[tw*.32,th,tl*.28],[-tw*.32,th,tl*.28]
+    ],camo);
+    mb.cylY(0,tl*.28,.02,th*.95,tw*.46,tw*.36,12,camo);
+    mb.box(-.52,th*.15,tl*.3,.52,th*.85,tl*.68,shade(camo,.8));
+  }else if(style==='panther'){
+    // sloped turret, wide mantlet, slight chin
+    mb.hexa([
+      [-tw*.5,0,-tl*.42],[tw*.5,0,-tl*.42],[tw*.46,0,tl*.38],[-tw*.46,0,tl*.38],
+      [-tw*.38,th,-tl*.36],[tw*.38,th,-tl*.36],[tw*.34,th,tl*.22],[-tw*.34,th,tl*.22]
+    ],camo);
+    // chin mantlet
+    mb.hexa([
+      [-.62,th*.08,tl*.28],[.62,th*.08,tl*.28],[.62,th*.08,tl*.55],[-.62,th*.08,tl*.55],
+      [-.55,th*.85,tl*.22],[.55,th*.85,tl*.22],[.55,th*.85,tl*.62],[-.55,th*.85,tl*.62]
+    ],shade(camo,.78));
+    mb.box(-.7,th*.02,tl*.3,.7,th*.22,tl*.55,shade(camo,.65)); // chin
+  }else if(style==='pz4'){
+    mb.box(-tw/2,0,-tl*.45,tw/2,th,tl*.4,camo,null,tw*.05,tl*.06);
+    mb.cylZ(0,th*.5,tl*.32,tl*.58,.42,.44,12,shade(camo,.8));
+    // boxy cupola later
+  }else if(style==='hex'||style==='hex85'){
+    // T-34 hexagonal turret
+    const n=6,r0=tw*.55,r1=tw*.45,zOff=style==='hex85'?.15:0;
+    const y0=0,y1=th;
+    const ring=k=>{
+      const pts=[];
+      for(let i=0;i<n;i++){
+        const a=i/n*PI*2+PI/6;
+        const rr=k?r1:r0;
+        pts.push([sin(a)*rr,k?y1:y0,cos(a)*rr*(k?.85:1)+zOff*(k?0.6:0)]);
+      }
+      return pts;
+    };
+    const A=ring(0),B=ring(1);
+    const ctr=[0,th/2,zOff*.3];
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n;
+      mb.quad(A[i],A[j],B[j],B[i],camo,ctr);
+    }
+    // roof
+    for(let i=0;i<n;i++)mb.tri([0,y1,zOff*.5],B[i],B[(i+1)%n],camo,ctr);
+    if(style==='hex85'){
+      // rear bustle bulge
+      mb.box(-tw*.28,th*.05,-tl*.55,tw*.28,th*.7,-tl*.25,camo,null,.06,.02);
+    }
+    // mantlet
+    mb.cylZ(0,th*.48,tl*.28,tl*.55,.36,.38,10,shade(camo,.75));
+  }else if(style==='kv2'){
+    // huge rectangular "tool shed" turret
+    mb.box(-tw/2,0,-tl/2,tw/2,th,tl/2,camo,null,.02,.02);
+    mb.box(-tw*.35,th*.25,tl/2-.05,tw*.35,th*.8,tl/2+.28,shade(camo,.8));
+    // roof lip
+    mb.box(-tw/2-.04,th-.06,-tl/2-.04,tw/2+.04,th+.04,tl/2+.04,shade(camo,.7));
+  }else if(style==='kv1'){
+    mb.box(-tw/2,0,-tl*.45,tw/2,th*.85,tl*.4,camo,null,tw*.08,tl*.08);
+    mb.cylY(0,tl*.15,0,th,tw*.48,tw*.4,12,camo);
+    mb.cylZ(0,th*.5,tl*.3,tl*.6,.38,.4,10,shade(camo,.75));
+  }else if(style==='is2'){
+    // rounded, slightly stepped front, broad
+    mb.lathe(0,0,[
+      [0,tw*.48,tw*.42,tw*.42],
+      [th*.25,tw*.52,tw*.48,tw*.45],
+      [th*.7,tw*.46,tw*.5,tw*.38],
+      [th,tw*.22,tw*.28,tw*.2]
+    ],12,camo);
+    mb.box(-.5,th*.2,tl*.2,.5,th*.75,tl*.55,shade(camo,.8));
+  }else if(style==='is3'||style==='dome'){
+    // low hemispherical
+    mb.lathe(0,.05,[
+      [0,tw*.55,tw*.5,tw*.48],
+      [th*.35,tw*.52,tw*.55,tw*.45],
+      [th*.75,tw*.38,tw*.42,tw*.3],
+      [th,tw*.12,tw*.16,tw*.1]
+    ],14,camo);
+    mb.cylZ(0,th*.45,tl*.25,tl*.5,.32,.34,10,shade(camo,.75));
+  }else if(style==='is7'){
+    mb.lathe(0,.1,[
+      [0,tw*.58,tw*.52,tw*.5],
+      [th*.3,tw*.58,tw*.6,tw*.5],
+      [th*.7,tw*.45,tw*.52,tw*.38],
+      [th,tw*.16,tw*.2,tw*.12]
+    ],14,camo);
+    mb.box(-.55,th*.2,tl*.22,.55,th*.78,tl*.58,shade(camo,.8));
+  }else if(style==='sherman'||style==='cast'){
+    mb.lathe(0,0,[
+      [0,tw*.48,tw*.42,tw*.46],
+      [th*.3,tw*.5,tw*.48,tw*.48],
+      [th*.75,tw*.38,tw*.42,tw*.36],
+      [th,tw*.16,tw*.2,tw*.14]
+    ],12,camo);
+    mb.cylZ(0,th*.48,tl*.22,tl*.52,.36,.4,10,shade(camo,.78));
+  }else if(style==='patton'||style==='dome_high'){
+    // M48 / M60 hemisphere
+    mb.lathe(0,0,[
+      [0,tw*.55,tw*.5,tw*.5],
+      [th*.4,tw*.52,tw*.55,tw*.5],
+      [th*.8,tw*.32,tw*.36,tw*.3],
+      [th,tw*.1,tw*.12,tw*.1]
+    ],14,camo);
+    mb.cylZ(0,th*.42,tl*.2,tl*.5,.3,.32,10,shade(camo,.75));
+  }else if(style==='t110'){
+    // wedge / "arrow" American heavy turret
+    mb.hexa([
+      [-tw*.5,0,-tl*.4],[tw*.5,0,-tl*.4],[tw*.35,0,tl*.45],[-tw*.35,0,tl*.45],
+      [-tw*.32,th,-tl*.32],[tw*.32,th,-tl*.32],[tw*.18,th,tl*.2],[-tw*.18,th,tl*.2]
+    ],camo);
+    mb.box(-.4,th*.15,tl*.2,.4,th*.8,tl*.6,shade(camo,.8));
+  }else if(style==='churchill'){
+    mb.box(-tw/2,0,-tl*.45,tw/2,th,tl*.42,camo,null,tw*.08,tl*.08);
+    mb.box(-.35,th*.2,tl*.3,.35,th*.8,tl*.58,shade(camo,.8));
+  }else if(style==='centurion'){
+    mb.hexa([
+      [-tw*.5,0,-tl*.48],[tw*.5,0,-tl*.48],[tw*.45,0,tl*.4],[-tw*.45,0,tl*.4],
+      [-tw*.4,th,-tl*.4],[tw*.4,th,-tl*.4],[tw*.34,th,tl*.28],[-tw*.34,th,tl*.28]
+    ],camo);
+    mb.box(-.48,th*.15,tl*.25,.48,th*.8,tl*.6,shade(camo,.8));
+    // rear stowage bin
+    mb.box(-tw*.4,th*.1,-tl*.62,tw*.4,th*.65,-tl*.42,shade(camo,.7));
+  }else if(style==='conqueror'){
+    mb.box(-tw/2,0,-tl*.5,tw/2,th,tl*.4,camo,null,tw*.1,tl*.06);
+    mb.box(-.55,th*.15,tl*.28,.55,th*.88,tl*.7,shade(camo,.8));
+    mb.box(-tw*.4,th*.1,-tl*.65,tw*.4,th*.55,-tl*.42,dark);
+  }else if(style==='leo'){
+    mb.hexa([
+      [-tw*.5,0,-tl*.45],[tw*.5,0,-tl*.45],[tw*.42,0,tl*.42],[-tw*.42,0,tl*.42],
+      [-tw*.4,th,-tl*.36],[tw*.4,th,-tl*.36],[tw*.32,th,tl*.28],[-tw*.32,th,tl*.28]
+    ],camo);
+    mb.box(-.42,th*.2,tl*.25,.42,th*.75,tl*.58,shade(camo,.8));
+    mb.box(-tw*.42,th*.05,-tl*.62,tw*.42,th*.5,-tl*.4,shade(camo,.7));
+  }else if(style==='amx'){
+    // oscillating: lower ring + upper rocker
+    mb.cylY(0,0,0,th*.4,tw*.5,tw*.5,14,camo);
+    mb.box(-tw*.48,th*.32,-tl*.45,tw*.48,th,tl*.4,camo,null,.04,.06);
+    mb.box(-.45,th*.4,tl*.25,.45,th*.95,tl*.62,shade(camo,.8));
+  }else if(style==='t54'){
+    mb.lathe(0,0,[
+      [0,tw*.55,tw*.5,tw*.5],
+      [th*.3,tw*.54,tw*.55,tw*.5],
+      [th*.75,tw*.36,tw*.42,tw*.32],
+      [th,tw*.12,tw*.16,tw*.1]
+    ],14,camo);
+    mb.cylZ(0,th*.45,tl*.22,tl*.5,.3,.32,10,shade(camo,.75));
+    // IR lamp / searchlight later
+    mb.cylX(.35,.7,th*.7,tl*.15,.1,8,STEEL);
+  }else if(style==='modern'||style==='wedge'){
+    mb.hexa([
+      [-tw*.52,0,-tl*.5],[tw*.52,0,-tl*.5],[tw*.4,0,tl*.45],[-tw*.4,0,tl*.45],
+      [-tw*.42,th,-tl*.42],[tw*.42,th,-tl*.42],[tw*.22,th,tl*.22],[-tw*.22,th,tl*.22]
+    ],camo);
+    mb.box(-.35,th*.2,tl*.2,.35,th*.75,tl*.55,shade(camo,.8));
+    mb.box(-tw*.45,th*.05,-tl*.7,tw*.45,th*.55,-tl*.42,shade(camo,.7));
+  }else if(style==='boxy'){
+    mb.box(-tw/2,0,-tl/2,tw/2,th,tl/2,camo,null,tw*.1,tl*.08);
+    mb.box(-.4,th*.2,tl/2-.15,.4,th*.8,tl/2+.25,shade(camo,.8));
+  }else{
+    mb.box(-tw/2,0,-tl*.45,tw/2,th,tl*.4,camo,null,tw*.1,tl*.08);
+    mb.cylZ(0,th*.5,tl*.3,tl*.55,.34,.36,10,shade(camo,.78));
+  }
+  // cupola
+  if(s.cupola!==false&&style!=='none'){
+    const cx=s.cuX!=null?s.cuX:(style==='tiger'||style==='henschel'?tw*.22:-tw*.2);
+    const cz=s.cuZ!=null?s.cuZ:-tl*.08;
+    const cy=th;
+    mb.cylY(cx,cz,cy-.02,cy+(s.cuH||.3),s.cuR||.26,s.cuR||.24,10,camo);
+    mb.cylY(cx,cz,cy+(s.cuH||.3)-.04,cy+(s.cuH||.3)+.06,(s.cuR||.26)*.7,(s.cuR||.26)*.7,8,shade(camo,.6));
+    // hatch split
+    mb.box(cx-.1,cy+(s.cuH||.3)+.05,cz-.12,cx+.1,cy+(s.cuH||.3)+.08,cz+.12,STEEL);
+  }
+  // roof MG
+  if(s.aaMG){
+    mb.cylY(tw*.15,tl*.05,th,th+.18,.05,.05,6,STEEL);
+    mb.cylZ(tw*.15,th+.18,tl*.05,tl*.05+.45,.025,.025,6,STEEL);
+  }
+  // stowage box
+  if(s.turretBin){
+    mb.box(-tw*.3,th*.1,-tl*.55-s.turretBin,tw*.3,th*.55,-tl*.45,shade(camo,.7));
+  }
+}
+
+function addGun(mb,s,camo){
+  const cal=s.cal||.075,len=s.glen||cal*50,r=max(.04,cal*.7);
+  const brake=s.brake||0,fume=s.fume||0,sleeve=s.sleeve||0;
+  // mantlet is already on turret; gun starts at trunnion
+  const mw=s.mantW||clamp(cal*3.2,.28,.7),mh=s.mantH||clamp(cal*2.4,.22,.55);
+  if(!s.casemate)mb.box(-mw,-mh,-.2,mw,mh,.18,camo,null,.03,.02);
+  // jacket
+  const jacket=min(.7,len*.22);
+  mb.cylZ(0,0,0,jacket,r*1.25,r*1.15,10,camo);
+  mb.cylZ(0,0,jacket,len,r,r,10,STEEL);
+  if(sleeve){
+    mb.cylZ(0,0,jacket+.15,len*.72,r*1.12,r*1.12,10,shade(camo,.85));
+    for(const z of [len*.35,len*.5,len*.65])mb.cylZ(0,0,z,z+.06,r*1.18,r*1.18,8,STEEL);
+  }
+  if(fume){
+    const fz=len*(typeof fume==='number'&&fume>1?fume:.58);
+    mb.cylZ(0,0,fz,fz+.42,r*1.55,r*1.55,10,STEEL);
+  }
+  if(brake){
+    const bz=len, typ=brake;
+    if(typ===2){
+      // multi-baffle (Tiger / IS)
+      mb.cylZ(0,0,bz,bz+.16,r*1.7,r*1.7,10,STEEL);
+      mb.cylZ(0,0,bz+.22,bz+.36,r*1.85,r*1.85,10,STEEL);
+      mb.cylZ(0,0,bz+.42,bz+.52,r*1.5,r*1.3,8,STEEL);
+    }else{
+      mb.cylZ(0,0,bz,bz+.38,r*1.7,r*1.55,10,STEEL);
+      mb.box(-r*1.7,-r*.4,bz+.08,r*1.7,r*.4,bz+.28,DARK);
+    }
+  }
+  // muzzle hole
+  const end=len+(brake?(brake===2?.52:.38):0);
+  mb.cylZ(0,0,end-.02,end+.02,r*.5,r*.5,8,[.04,.04,.04]);
+  // recoiling sleeve at breech
+  mb.cylZ(0,0,-.15,.05,r*1.5,r*1.5,8,STEEL);
+}
+
+function addDetails(mb,s,camo,dark){
+  const L=s.L,W=s.W,H=s.H,T=s.T||.7,trH=s.trH||1;
+  const wTop=s.wTop||(W-T*1.9);
+  // headlights
+  if(s.headlights!==false){
+    for(const x of [-wTop*.35,wTop*.35]){
+      mb.cylZ(x,trH*.85,L/2-.05,L/2+.12,.07,.07,8,STEEL);
+      mb.cylZ(x,trH*.85,L/2+.1,L/2+.13,.06,.06,8,LIGHT);
+    }
+  }
+  // hull MG port
+  if(s.hullMG){
+    const x=s.hullMG===true?-wTop*.28:s.hullMG;
+    mb.cylZ(x,H*.55,L/2-s.glacis*L*.3,L/2-s.glacis*L*.3+.35,.03,.03,6,STEEL);
+    mb.box(x-.08,H*.45,L/2-s.glacis*L*.35,x+.08,H*.65,L/2-s.glacis*L*.25,shade(camo,.7));
+  }
+  // spare tracks on glacis
+  if(s.spareFront){
+    for(let i=0;i<4;i++){
+      const x=-.45+i*.3;
+      mb.box(x,H-.02,L/2-s.glacis*L*.5,x+.22,H+.07,L/2-s.glacis*L*.15,TRACK);
+    }
+  }
+  // side skirts
+  if(s.skirts){
+    const h0=trH*.45,h1=trH+.08,z0=-L/2+.5,z1=L/2-.5;
+    for(const side of [-1,1]){
+      const x=side*(W/2+.02);
+      const n=6;
+      for(let i=0;i<n;i++){
+        const za=z0+(z1-z0)*i/n,zb=z0+(z1-z0)*(i+1)/n-.04;
+        mb.box(x-.02,h0,za,x+.03,h1,zb,camo);
+      }
+    }
+  }
+  // exhausts
+  const ex=s.exhaust;
+  if(ex==='tiger'){
+    // two pipes on rear plate + covers
+    for(const x of [-.35,.35]){
+      mb.cylZ(x,trH*.7,-L/2-.18,-L/2+.15,.1,.1,8,STEEL);
+      mb.box(x-.16,trH*.45,-L/2-.05,x+.16,H-.1,-L/2+.25,shade(camo,.7));
+    }
+  }else if(ex==='t34'){
+    // two exhausts on rear plate, circular
+    for(const x of [-.4,.4])mb.cylZ(x,trH*.85,-L/2-.12,-L/2+.05,.12,.12,8,STEEL);
+  }else if(ex==='sherman'){
+    // rear grill + two pipes under
+    mb.box(-.7,H-.02,-L/2+.15,.7,H+.04,-L/2+.55,shade(camo,.5));
+    for(const x of [-.25,.25])mb.cylZ(x,.4,-L/2-.15,-L/2+.1,.07,.07,8,STEEL);
+  }else if(ex==='pipes'){
+    for(const x of [-.3,.3])mb.cylY(x,-L/2+.2,H,H+.25,.07,.07,8,STEEL);
+  }else if(ex==='leo'){
+    mb.box(-.8,H-.02,-L/2+.1,.8,H+.05,-L/2+.6,shade(camo,.55));
+  }
+  // stowage: jerry cans, crates, tools
+  if(s.stowage){
+    const side=W/2-T*.2;
+    mb.box(side-.05,trH+.05, -.4, side+.18,trH+.4,.1,CANVAS);
+    mb.box(-side-.18,trH+.05,-.1,-side+.02,trH+.38,.35,CANVAS);
+    // shovel / tools on hull
+    mb.box(-.02,H+.01,L*.05,.02,H+.04,L*.05+1.1,STEEL);
+  }
+  // driver hatch on glacis / roof
+  if(s.driverHatch!==false){
+    const z=s.nose==='pike'||s.nose==='glacis'||s.nose==='cast'? L/2-s.glacis*L*.55 : L*.15;
+    const y=s.nose==='cast'||s.nose==='glacis'||!s.shallow? H*.75 : H;
+    if(s.nose==='glacis'||s.nose==='pike'||(s.glacis||0)>.28){
+      mb.cylZ(-wTop*.18,H*.72,z,z+.06,.2,.2,8,shade(camo,.6));
+    }else{
+      mb.box(-.22,H-.01,L*.15,.22,H+.05,L*.15+.4,shade(camo,.6));
+    }
+  }
+  // tow hooks
+  for(const x of [-.35,.35])mb.box(x-.06,.3,L/2-.02,x+.06,.45,L/2+.12,STEEL);
+}
+function gunPivot(s){
+  if(s.gy!=null&&s.gz!=null)return;
+  const th=s.th||.8,tl=s.tl||2;
+  const map={
+    tiger:[th*.52,tl*.58],maus:[th*.52,tl*.55],henschel:[th*.5,tl*.52],panther:[th*.48,tl*.5],pz4:[th*.5,tl*.48],
+    hex:[th*.48,tl*.42],hex85:[th*.48,tl*.45],kv2:[th*.55,tl*.52],kv1:[th*.5,tl*.48],
+    is2:[th*.5,tl*.45],is3:[th*.45,tl*.4],is7:[th*.5,tl*.48],sherman:[th*.48,tl*.42],
+    patton:[th*.42,tl*.38],t110:[th*.5,tl*.5],churchill:[th*.5,tl*.45],centurion:[th*.48,tl*.48],
+    conqueror:[th*.5,tl*.5],leo:[th*.48,tl*.45],amx:[th*.62,tl*.48],t54:[th*.45,tl*.4],
+    modern:[th*.48,tl*.45],wedge:[th*.48,tl*.45],boxy:[th*.5,tl*.45],cast:[th*.48,tl*.42]
+  };
+  const p=map[s.ts]||[th*.5,tl*.45];
+  s.gy=p[0];s.gz=p[1];
+}
+
+const SPECS={
+  tiger1:{L:6.31,W:3.70,H:1.80,T:.72,trH:1.02,gear:'interleaved',wheels:8,wheelR:.40,glacis:.12,sideSlope:.02,rear:.12,shallow:true,nose:'glacis',skirts:false,spareFront:true,exhaust:'tiger',hullMG:true,stowage:false,ts:'tiger',tl:2.35,tw:2.20,th:1.00,tz:.12,cal:.088,glen:4.93,brake:2,cupola:true,cuX:.28,cuR:.28,cuH:.32},
+  tiger2:{L:7.38,W:3.76,H:1.90,T:.72,trH:1.05,gear:'interleaved',wheels:9,wheelR:.40,glacis:.28,sideSlope:.06,rear:.14,nose:'glacis',spareFront:true,exhaust:'tiger',hullMG:true,stowage:true,ts:'henschel',tl:2.5,tw:2.25,th:1.12,tz:.12,cal:.088,glen:6.24,brake:2,cuX:.26},
+  panther:{L:6.87,W:3.42,H:1.72,T:.68,trH:1.0,gear:'interleaved',wheels:8,wheelR:.43,glacis:.48,sideSlope:.14,rear:.18,nose:'glacis',skirts:true,exhaust:'tiger',hullMG:true,stowage:true,ts:'panther',tl:2.35,tw:2.65,th:.98,tz:.05,cal:.075,glen:5.25,brake:1,cuX:.24},
+  pz4:{L:5.92,W:2.88,H:1.72,T:.62,trH:.95,gear:'bogie',bogies:4,wheelR:.24,returns:0,glacis:.18,sideSlope:.04,rear:.12,shallow:true,nose:'glacis',skirts:true,exhaust:'tiger',hullMG:true,stowage:true,ts:'pz4',tl:1.95,tw:1.95,th:.88,tz:.1,cal:.075,glen:3.62,brake:1,cuX:.22},
+  pz4f1:{L:5.92,W:2.88,H:1.72,T:.62,trH:.95,gear:'bogie',bogies:4,wheelR:.24,returns:0,glacis:.18,sideSlope:.04,rear:.12,shallow:true,nose:'glacis',skirts:false,exhaust:'tiger',hullMG:true,ts:'pz4',tl:1.9,tw:1.9,th:.85,tz:.1,cal:.075,glen:1.85,brake:0,cuX:.22},
+  pz3:{L:5.56,W:2.90,H:1.65,T:.58,trH:.92,gear:'torsion',wheels:6,wheelR:.28,glacis:.16,shallow:true,nose:'glacis',skirts:false,exhaust:'tiger',hullMG:true,ts:'pz4',tl:1.7,tw:1.7,th:.78,tz:.08,cal:.05,glen:2.1,brake:0,cuX:.2},
+  maus:{L:9.03,W:3.67,H:2.00,T:.85,trH:1.15,gear:'interleaved',wheels:12,wheelR:.28,glacis:.14,sideSlope:.02,rear:.12,shallow:true,nose:'glacis',spareFront:true,exhaust:'tiger',hullMG:true,stowage:false,ts:'maus',tl:3.3,tw:3.15,th:1.55,tz:.0,cal:.128,glen:7.04,brake:1,cuX:.4,cuR:.32,cuH:.35,coaxCal:.075,coaxLen:3.5},
+  e100:{L:8.70,W:4.48,H:2.05,T:.88,trH:1.12,gear:'interleaved',wheels:8,wheelR:.48,glacis:.22,sideSlope:.05,rear:.14,shallow:true,nose:'glacis',spareFront:true,exhaust:'tiger',ts:'boxy',tl:3.0,tw:2.9,th:1.35,tz:.0,cal:.15,glen:6.8,brake:2,cuX:.35},
+  t34:{L:5.92,W:3.00,H:1.48,T:.70,trH:1.08,gear:'christie',wheels:5,wheelR:.54,glacis:.50,sideSlope:.20,rear:.16,nose:'glacis',exhaust:'t34',hullMG:true,stowage:false,fenders:true,ts:'hex',tl:1.85,tw:1.85,th:.70,tz:.18,cal:.076,glen:3.14,brake:0,cupola:true,cuX:.22,cuR:.2,cuH:.22},
+  t3485:{L:6.10,W:3.00,H:1.48,T:.70,trH:1.08,gear:'christie',wheels:5,wheelR:.54,glacis:.50,sideSlope:.20,rear:.16,nose:'glacis',exhaust:'t34',hullMG:true,stowage:false,ts:'hex85',tl:2.30,tw:2.20,th:.90,tz:.14,cal:.085,glen:4.65,brake:0,cuX:.28,cuR:.22},
+  kv1:{L:6.75,W:3.32,H:1.78,T:.70,trH:1.0,gear:'torsion',wheels:6,wheelR:.40,glacis:.22,sideSlope:.06,rear:.14,shallow:true,nose:'glacis',exhaust:'t34',hullMG:true,stowage:true,ts:'kv1',tl:2.15,tw:2.15,th:.95,tz:.1,cal:.076,glen:3.1,brake:0,cuX:.22},
+  kv2:{L:6.80,W:3.32,H:1.78,T:.70,trH:1.0,gear:'torsion',wheels:6,wheelR:.40,glacis:.22,sideSlope:.06,rear:.14,shallow:true,nose:'glacis',exhaust:'t34',hullMG:true,ts:'kv2',tl:2.05,tw:2.35,th:1.85,tz:.15,cal:.152,glen:3.05,brake:0,mantW:.7,mantH:.55,cuX:.25,cuH:.22},
+  is2:{L:6.77,W:3.07,H:1.75,T:.68,trH:1.0,gear:'torsion',wheels:6,wheelR:.40,glacis:.32,sideSlope:.1,rear:.16,nose:'glacis',exhaust:'t34',hullMG:true,stowage:true,ts:'is2',tl:2.4,tw:2.3,th:1.05,tz:.08,cal:.122,glen:5.28,brake:2,cuX:.22},
+  is3:{L:6.90,W:3.15,H:1.50,T:.70,trH:.98,gear:'torsion',wheels:6,wheelR:.40,glacis:.48,sideSlope:.16,rear:.16,nose:'pike',exhaust:'t34',stowage:false,ts:'is3',tl:2.15,tw:2.50,th:.80,tz:.05,cal:.122,glen:5.28,brake:2,cuX:0,cuR:.24},
+  is7:{L:7.38,W:3.40,H:1.68,T:.75,trH:1.02,gear:'torsion',wheels:7,wheelR:.42,glacis:.4,sideSlope:.14,rear:.16,nose:'pike',exhaust:'t34',stowage:true,ts:'is7',tl:2.7,tw:2.7,th:1.15,tz:.05,cal:.130,glen:7.05,brake:2,cuX:.2},
+  is4:{L:7.00,W:3.26,H:1.80,T:.72,trH:1.02,gear:'torsion',wheels:7,wheelR:.40,glacis:.28,sideSlope:.08,rear:.16,nose:'glacis',exhaust:'t34',stowage:true,ts:'is2',tl:2.5,tw:2.45,th:1.1,tz:.05,cal:.122,glen:5.28,brake:2},
+  t54:{L:6.45,W:3.27,H:1.52,T:.68,trH:.98,gear:'torsion',wheels:5,wheelR:.42,returns:0,glacis:.4,sideSlope:.14,rear:.16,nose:'glacis',exhaust:'pipes',stowage:true,ts:'t54',tl:2.25,tw:2.35,th:.85,tz:.05,cal:.100,glen:5.35,fume:1,brake:0,cuX:.22},
+  sherman:{L:5.84,W:2.62,H:1.85,T:.55,trH:.95,gear:'bogie',bogies:3,wheelR:.32,returns:3,glacis:.22,sideSlope:.02,rear:.10,nose:'cast',exhaust:'sherman',hullMG:true,stowage:true,aaMG:true,ts:'sherman',tl:1.90,tw:2.00,th:.90,tz:.15,cal:.075,glen:2.95,brake:0,cuX:.22},
+  firefly:{L:5.89,W:2.64,H:1.78,T:.55,trH:.95,gear:'bogie',bogies:3,wheelR:.32,returns:3,glacis:.28,sideSlope:.04,rear:.12,nose:'cast',exhaust:'sherman',stowage:true,aaMG:true,ts:'sherman',tl:2.05,tw:2.05,th:.95,tz:.1,cal:.076,glen:4.42,brake:1,turretBin:.25,cuX:.22},
+  pershing:{L:6.33,W:3.51,H:1.80,T:.68,trH:1.0,gear:'torsion',wheels:6,wheelR:.38,glacis:.34,sideSlope:.08,rear:.14,nose:'glacis',exhaust:'sherman',hullMG:true,stowage:true,ts:'sherman',tl:2.25,tw:2.2,th:1.02,tz:.08,cal:.090,glen:4.73,brake:1,cuX:.24},
+  pershing_e4:{L:6.33,W:3.51,H:1.80,T:.68,trH:1.0,gear:'torsion',wheels:6,wheelR:.38,glacis:.34,sideSlope:.08,rear:.14,nose:'glacis',exhaust:'sherman',spareFront:true,stowage:true,ts:'sherman',tl:2.3,tw:2.25,th:1.05,tz:.08,cal:.090,glen:6.5,brake:1,cuX:.24},
+  m48:{L:6.88,W:3.63,H:1.70,T:.68,trH:1.0,gear:'torsion',wheels:6,wheelR:.40,glacis:.36,sideSlope:.1,rear:.16,nose:'glacis',exhaust:'leo',ts:'patton',tl:2.5,tw:2.55,th:1.05,tz:.0,cal:.090,glen:4.9,brake:1,fume:.55,cuX:.15,cuR:.38,cuH:.42},
+  m103:{L:7.55,W:3.63,H:1.85,T:.70,trH:1.05,gear:'torsion',wheels:7,wheelR:.40,glacis:.32,sideSlope:.08,rear:.16,nose:'glacis',exhaust:'leo',ts:'conqueror',tl:2.9,tw:2.7,th:1.2,tz:.0,cal:.120,glen:7.16,brake:1,cuX:.22},
+  t110e5:{L:7.35,W:3.65,H:1.82,T:.70,trH:1.02,gear:'torsion',wheels:7,wheelR:.40,glacis:.38,sideSlope:.1,rear:.16,nose:'modern',exhaust:'leo',ts:'t110',tl:2.8,tw:2.7,th:1.15,tz:.05,cal:.120,glen:6.6,brake:1,cuX:.2},
+  churchill:{L:7.44,W:3.25,H:1.95,T:.70,trH:1.65,gear:'churchill',wheels:11,wheelR:.20,glacis:.12,sideSlope:.02,rear:.08,nose:'churchill',exhaust:'pipes',fenders:false,ts:'churchill',tl:1.85,tw:1.9,th:.9,tz:.15,cal:.075,glen:2.85,brake:0,cuX:.2},
+  cromwell:{L:6.35,W:2.92,H:1.68,T:.62,trH:1.05,gear:'christie',wheels:5,wheelR:.48,glacis:.22,sideSlope:.06,rear:.12,shallow:true,nose:'glacis',exhaust:'sherman',ts:'boxy',tl:1.85,tw:1.85,th:.82,tz:.1,cal:.075,glen:2.85,brake:0,cuX:.2},
+  centurion:{L:7.55,W:3.39,H:1.78,T:.68,trH:1.02,gear:'torsion',wheels:6,wheelR:.40,glacis:.36,sideSlope:.1,rear:.16,nose:'glacis',exhaust:'leo',stowage:true,ts:'centurion',tl:2.55,tw:2.45,th:1.0,tz:.05,cal:.084,glen:4.5,brake:1,turretBin:.22,cuX:.22},
+  conqueror:{L:7.72,W:3.99,H:1.95,T:.75,trH:1.08,gear:'torsion',wheels:8,wheelR:.38,glacis:.3,sideSlope:.08,rear:.16,nose:'glacis',exhaust:'leo',ts:'conqueror',tl:2.9,tw:2.8,th:1.2,tz:.0,cal:.120,glen:7.2,brake:1,cuX:.25},
+  fv215b:{L:7.60,W:3.40,H:1.82,T:.70,trH:1.02,gear:'torsion',wheels:6,wheelR:.40,glacis:.28,sideSlope:.08,rear:.16,nose:'glacis',exhaust:'leo',ts:'conqueror',tl:2.6,tw:2.5,th:1.1,tz:-2.15,cal:.120,glen:6.4,brake:1,cuX:.2},
+  strv103:{L:7.04,W:3.60,H:1.20,T:.70,trH:.85,gear:'torsion',wheels:4,wheelR:.42,returns:0,glacis:.5,sideSlope:.12,rear:.2,nose:'strv',exhaust:'leo',casemate:true,caseStyle:'strv',fenders:true,skirts:true,cal:.105,glen:6.50,fume:.5,brake:0,cupola:true,headlights:true},
+  leopard1:{L:7.09,W:3.25,H:1.70,T:.62,trH:.98,gear:'torsion',wheels:7,wheelR:.35,glacis:.38,sideSlope:.1,rear:.16,nose:'glacis',exhaust:'leo',skirts:true,ts:'leo',tl:2.45,tw:2.4,th:.95,tz:.0,cal:.105,glen:5.35,fume:1,sleeve:1,brake:0,cuX:.2},
+  amx50b:{L:7.35,W:3.40,H:1.75,T:.68,trH:1.0,gear:'torsion',wheels:5,wheelR:.42,glacis:.32,sideSlope:.08,rear:.16,nose:'glacis',exhaust:'leo',ts:'amx',tl:2.6,tw:2.5,th:1.15,tz:.15,cal:.120,glen:6.1,brake:1,cupola:false},
+  amx50:{L:6.90,W:3.20,H:1.72,T:.65,trH:.98,gear:'torsion',wheels:5,wheelR:.40,glacis:.3,sideSlope:.08,rear:.14,nose:'glacis',exhaust:'leo',ts:'amx',tl:2.3,tw:2.3,th:1.05,tz:.12,cal:.100,glen:5.4,brake:1,cupola:false},
+  type59:{L:6.45,W:3.27,H:1.54,T:.68,trH:.98,gear:'torsion',wheels:5,wheelR:.42,returns:0,glacis:.4,sideSlope:.14,rear:.16,nose:'glacis',exhaust:'pipes',stowage:true,ts:'t54',tl:2.25,tw:2.35,th:.85,tz:.05,cal:.100,glen:5.35,fume:1,brake:0,cuX:.22},
+  stug:{L:5.54,W:2.95,H:1.55,T:.58,trH:.92,gear:'torsion',wheels:6,wheelR:.28,glacis:.18,shallow:true,nose:'glacis',exhaust:'tiger',casemate:true,caseStyle:'stug',caseL:3.2,caseH:.95,caseW:2.0,caseZ:.4,cal:.075,glen:3.62,brake:1,skirts:true},
+  jagdpanther:{L:6.87,W:3.42,H:1.70,T:.68,trH:1.0,gear:'interleaved',wheels:8,wheelR:.43,glacis:.48,sideSlope:.14,rear:.18,nose:'glacis',exhaust:'tiger',casemate:true,caseStyle:'jagd',caseL:3.6,caseH:1.05,caseW:2.3,caseZ:.2,cal:.088,glen:6.24,brake:2,skirts:true},
+  jagdtiger:{L:7.80,W:3.60,H:1.90,T:.75,trH:1.08,gear:'interleaved',wheels:9,wheelR:.40,glacis:.24,sideSlope:.06,rear:.14,shallow:true,nose:'glacis',exhaust:'tiger',casemate:true,caseStyle:'jagd',caseL:4.2,caseH:1.2,caseW:2.6,caseZ:.15,cal:.128,glen:7.02,brake:1},
+  ferdinand:{L:8.14,W:3.38,H:1.85,T:.72,trH:1.05,gear:'torsion',wheels:6,wheelR:.48,glacis:.2,shallow:true,nose:'glacis',exhaust:'tiger',casemate:true,caseStyle:'ferdinand',caseL:4.0,caseH:1.35,caseW:2.4,caseZ:-.1,cal:.088,glen:6.24,brake:2},
+  su100:{L:6.10,W:3.00,H:1.50,T:.70,trH:1.08,gear:'christie',wheels:5,wheelR:.52,glacis:.4,sideSlope:.16,rear:.16,nose:'glacis',exhaust:'t34',casemate:true,caseStyle:'su',caseL:3.3,caseH:1.0,caseW:2.0,caseZ:.25,cal:.100,glen:5.60,brake:0},
+  su152:{L:6.95,W:3.25,H:1.70,T:.70,trH:1.0,gear:'torsion',wheels:6,wheelR:.40,glacis:.22,shallow:true,nose:'glacis',exhaust:'t34',casemate:true,caseStyle:'su',caseL:3.6,caseH:1.15,caseW:2.2,caseZ:.2,cal:.152,glen:3.70,brake:0,mantW:.75},
+  isu152:{L:6.80,W:3.07,H:1.72,T:.68,trH:1.0,gear:'torsion',wheels:6,wheelR:.40,glacis:.28,sideSlope:.08,rear:.14,nose:'glacis',exhaust:'t34',casemate:true,caseStyle:'su',caseL:3.5,caseH:1.15,caseW:2.15,caseZ:.15,cal:.152,glen:3.70,brake:0,mantW:.75},
+  jagdpanzer4:{L:6.02,W:2.88,H:1.55,T:.62,trH:.95,gear:'bogie',bogies:4,wheelR:.24,returns:0,glacis:.3,sideSlope:.08,rear:.12,nose:'glacis',exhaust:'tiger',casemate:true,caseStyle:'jagd',caseL:3.4,caseH:.85,caseW:1.95,caseZ:.35,cal:.075,glen:4.8,brake:1,skirts:true},
+  nashorn:{L:8.44,W:2.95,H:1.55,T:.62,trH:.95,gear:'bogie',bogies:4,wheelR:.24,returns:0,glacis:.16,shallow:true,nose:'glacis',exhaust:'tiger',casemate:true,caseStyle:'ferdinand',caseL:3.2,caseH:1.05,caseW:1.9,caseZ:-.4,cal:.088,glen:6.24,brake:2},
+  t29:{L:7.20,W:3.80,H:1.90,T:.72,trH:1.05,gear:'torsion',wheels:8,wheelR:.38,glacis:.28,sideSlope:.06,rear:.14,nose:'glacis',exhaust:'sherman',ts:'conqueror',tl:3.1,tw:2.9,th:1.35,tz:.05,cal:.105,glen:6.7,brake:1,cuX:.28,cuR:.3},
+  t32:{L:7.00,W:3.76,H:1.85,T:.70,trH:1.02,gear:'torsion',wheels:7,wheelR:.38,glacis:.32,sideSlope:.08,rear:.14,nose:'glacis',exhaust:'sherman',ts:'sherman',tl:2.6,tw:2.5,th:1.15,tz:.05,cal:.090,glen:5.6,brake:1},
+  t110e3:{L:7.40,W:3.65,H:1.80,T:.70,trH:1.02,gear:'torsion',wheels:7,wheelR:.40,glacis:.36,sideSlope:.1,rear:.16,nose:'modern',exhaust:'leo',casemate:true,caseStyle:'jagd',caseL:4.0,caseH:1.15,caseW:2.5,caseZ:.1,cal:.120,glen:6.6,brake:1},
+  t110e4:{L:7.40,W:3.65,H:1.80,T:.70,trH:1.02,gear:'torsion',wheels:7,wheelR:.40,glacis:.36,sideSlope:.1,rear:.16,nose:'modern',exhaust:'leo',casemate:true,caseStyle:'jagd',caseL:3.8,caseH:1.1,caseW:2.4,caseZ:.2,cal:.155,glen:7.0,brake:1},
+  modern_mbt:{L:7.70,W:3.60,H:1.70,T:.65,trH:.95,gear:'torsion',wheels:7,wheelR:.38,glacis:.42,sideSlope:.12,rear:.16,nose:'modern',exhaust:'leo',skirts:true,stowage:true,ts:'modern',tl:2.8,tw:2.7,th:1.0,tz:-.15,cal:.120,glen:6.6,fume:1,sleeve:1,brake:0,cuX:.15,cuR:.2,cuH:.22},
+  light:{L:5.20,W:2.45,H:1.45,T:.48,trH:.85,gear:'torsion',wheels:5,wheelR:.30,glacis:.22,sideSlope:.08,rear:.12,nose:'glacis',exhaust:'pipes',ts:'boxy',tl:1.5,tw:1.45,th:.7,tz:.12,cal:.045,glen:2.1,brake:0,cuX:.16,cuR:.18,cuH:.18},
+  ne_ht:{L:7.10,W:3.50,H:1.80,T:.70,trH:1.02,gear:'torsion',wheels:7,wheelR:.40,glacis:.38,sideSlope:.12,rear:.16,nose:'modern',exhaust:'leo',skirts:true,ts:'wedge',tl:2.6,tw:2.5,th:1.1,tz:.0,cal:.120,glen:6.2,brake:1,fume:1,cuX:.2},
+  ne_mt:{L:6.60,W:3.20,H:1.65,T:.62,trH:.95,gear:'torsion',wheels:6,wheelR:.36,glacis:.36,sideSlope:.1,rear:.14,nose:'glacis',exhaust:'leo',ts:'leo',tl:2.2,tw:2.15,th:.92,tz:.05,cal:.090,glen:5.0,brake:1,cuX:.18}
+};
+
+const BY_ID={
+  tiger:'tiger1',tiger2:'tiger2',panther:'panther',panther2:'panther',
+  pz4:'pz4',pz4f1:'pz4f1',pz3:'pz3',
+  maus:'maus',mauschen:'maus',e100:'e100',
+  t34:'t34',t3485:'t3485',t34_85m:'t3485',t34_fi:'t3485',
+  kv1:'kv1',kv1s:'kv1',kv1_fi:'kv1',kv2:'kv2',
+  is:'is2',is2:'is2',is2_cn:'is2',is3:'is3',is3_cn:'is3',is7:'is7',is8:'is7',is4:'is4',
+  t54:'t54',t5455:'t54',t54_mod1:'t54',t54_fi:'t54',t55agm:'t54',
+  m4a1:'sherman',firefly:'firefly',
+  m26:'pershing',m26e4:'pershing_e4',
+  m48patton:'m48',m48a5patton:'m48',m103:'m103',
+  t110e5:'t110e5',t110e3:'t110e3',t110e4:'t110e4',t29:'t29',t32:'t32',
+  churchill4:'churchill',churchillI:'churchill',churchill:'churchill',
+  cromwell:'cromwell',
+  centurion:'centurion',cent71:'centurion',cent_au:'centurion',
+  conqueror:'conqueror',conqueror_ix:'conqueror',supercon:'conqueror',fv215b:'fv215b',
+  strv103:'strv103',strv103b:'strv103',
+  leopard1:'leopard1',leopard1a5:'leopard1',leo_as1:'leopard1',
+  amx50b:'amx50b',amx50_100:'amx50',
+  type59:'type59',type59mbt:'type59',
+  stug3:'stug',stu40:'stug',
+  jpanther:'jagdpanther',jpanther2:'jagdpanther',
+  jpz6:'jagdtiger',ferdinand:'ferdinand',
+  su100:'su100',su100y:'su100',su152:'su152',isu152:'isu152',isu122:'isu152',
+  jpz4:'jagdpanzer4',nashorn:'nashorn'
+};
+const DEDICATED=new Set(Object.values(BY_ID));
+
+function archetypeKey(t){
+  const n=(t.name||'').toLowerCase(), nat=t.natCode, cls=t.cls, tier=t.tierN||5, id=t.id||'';
+  if(/strv 103|s-tank|s tank/.test(n))return 'strv103';
+  if(/t-34-85|t-34\/85|t-34 85/.test(n))return 't3485';
+  if(/t-34/.test(n))return 't34';
+  if(/firefly|17-pdr|17pdr/.test(n))return 'firefly';
+  if(/sherman|m4a/.test(n))return 'sherman';
+  if(/pershing/.test(n))return 'pershing';
+  if(/panther/.test(n)&&!/jagd|black/.test(n))return 'panther';
+  if(/tiger ii|könig|king tiger|tiger 2/.test(n))return 'tiger2';
+  if(/tiger/.test(n)&&!/jagd|sturm/.test(n))return 'tiger1';
+  if(/leopard 1|leopard1/.test(n))return 'leopard1';
+  if(/t-54|t-55|type 59/.test(n))return 't54';
+  if(/amx 50/.test(n))return 'amx50b';
+  if(/is-7/.test(n))return 'is7';
+  if(/is-3/.test(n))return 'is3';
+  if(/is-4/.test(n))return 'is4';
+  if(/is-2|\bis[- ]?[123]/.test(n))return 'is2';
+  if(/kv-2/.test(n))return 'kv2';
+  if(/kv-/.test(n))return 'kv1';
+  if(/maus/.test(n))return 'maus';
+  if(/e-100|e100/.test(n)&&!/jagd|waffen/.test(n))return 'e100';
+  if(/churchill/.test(n))return 'churchill';
+  if(/centurion/.test(n))return 'centurion';
+  if(/conqueror/.test(n))return 'conqueror';
+  if(/fv215/.test(n))return 'fv215b';
+  if(/patton|m48|m60/.test(n))return 'm48';
+  if(/m103/.test(n))return 'm103';
+  if(/t110e5|t-110e5/.test(n))return 't110e5';
+  if(/cromwell/.test(n))return 'cromwell';
+  if(/type 59/.test(n))return 'type59';
+  if(/jagdpanther/.test(n))return 'jagdpanther';
+  if(/jagdtiger|jagdpanzer e/.test(n))return 'jagdtiger';
+  if(/ferdinand|elefant/.test(n))return 'ferdinand';
+  if(/stug|stu[g.]/.test(n))return 'stug';
+  if(/su-100/.test(n))return 'su100';
+  if(/su-152|isu-/.test(n))return 'isu152';
+  if(/nashorn/.test(n))return 'nashorn';
+  if(/leopard 2|leo2|leclerc|abrams|m1a|challenger|chieftain|t-90|t-80|t-72|k2 |type 10|type 99|ariete|merkava|oplot|t-84|leo_/.test(n)||/leo2|abrams|challenger|merkava|leclerc/.test(id))return 'modern_mbt';
+  if(cls==='TD'||/jagd|su-\d|isu-|semovente|foch|waffentr|dicker|hetzer|k18|assault/.test(n)){
+    if(nat==='su'||nat==='ru'||nat==='cn'||nat==='ua')return tier>=7?'isu152':'su100';
+    if(nat==='de')return tier>=8?'jagdtiger':tier>=6?'jagdpanther':'stug';
+    if(nat==='us')return 't110e3';
+    return 'stug';
+  }
+  if(cls==='HT'){
+    if(nat==='de')return tier>=9?'maus':tier>=7?'tiger2':'tiger1';
+    if(nat==='su'||nat==='ru')return tier>=9?'is7':tier>=8?'is3':tier>=6?'is2':'kv1';
+    if(nat==='us')return tier>=9?'t110e5':tier>=7?'pershing':'sherman';
+    if(nat==='uk')return tier>=9?'conqueror':tier>=7?'centurion':'churchill';
+    if(nat==='fr')return 'amx50b';
+    if(nat==='cn')return tier>=8?'is3':'is2';
+    if(nat==='ne')return 'ne_ht';
+    if(nat==='pl')return 'is3';
+    if(nat==='se')return 'conqueror';
+    return 'is2';
+  }
+  if(cls==='MT'){
+    if(nat==='de')return tier>=6?'panther':'pz4';
+    if(nat==='su'||nat==='ru')return tier>=7?'t54':'t34';
+    if(nat==='us')return tier>=8?'m48':tier>=6?'pershing':'sherman';
+    if(nat==='uk')return tier>=7?'centurion':'cromwell';
+    if(nat==='cn')return 'type59';
+    if(nat==='fr')return 'amx50';
+    if(nat==='jp')return tier>=8?'modern_mbt':'pz4';
+    if(nat==='se')return 'centurion';
+    if(nat==='it')return tier>=8?'modern_mbt':'pz4';
+    if(nat==='ne')return 'ne_mt';
+    if(nat==='cz')return 't54';
+    return 'sherman';
+  }
+  if(cls==='LT'){
+    if(nat==='su')return 't34';
+    if(nat==='de')return 'pz3';
+    if(nat==='us')return 'sherman';
+    return 'light';
+  }
+  return 'pz4';
+}
+
+function resolveKind(t){
+  if(BY_ID[t.id])return {key:BY_ID[t.id],dedicated:true};
+  const n=(t.name||'').toLowerCase();
+  // name-based dedicated hits for variants without a mapped id
+  const named=[
+    [/t-34-85|t-34\/85/, 't3485'],[/t-34/, 't34'],[/sherman firefly|firefly/, 'firefly'],
+    [/sherman|m4a/, 'sherman'],[/tiger ii|könig|king tiger/, 'tiger2'],[/tiger i\b|tiger$/, 'tiger1'],
+    [/panther/, 'panther'],[/kv-2/, 'kv2'],[/kv-1/, 'kv1'],[/is-7/, 'is7'],[/is-3/, 'is3'],[/is-2/, 'is2'],
+    [/strv 103/, 'strv103'],[/t-54|t-55/, 't54'],[/type 59/, 'type59'],[/maus/, 'maus'],[/e-100/, 'e100'],
+    [/leopard 1/, 'leopard1'],[/centurion/, 'centurion'],[/churchill/, 'churchill'],[/conqueror/, 'conqueror'],
+    [/amx 50 b/, 'amx50b'],[/pershing/, 'pershing'],[/m48/, 'm48']
+  ];
+  for(const [re,key] of named){
+    if(re.test(n)&&!/jagd|stu[g.]|su-/.test(n))return {key,dedicated:true};
+  }
+  return {key:archetypeKey(t),dedicated:DEDICATED.has(archetypeKey(t))};
+}
+
+function cloneSpec(key,t){
+  const base=SPECS[key]||SPECS.pz4;
+  const s={};
+  for(const k in base)s[k]=base[k];
+  s.key=key;
+  // slight per-tank variation for archetypes so families aren't clones
+  if(!BY_ID[t.id]){
+    const h=hash2((t.id||'').length*13,t.tierN||5,21);
+    s.L*=.96+h*.08;
+    s.W*=.97+h*.06;
+    if(s.glen)s.glen*=.95+h*.08;
+  }
+  // scale lightly by caliber if the game has a much bigger gun
+  return s;
+}
+
+function casematePivot(s){
+  if(s.nose==='strv')return {ty:s.H*.58,tz:s.L/2-.35};
+  const zc=s.caseZ||0,l=s.caseL||s.L*.55,h=s.caseH||1;
+  return {ty:s.H+h*.5,tz:zc+l/2+.05};
+}
+
+function buildFromSpec(s,pal,pat,seed){
+  gunPivot(s);
+  const camo=makeCamo(pal,pat,seed);
+  const dark=shade(camo,.68);
+  const hb=new MB();hb.sub=2;
+  const tb=new MB();tb.sub=2;
+  const gb=new MB();
+  addRunningGear(hb,s,camo);
+  addSlopedHull(hb,s,camo,dark);
+  addDetails(hb,s,camo,dark);
+  if(s.casemate)addCasemate(hb,s,camo,dark);
+  else addTurret(tb,s,camo,dark);
+  addGun(gb,s,camo);
+  if(s.coaxCal){
+    const r=max(.03,s.coaxCal*.65);
+    gb.cylZ(0,-.2,0,s.coaxLen||3.2,r,r,8,STEEL);
+  }
+  let ty,tz,gp,fixed=!!s.casemate;
+  if(s.casemate){
+    const p=casematePivot(s);
+    ty=p.ty;tz=p.tz;gp=[0,0,0];
+  }else{
+    ty=s.H;tz=s.tz||0;gp=[0,s.gy,s.gz];
+  }
+  return {
+    hull:upload(hb),turret:upload(tb),gun:upload(gb),
+    info:{L:s.L,W:s.W,H:s.H,trH:s.trH,tz,ty,gp,glen:s.glen,tl:s.tl,tw:s.tw,th:s.th,cm:!!s.casemate,fixed},
+    kind:s.key,tris:(hb.a.length+tb.a.length+gb.a.length)/27
+  };
+}
+
+function buildHangarTank(t,pal,pat){
+  const kind=resolveKind(t);
+  const s=cloneSpec(kind.key,t);
+  const seed=(t.id||'').length*7+(t.tierN||5);
+  return buildFromSpec(s,pal,pat,seed);
+}
+function hangarModelInfo(t){const k=resolveKind(t);return k}
+
+</script>
+<script>
 /* ===== Iron Hangar app ===== */
 let NATIONS;
 const ROMAN={I:1,II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,X:10,XI:11};
@@ -489,15 +1344,12 @@ function select(key, scroll){
   location.hash=t.key;
 }
 function camoPalette(t){
-  if(camoId==='stock')return t.camo;
+  if(camoId==='stock')return histPaint(t).camo;
   const c=CAMOS.find(x=>x.id===camoId);
-  return c&&c.camo?c.camo:t.camo;
+  return c&&c.camo?c.camo:histPaint(t).camo;
 }
 function camoPat(t){
-  if(camoId==='stock'){
-    if(t.game==='blitz')return (DATA.nations[t.natCode]||{}).pat||0;
-    return 0;
-  }
+  if(camoId==='stock')return histPaint(t).pat;
   const c=CAMOS.find(x=>x.id===camoId);
   return c&&c.pat!=null?c.pat:0;
 }
@@ -505,16 +1357,7 @@ function loadMesh(t){
   const ck=t.key+'|'+camoId;
   if(cache.has(ck)){mesh=cache.get(ck);return}
   const pal=camoPalette(t), pat=camoPat(t);
-  NATIONS._paint={n:t.nation,camo:pal,pat};
-  let rec;
-  if(t.game==='blitz'){
-    const prev=NATIONS[t.natCode];
-    if(camoId!=='stock')NATIONS[t.natCode]={...prev,camo:pal,pat};
-    rec=buildTank(t.raw);
-    NATIONS[t.natCode]=prev;
-  }else{
-    rec=buildTank({id:t.id,nat:'_paint',t:t.tierN||5,m:t.m});
-  }
+  const rec=buildHangarTank(t,pal,pat);
   if(cache.size>24){const k=cache.keys().next().value;cache.delete(k)}
   cache.set(ck,rec);mesh=rec;
 }
@@ -628,7 +1471,8 @@ function frame(t){
   if(cam.needRotate)cam.tyaw+=0.18*0.016;
   cam.idle=now;
   // turret sway
-  const ty=Math.sin(now/2600)*0.45, gp=Math.sin(now/3200)*0.08;
+  const fixed=mesh&&mesh.info&&mesh.info.fixed;
+  const ty=fixed?0:Math.sin(now/2600)*0.45, gp=Math.sin(now/3200)*(fixed?0.04:0.08);
 
   const eye=[
     Math.sin(cam.yaw)*Math.cos(cam.pitch)*cam.dist,
