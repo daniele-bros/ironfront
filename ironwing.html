@@ -50,6 +50,22 @@ h1{font-family:'Oswald',sans-serif;letter-spacing:8px;color:var(--gold);font-siz
 #tgear{right:22px;bottom:140px}#tbail{left:170px;bottom:36px}#tchute{left:170px;bottom:110px}
 @media (pointer:coarse){#touch{display:block}}
 #gfxnote{position:absolute;right:10px;bottom:8px;z-index:6;font-size:10px;letter-spacing:1px;color:#9ab;pointer-events:none}
+#menu{pointer-events:none;justify-content:space-between;align-items:stretch;padding:52px 12px 12px;background:transparent}
+#menu .pn{pointer-events:auto;background:var(--panel);border:1px solid var(--border);padding:12px 14px;width:min(340px,32vw);max-height:calc(100vh - 64px);overflow:auto;text-align:left;border-radius:6px}
+#menu h1{font-size:28px;letter-spacing:4px}
+#menu .by,#menu .sub{text-align:left}
+.nat{font-family:'Oswald',sans-serif;font-size:12px;letter-spacing:1px;background:transparent;color:var(--cream);border:1px solid var(--border);padding:4px 7px;margin:2px;cursor:pointer;border-radius:2px}
+.nat.on{background:var(--gold);color:#142033}
+.pl{padding:6px 8px;border:1px solid var(--border);margin:4px 0;cursor:pointer;font-size:13px;background:rgba(0,0,0,.25)}
+.pl.on{border-color:var(--gold);background:rgba(232,200,74,.16)}
+.pl b{color:var(--gold);font-family:'Oswald',sans-serif;display:inline-block;width:28px}
+#pstats h3{font-family:'Oswald',sans-serif;letter-spacing:1px;color:var(--gold);font-size:22px;margin:0}
+#pstats .sub{margin:2px 0 8px}
+#pstats table{width:100%;border-collapse:collapse;font-size:12px}
+#pstats td{padding:3px 2px;border-bottom:1px solid rgba(61,78,104,.55)}
+#pstats td:first-child{color:var(--dim)}
+#pstats td:last-child{text-align:right}
+@media (max-width:760px){#menu{flex-direction:column;justify-content:flex-end;gap:8px;padding:48px 8px 8px}#menu .pn{width:100%;max-height:28vh}#menu h1{font-size:22px}}
 </style>
 </head>
 <body>
@@ -67,20 +83,20 @@ h1{font-family:'Oswald',sans-serif;letter-spacing:8px;color:var(--gold);font-siz
   <button class="tb" id="tchute" type="button">CHUTE</button>
 </div>
 <div class="scr on" id="menu">
-  <div class="panel">
+  <div class="pn">
     <h1>IRON WING</h1>
     <div class="by">Designed by Ryan, age 11</div>
-    <div class="sub">3D FIGHTER · RUNWAY · DOGFIGHT · PARACHUTE</div>
+    <div class="sub">HANGAR · PICK A NATION</div>
+    <div id="nats"></div>
+    <div id="plist"></div>
+  </div>
+  <div class="pn">
     <button class="btn big" id="flybtn" type="button">FLY</button>
+    <div id="pstats"></div>
     <div class="help">
-      <div><b>W / S</b> or mouse wheel — throttle. <b>Shift</b> — boost.</div>
-      <div><b>↑ / ↓</b> or mouse up and down — nose up / nose down.</div>
-      <div><b>A / D</b> or ← / → or mouse side to side — roll. <b>Q / E</b> — rudder.</div>
-      <div><b>G</b> — landing gear. Take off fast, then pull the nose up. Too slow and you stall: nose down to gather speed.</div>
-      <div><b>Space</b> or click — guns. <b>F</b> or right click — missile when the box locks.</div>
-      <div><b>Land</b> on the runway with gear down, slow, and a gentle descent. That repairs and rearms you.</div>
-      <div><b>B</b> — bail out. <b>P</b> — open the parachute (it also opens itself if you get low). Steer the chute with the arrows. Hit the ground with it closed and you crash.</div>
-      <div><b>C</b> — chase or cockpit camera. <b>Esc</b> — pause. Click the sky to fly with the mouse.</div>
+      <div><b>W / S</b> throttle. <b>Up / Down</b> nose. <b>A / D</b> roll. <b>Q / E</b> rudder. Mouse flies too.</div>
+      <div><b>G</b> gear. <b>Space</b> guns. <b>F</b> missile, rockets, or bombs. Land slow on the runway to repair.</div>
+      <div><b>B</b> bail out. <b>P</b> parachute. <b>C</b> camera. <b>Esc</b> pause.</div>
       <div id="bestline" style="margin-top:8px;color:#9ab"></div>
     </div>
   </div>
@@ -90,7 +106,7 @@ h1{font-family:'Oswald',sans-serif;letter-spacing:8px;color:var(--gold);font-siz
     <h1 style="font-size:32px">PAUSED</h1>
     <p class="sub">Your plane waits in the sky.</p>
     <button class="btn" id="resumebtn" type="button">RESUME</button>
-    <button class="btn" id="menubtn" type="button">TITLE</button>
+    <button class="btn" id="menubtn" type="button">HANGAR</button>
   </div>
 </div>
 <div class="scr" id="gameover">
@@ -140,6 +156,7 @@ const ID=[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
 function m4scale(sx,sy,sz){return [sx,0,0,0, 0,sy,0,0, 0,0,sz,0, 0,0,0,1]}
 function m4trans(x,y,z){return [1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]}
 function m4yaw(yaw,x,y,z){const c=cos(yaw),s=sin(yaw);return [c,0,-s,0, 0,1,0,0, s,0,c,0, x,y,z,1]}
+function m4rotZ(a){const c=cos(a),s=sin(a);return [c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]}
 
 /* ===== world ===== */
 function peak(x,z,px,pz,rad,amp){const dx=(x-px)/rad,dz=(z-pz)/rad,e=dx*dx+dz*dz;if(e>=1)return 0;const t=1-sqrt(e);return amp*t*t}
@@ -217,34 +234,143 @@ function addCylY(mb,x,y0,y1,z,r,n,col){
 }
 
 const METAL=[0.62,0.66,0.72],DARK=[0.22,0.24,0.28],GLASS=[0.28,0.55,0.72],YELLOW=[0.96,0.78,0.16],WHITE=[0.94,0.95,0.97];
-function buildJet(){
-  const body=new Mesh(),glass=new Mesh(),tips=new Mesh();
-  body.box(-0.42,-0.32,-3.6,0.42,0.36,3.3,METAL);
-  body.box(-0.32,-0.22,3.3,0.32,0.26,4.6,METAL);
-  body.box(-0.28,-0.18,-4.5,0.28,0.28,-3.6,DARK);
-  // nose
-  const nb=[[-0.32,-0.18,4.6],[0.32,-0.18,4.6],[0.32,0.26,4.6],[-0.32,0.26,4.6]];
-  const tip=[0,0.02,6.3];
-  for(let i=0;i<4;i++)body.tri(nb[i],nb[(i+1)%4],tip,METAL,[0,0,5]);
-  body.quad(nb[0],nb[3],nb[2],nb[1],METAL,[0,0,4]);
-  // swept wings
-  body.plate([[0.35,0.02,1.5],[4.8,0.16,-0.15],[4.8,0.16,-1.55],[0.4,0.02,-0.7]],0.10,METAL);
-  body.plate([[-0.35,0.02,1.5],[-0.4,0.02,-0.7],[-4.8,0.16,-1.55],[-4.8,0.16,-0.15]],0.10,METAL);
-  // tailplanes
-  body.plate([[0.15,0.15,-3.3],[1.7,0.28,-4.3],[1.7,0.28,-4.9],[0.15,0.15,-4.5]],0.07,METAL);
-  body.plate([[-0.15,0.15,-3.3],[-0.15,0.15,-4.5],[-1.7,0.28,-4.9],[-1.7,0.28,-4.3]],0.07,METAL);
-  // twin fins
-  body.plate([[0.15,0.2,-3.5],[0.85,1.15,-4.7],[0.85,1.15,-5.05],[0.2,0.2,-4.4]],0.08,METAL);
-  body.plate([[-0.15,0.2,-3.5],[-0.2,0.2,-4.4],[-0.85,1.15,-5.05],[-0.85,1.15,-4.7]],0.08,METAL);
-  // intake cheeks
-  body.box(-0.55,-0.28,0.2,-0.25,0.05,1.6,DARK);
-  body.box(0.25,-0.28,0.2,0.55,0.05,1.6,DARK);
-  glass.box(-0.28,0.28,1.1,0.28,0.72,3.1,GLASS);
-  addSphere(glass,0,0.45,2.3,0.38,5,GLASS,0.8);
-  tips.box(4.55,0.08,-1.45,5.15,0.24,-0.25,YELLOW);
-  tips.box(-5.15,0.08,-1.45,-4.55,0.24,-0.25,YELLOW);
-  return {body:body.a,glass:glass.a,tips:tips.a};
+const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const NATIONS={
+  us:{n:'USA',flag:'🇺🇸'},
+  de:{n:'Germany',flag:'🇩🇪'},
+  uk:{n:'Britain',flag:'🇬🇧'},
+  su:{n:'USSR',flag:'☭'},
+  jp:{n:'Japan',flag:'🇯🇵'}
+};
+const PAINT={
+  us:[0.55,0.58,0.46], de:[0.62,0.64,0.58], uk:[0.32,0.40,0.26], su:[0.28,0.36,0.22], jp:[0.72,0.73,0.66]
+};
+const ACC={
+  us:[0.15,0.28,0.55], de:[0.12,0.12,0.12], uk:[0.15,0.22,0.55], su:[0.75,0.15,0.12], jp:[0.78,0.14,0.12]
+};
+const MARK={
+  us:[0.95,0.95,0.98], de:[0.92,0.92,0.9], uk:[0.8,0.12,0.12], su:[0.95,0.85,0.25], jp:[0.96,0.96,0.96]
+};
+/* st: vmax m/s, turn, climb, hp, gun count, caliber mm, volleys/s, damage, ammo, ordnance, count, ord damage */
+function PL(id,name,nat,tier,role,st,vis,note){
+  return {id,name,nat,tier,role,vmax:st[0],turn:st[1],climb:st[2],hp:st[3],
+    gun:{n:st[4],cal:st[5],rate:st[6],dmg:st[7],ammo:st[8]},
+    ord:{kind:st[9]||'none',n:st[10]||0,dmg:st[11]||40},
+    span:vis[0],len:vis[1],wing:vis[2],eng:vis[3],fins:vis[4]||1,boom:vis[5]||0,
+    paint:vis[6]||PAINT[nat],acc:ACC[nat],mark:MARK[nat],note:note||''};
 }
+const PLANES=[
+  PL('p40','P-40 Warhawk','us',3,'F',[132,1.12,1.0,95, 6,12.7,8,6,300,'none',0,0],[5.7,9.7,'straight','nose',1,0], 'Tough early fighter. Six .50s and a steady wing.'),
+  PL('f4f','F4F Wildcat','us',3,'F',[128,1.08,0.95,110, 6,12.7,7,6,260,'none',0,0],[5.8,8.8,'straight','nose',1,0], 'Stubby navy fighter. It can take a beating.'),
+  PL('p38','P-38 Lightning','us',5,'F',[168,0.92,1.18,140, 4,20,6,13,220,'none',0,0],[8.0,11.5,'straight','twin',2,1], 'Twin booms and a nose full of cannon.'),
+  PL('p47','P-47 Thunderbolt','us',5,'A',[172,0.8,0.88,175, 8,12.7,8,7,400,'rocket',8,28],[6.2,11,'straight','nose',1,0], 'A flying tank. Eight guns and a rack of rockets.'),
+  PL('f4u','F4U Corsair','us',5,'F',[175,0.98,1.05,145, 6,12.7,8,7,360,'rocket',4,26],[6.1,10.2,'straight','nose',1,0], 'Long nose, bent wings in spirit, big punch.'),
+  PL('p51','P-51 Mustang','us',6,'F',[185,1.05,1.16,125, 6,12.7,9,7,420,'none',0,0],[5.6,9.8,'straight','nose',1,0, [0.75,0.78,0.8]], 'Long-range escort. Fast, and it stays fast.'),
+  PL('b25','B-25 Mitchell','us',5,'B',[128,0.58,0.68,230, 6,12.7,5,6,240,'bomb',4,70],[10.3,16.1,'straight','twin',2,0], 'Twin-engine bomber. Drop the bombs, then turn for home.'),
+  PL('f86','F-86 Sabre','us',9,'F',[258,0.72,1.22,135, 6,12.7,14,8,480,'missile',2,55],[5.7,11.4,'swept','jet',1,0, [0.78,0.8,0.82]], 'Swept-wing jet. Very fast, wide in the turn.'),
+  PL('bf109','Bf 109 E','de',4,'F',[148,1.24,1.18,90, 3,20,6,14,180,'none',0,0],[4.9,8.7,'straight','nose',1,0], 'Small, climbs hard, and the cannon hits.'),
+  PL('fw190','Fw 190 A','de',6,'F',[168,1.02,0.98,135, 4,20,6,13,220,'rocket',2,30],[5.2,9,'straight','nose',1,0], 'A radial-engine fighter that rolls like a stone.'),
+  PL('bf110','Bf 110','de',4,'F',[142,0.82,0.9,150, 4,20,5,11,260,'none',0,0],[8.1,12.1,'straight','twin',2,0], 'Twin-engine hunter. Heavy, with a long nose.'),
+  PL('ju87','Ju 87 Stuka','de',3,'A',[112,0.68,0.62,115, 2,7.9,6,5,200,'bomb',1,90],[6.9,11,'straight','nose',1,0], 'Dive bomber. One big bomb, then pull out.'),
+  PL('me262','Me 262','de',8,'F',[232,0.66,1.02,130, 4,30,5,18,160,'rocket',2,32],[6.3,10.6,'swept','twinjet',1,0], 'The first jet fighter. Cannons, and it does not turn tightly.'),
+  PL('ju88','Ju 88','de',5,'B',[132,0.6,0.7,210, 3,7.9,5,5,200,'bomb',4,65],[10,14.4,'straight','twin',2,0], 'Fast bomber. Four bombs in the bay.'),
+  PL('hurri','Hurricane I','uk',3,'F',[136,1.16,1.02,100, 8,7.7,11,4,340,'none',0,0],[6.1,9.8,'straight','nose',1,0], 'Eight machine guns and a tough cloth-and-tube wing.'),
+  PL('spit','Spitfire IX','uk',6,'F',[172,1.4,1.34,105, 2,20,6,14,260,'none',0,0],[5.6,9.1,'elliptic', 'nose',1,0], 'The turn fighter. Elliptic wings and a lovely climb.'),
+  PL('moss','Mosquito FB','uk',6,'F',[168,0.96,1.12,145, 4,20,6,12,240,'bomb',2,60],[8.2,12.4,'straight','twin',1,0], 'Wooden twin. Fast enough to leave trouble behind.'),
+  PL('typh','Typhoon IB','uk',5,'A',[162,0.88,0.9,150, 4,20,6,12,220,'rocket',8,26],[6.3,9.7,'straight','nose',1,0], 'Ground-attack brute with a full rocket rail.'),
+  PL('meteor','Meteor F.3','uk',8,'F',[222,0.76,1.06,130, 4,20,8,12,260,'none',0,0],[6.7,12.6,'straight','twinjet',1,0], 'Straight-wing jet. Faster than a prop, still a bit of a truck in a turn.'),
+  PL('lanc','Lancaster','uk',6,'B',[118,0.48,0.55,290, 8,7.7,6,4,500,'bomb',8,55],[15.5,21,'straight','four',2,0], 'Four engines and a long bay of bombs. Turn early.'),
+  PL('i16','I-16','su',2,'F',[118,1.32,0.9,75, 2,20,5,11,140,'none',0,0],[4.5,6.1,'straight','nose',1,0], 'Tiny barrel fighter. It snaps around if you are gentle.'),
+  PL('yak3','Yak-3','su',5,'F',[162,1.42,1.3,95, 3,20,6,14,160,'none',0,0],[4.6,8.5,'straight','nose',1,0], 'Light and sharp. It out-turns almost anything its size.'),
+  PL('la5','La-5FN','su',5,'F',[164,1.22,1.12,110, 2,20,6,15,180,'none',0,0],[4.9,8.7,'straight','nose',1,0], 'Radial fighter. Two big cannons and a strong climb.'),
+  PL('il2','Il-2 Sturmovik','su',4,'A',[118,0.74,0.68,200, 2,23,4,16,180,'rocket',8,24],[7.3,11.6,'straight','nose',1,0], 'Armoured attacker. Rockets for the trucks, cannons for the rest.'),
+  PL('pe2','Pe-2','su',4,'B',[138,0.68,0.78,170, 4,7.6,7,4,220,'bomb',4,60],[8.6,12.6,'straight','twin',2,0], 'Dive bomber that can still run.'),
+  PL('mig15','MiG-15','su',9,'F',[252,0.68,1.3,125, 3,23,7,17,200,'missile',2,60],[5.1,10.1,'swept','jet',1,0], 'High jet. Climbs like a rocket and turns in a wide circle.'),
+  PL('a6m','A6M Zero','jp',4,'F',[138,1.52,1.12,78, 3,20,5,12,160,'none',0,0],[6,9.1,'straight','nose',1,0], 'The lightest turn. Do not dive it into a heavy fighter.'),
+  PL('ki43','Ki-43 Oscar','jp',3,'F',[130,1.44,1.05,72, 2,12.7,7,6,200,'none',0,0],[5.6,8.8,'straight','nose',1,0], 'A dancer. Two guns, so make them count.'),
+  PL('ki61','Ki-61 Tony','jp',5,'F',[152,1.14,1.1,100, 2,20,5,13,180,'none',0,0],[6,8.9,'straight','nose',1,0], 'Inline-engine fighter, more like a European bird.'),
+  PL('g4m','G4M Betty','jp',4,'B',[122,0.52,0.58,185, 3,7.7,5,4,220,'bomb',2,75],[12.5,20,'straight','twin',1,0], 'Long navy bomber. Fragile, so do not linger.'),
+  PL('n1k','N1K George','jp',6,'F',[162,1.22,1.06,115, 4,20,6,13,200,'none',0,0],[6,9.3,'straight','nose',1,0], 'Late navy fighter. Cannons and a real turn.'),
+  PL('kikka','Kikka','jp',7,'F',[205,0.64,0.92,105, 2,30,4,16,120,'none',0,0],[5,9.2,'swept','twinjet',1,0], 'A small jet. Quick in a straight line, wide in a circle.')
+];
+const PLANE=Object.fromEntries(PLANES.map(p=>[p.id,p]));
+let selId='p51';
+try{const saved=localStorage.getItem('ironwing-plane');if(saved&&PLANE[saved])selId=saved}catch(e){}
+let hangarNat=PLANE[selId].nat,hangarAng=0.6;
+function planeSpec(id){return PLANE[id]||PLANES[0]}
+function selectedPlane(){return planeSpec(selId)}
+function craftSpec(b){return planeSpec(b&&b.planeId)}
+function buildAirframe(pl){
+  const body=new Mesh(),glass=new Mesh(),prop=new Mesh();
+  const paint=pl.paint,span=pl.span,len=pl.len,fh=pl.role==='B'?0.62:0.36,fw=pl.role==='B'?0.55:0.4;
+  const wingZ=len*(pl.wing==='delta'?0.02:0.05);
+  const sweep=pl.wing==='swept'?span*0.45:pl.wing==='delta'?span*0.85:pl.wing==='elliptic'?span*0.08:span*0.02;
+  const chord=pl.wing==='delta'?len*0.55:pl.role==='B'?len*0.2:len*0.18;
+  const yw=0.02;
+  if(pl.boom){
+    body.box(-fw*0.85,-fh*0.7,-len*0.02,fw*0.85,fh*0.75,len*0.38,paint);
+    body.box(-span*0.32,-fh*0.28,-len*0.5,-span*0.32+0.36,fh*0.22,wingZ+0.6,paint);
+    body.box(span*0.32-0.36,-fh*0.28,-len*0.5,span*0.32,fh*0.22,wingZ+0.6,paint);
+  }else{
+    body.box(-fw,-fh*0.75,-len*0.46,fw,fh*0.5,len*0.22,paint);
+    body.box(-fw*0.72,-fh*0.45,len*0.22,fw*0.72,fh*0.28,len*0.22+len*0.22,paint);
+    const z0=len*0.44,z1=len*0.58;
+    const nb=[[-fw*0.4,-fh*0.22,z0],[fw*0.4,-fh*0.22,z0],[fw*0.4,fh*0.16,z0],[-fw*0.4,fh*0.16,z0]];
+    const tip=[0,-0.02,z1];
+    for(let i=0;i<4;i++)body.tri(nb[i],nb[(i+1)%4],tip,paint,[0,0,(z0+z1)/2]);
+  }
+  function oneWing(s){
+    const cF=chord*(pl.wing==='elliptic'?0.62:0.5),cB=chord*(pl.wing==='elliptic'?0.5:0.38);
+    const rootF=[0.28*s,yw,wingZ+cF],rootB=[0.32*s,yw,wingZ-cB];
+    const tipF=[span*s,yw+0.18,wingZ+cF*0.25-sweep],tipB=[span*s,yw+0.18,wingZ-cB*0.45-sweep];
+    body.plate(s>0?[rootF,tipF,tipB,rootB]:[rootF,rootB,tipB,tipF],0.09,paint);
+    const rx=span*s*0.55,rz=wingZ-sweep*0.25;
+    addCylY(body,rx,yw+0.06,yw+0.1,rz,0.46,8,pl.acc);
+    addCylY(body,rx,yw+0.1,yw+0.13,rz,0.24,6,pl.mark);
+  }
+  oneWing(1);oneWing(-1);
+  body.box(span-0.28,yw,wingZ-0.2-sweep,span+0.02,yw+0.14,wingZ+0.2-sweep,pl.acc);
+  body.box(-span-0.02,yw,wingZ-0.2-sweep,-span+0.28,yw+0.14,wingZ+0.2-sweep,pl.acc);
+  if(pl.boom){
+    body.plate([[-span*0.45,0.15,-len*0.46],[span*0.45,0.2,-len*0.46],[span*0.45,0.2,-len*0.58],[-span*0.45,0.15,-len*0.58]],0.08,paint);
+    body.plate([[-span*0.32,0.15,-len*0.5],[-span*0.18,1.25,-len*0.58],[-span*0.18,1.25,-len*0.46],[-span*0.32,0.15,-len*0.4]],0.08,paint);
+    body.plate([[span*0.32,0.15,-len*0.5],[span*0.32,0.15,-len*0.4],[span*0.18,1.25,-len*0.46],[span*0.18,1.25,-len*0.58]],0.08,paint);
+  }else if(pl.fins===2){
+    body.plate([[0.15,0.12,-len*0.34],[span*0.32,0.22,-len*0.5],[span*0.32,0.22,-len*0.6],[0.15,0.12,-len*0.42]],0.07,paint);
+    body.plate([[-0.15,0.12,-len*0.34],[-0.15,0.12,-len*0.42],[-span*0.32,0.22,-len*0.6],[-span*0.32,0.22,-len*0.5]],0.07,paint);
+    body.plate([[0.12,0.2,-len*0.4],[0.55,1.2,-len*0.58],[0.55,1.2,-len*0.68],[0.18,0.2,-len*0.48]],0.07,paint);
+    body.plate([[-0.12,0.2,-len*0.4],[-0.18,0.2,-len*0.48],[-0.55,1.2,-len*0.68],[-0.55,1.2,-len*0.58]],0.07,paint);
+  }else{
+    const ts=pl.role==='B'?span*0.28:span*0.36;
+    body.plate([[0.12,0.08,-len*0.3],[ts,0.18,-len*0.46],[ts,0.18,-len*0.56],[0.12,0.08,-len*0.4]],0.07,paint);
+    body.plate([[-0.12,0.08,-len*0.3],[-0.12,0.08,-len*0.4],[-ts,0.18,-len*0.56],[-ts,0.18,-len*0.46]],0.07,paint);
+    body.box(-0.07,0.12,-len*0.55,0.07,pl.role==='B'?0.9:1.2,-len*0.3,paint);
+  }
+  glass.box(-0.22,fh*0.35,0,0.22,fh*0.35+0.42,len*0.2,GLASS);
+  if(pl.eng==='nose'){
+    prop.box(-1.2,-0.07,0,1.2,0.07,0.06,DARK);
+    prop.box(-0.07,-1.2,0,0.07,1.2,0.06,DARK);
+    body.box(-0.2,-0.2,len*0.5,0.2,0.16,len*0.64,DARK);
+  }else if(pl.eng==='twin'||pl.eng==='four'){
+    const spots=pl.eng==='four'?[-1.35,-0.55,0.55,1.35]:[-1,1];
+    for(const s of spots){
+      const x=s*(pl.eng==='four'?span*0.22:span*0.38);
+      body.box(x-0.28,-0.32,wingZ-0.4,x+0.28,0.12,wingZ+chordish(pl),paint);
+    }
+    prop.box(-0.85,-0.05,0,0.85,0.05,0.05,DARK);
+    prop.box(-0.05,-0.85,0,0.05,0.85,0.05,DARK);
+  }else if(pl.eng==='jet'){
+    body.box(-0.28,-0.22,-len*0.58,0.28,0.12,-len*0.4,DARK);
+  }else if(pl.eng==='twinjet'){
+    body.box(-0.7,-0.32,len*0.02,-0.28,0.05,len*0.28,DARK);
+    body.box(0.28,-0.32,len*0.02,0.7,0.05,len*0.28,DARK);
+  }
+  return {body:body.a,glass:glass.a,prop:prop.a,span,len,eng:pl.eng};
+}
+function chordish(pl){return pl.wing==='delta'?pl.len*0.2:pl.len*0.12}
+const AIR={};
+for(const pl of PLANES)AIR[pl.id]=buildAirframe(pl);
+
 function buildGear(){
   const wheel=new Mesh(),strut=new Mesh();
   addCylY(wheel,0,-0.22,0.22,0,0.30,8,DARK);
@@ -390,7 +516,7 @@ function buildChute(){
 }
 function floorMod(a,m){return ((a%m)+m)%m}
 
-const JET=buildJet(),GEAR=buildGear(),PROPS=buildProps();
+const GEAR=buildGear(),PROPS=buildProps();
 const MESH={
   terrain:buildTerrain(),water:buildWater(),scenery:buildScenery(),
   sky:buildSky(),cloud:buildCloud(),pilot:buildPilot(),chute:buildChute()
@@ -422,8 +548,10 @@ const feed=[];
 try{best=+localStorage.getItem('ironwing-best')||0}catch(e){best=0}
 
 function freshPlane(){
+  const s=selectedPlane();
   return {f:[0,0,1],u:[0,1,0],x:0,y:contactY(0,36,true),z:36,speed:0,throttle:0,boost:false,
-    onGround:true,gear:1,hp:100,ammo:AMMO,missiles:MISS,cool:0,mcool:0,shield:2.2,
+    onGround:true,gear:1,planeId:s.id,hp:s.hp,hpMax:s.hp,ammo:s.gun.ammo,ammoMax:s.gun.ammo,
+    missiles:s.ord.n,missMax:s.ord.n,cool:0,mcool:0,shield:2.2,
     gotRepair:false,goodTouch:false,wasStalled:false,stalled:false,vy:0,flash:0};
 }
 function note(text,hold){toast=text;toastT=hold||4.2;feed.unshift({t:0,text});if(feed.length>4)feed.pop()}
@@ -433,7 +561,7 @@ function award(points,msg,plane){
   note(msg+' +'+points);
 }
 function repair(msg){
-  player.hp=100;player.ammo=AMMO;player.missiles=MISS;
+  player.hp=player.hpMax||100;player.ammo=player.ammoMax||AMMO;player.missiles=player.missMax||0;
   if(!player.gotRepair){player.gotRepair=true;stats.repairs++;note(msg,8);score+=100;if(score>best){best=score;try{localStorage.setItem('ironwing-best',String(best))}catch(e){}}}
 }
 function puff(x,y,z,o){
@@ -455,8 +583,9 @@ function explode(x,y,z,scale){
 }
 function makeCraft(o){
   const yaw=o.heading||0;
-  return {f:[sin(yaw),0,cos(yaw)],u:[0,1,0],x:o.x,y:o.y,z:o.z,speed:o.speed||60,throttle:o.throttle==null?0.7:o.throttle,
-    hp:o.hp,max:o.hp,kind:o.kind,alive:true,cool:0.8+random()*1.2,hurtByPlayer:false,flash:0,vy:0,
+  const sp=planeSpec(o.planeId);
+  return {f:[sin(yaw),0,cos(yaw)],u:[0,1,0],x:o.x,y:o.y,z:o.z,speed:o.speed||sp.vmax*0.45,throttle:o.throttle==null?0.7:o.throttle,
+    hp:o.hp,max:o.hp,kind:o.kind,planeId:sp.id,alive:true,cool:0.8+random()*1.2,hurtByPlayer:false,flash:0,vy:0,
     onGround:false,gear:0,boost:false,stalled:false,wasStalled:false,heading:yaw,mcool:8};
 }
 function buildGround(){
@@ -471,13 +600,17 @@ function buildGround(){
 }
 function spawnWave(n){
   wave=n;enemies=[];
-  enemies.push(makeCraft({x:90,y:120,z:460,heading:0,speed:42,hp:40,kind:'bomber',throttle:0.5}));
+  const bombers=PLANES.filter(p=>p.role==='B');
+  const fighters=PLANES.filter(p=>p.role==='F'||p.role==='A');
+  const bb=bombers[n%bombers.length];
+  enemies.push(makeCraft({x:90,y:120,z:460,heading:0,speed:42,hp:48,kind:'bomber',throttle:0.5,planeId:bb.id}));
   const nf=min(5,n+1);
   for(let i=0;i<nf;i++){
     const ang=-0.9+i*(1.5/nf);
     const dist=980+i*90;
     const x=sin(ang)*dist,z=180+cos(ang)*dist;
-    enemies.push(makeCraft({x,y:ground(x,z)+120,z,heading:ang+PI,speed:74,hp:50,kind:'fighter',throttle:0.86}));
+    const ff=fighters[(n*3+i)%fighters.length];
+    enemies.push(makeCraft({x,y:ground(x,z)+120,z,heading:ang+PI,speed:74,hp:46,kind:'fighter',throttle:0.86,planeId:ff.id}));
   }
   if(!grounds.length||grounds.every(g=>!g.alive))buildGround();
   note('Wave '+n+' — raiders inbound');
@@ -488,27 +621,30 @@ function runwaySafe(){
 
 /* ===== flight ===== */
 function accel(b,dt,extra){
-  const thrust=b.throttle*25*(b.boost?1.38:1);
-  const drag=(0.00128+(extra||0))*b.speed*b.speed;
+  const sp=craftSpec(b);
+  const dragC=0.00115+(extra||0);
+  const thrust=b.throttle*(sp.vmax*sp.vmax*dragC)*(b.boost?1.22:1);
+  const drag=dragC*b.speed*b.speed;
   b.speed+= (thrust-drag)*dt;
-  if(!b.onGround)b.speed-=b.f[1]*9.8*dt;
+  if(!b.onGround)b.speed-=b.f[1]*(9.8/sp.climb)*dt;
   else b.speed-=(2.2+(b.throttle<0.08?8:0))*dt;
-  b.speed=clamp(b.speed,0,175);
+  b.speed=clamp(b.speed,0,sp.vmax*1.05);
 }
 function applyStickOrientation(b,stick,dt){
   let f=b.f,u=b.u;
   let r=norm(cross(u,f));
+  const sp=craftSpec(b),trn=sp.turn||1;
   const auth=clamp(b.speed/30,0.4,1);
-  const pAng=-stick.pitch*0.95*dt*auth;
+  const pAng=-stick.pitch*0.95*dt*auth*trn;
   f=rot(f,r,pAng);u=rot(u,r,pAng);
-  const rAng=-stick.roll*1.85*dt*auth;
+  const rAng=-stick.roll*1.85*dt*auth*trn;
   u=rot(u,f,rAng);
   const yAng=stick.yaw*0.65*dt;
   const wy=[0,1,0];
   f=rot(f,wy,yAng);u=rot(u,wy,yAng);
   r=norm(cross(u,f));
   const bank=Math.asin(clamp(-r[1],-1,1));
-  const turn=sin(bank)*0.9*dt*clamp(b.speed/34,0,1.15);
+  const turn=sin(bank)*0.9*dt*clamp(b.speed/34,0,1.15)*trn;
   f=rot(f,wy,turn);u=rot(u,wy,turn);
   b.stalled=!b.onGround&&b.speed<STALL&&f[1]>-0.12;
   if(b.stalled){
@@ -669,13 +805,19 @@ function updateGround(dt){
 
 function shoot(owner,playerGun){
   const f=owner.f,u=owner.u,r=norm(cross(u,f));
-  const amount=playerGun?0.007:0.07;
-  const side=playerGun?(gunSide=-gunSide):0;
-  const origin=add(add([owner.x,owner.y,owner.z],mul(f,playerGun?3.2:4)),add(mul(u,0.1),mul(r,side*2.3)));
-  const dir=spreadDir(f,u,amount);
-  const spd=playerGun?900:340;
-  bullets.push({x:origin[0],y:origin[1],z:origin[2],vx:dir[0]*spd,vy:dir[1]*spd,vz:dir[2]*spd,life:playerGun?1.35:1.5,owner:playerGun?'player':owner,dmg:playerGun?9:4,r:playerGun?1:1,g:playerGun?0.92:0.35,b:playerGun?0.4:0.25});
-  if(playerGun){player.ammo--;player.cool=0.07;sfxGun()}
+  const sp=craftSpec(owner);
+  const g=sp.gun;
+  const volley=playerGun?min(g.n,4):1;
+  const amount=playerGun?(g.cal>20?0.012:0.007):0.07;
+  const spd=playerGun?(700+g.cal*8):340;
+  const col=g.cal>20?[1,0.55,0.15]:[1,0.92,0.4];
+  for(let i=0;i<volley;i++){
+    const side=(i-(volley-1)/2)*sp.span*0.22;
+    const origin=add(add([owner.x,owner.y,owner.z],mul(f,playerGun?2.4:4)),add(mul(u,0.05),mul(r,side)));
+    const dir=spreadDir(f,u,amount);
+    bullets.push({x:origin[0],y:origin[1],z:origin[2],vx:dir[0]*spd,vy:dir[1]*spd,vz:dir[2]*spd,life:playerGun?1.25:1.5,owner:playerGun?'player':owner,dmg:playerGun?g.dmg:max(3,g.dmg*0.35),r:playerGun?col[0]:1,g:playerGun?col[1]:0.35,b:playerGun?col[2]:0.25,sz:playerGun?8+g.cal*0.35:11});
+  }
+  if(playerGun){player.ammo=max(0,player.ammo-1);player.cool=1/g.rate;sfxGun()}
 }
 function spreadDir(f,u,amount){
   const r=norm(cross(u,f));
@@ -725,29 +867,35 @@ function loseLife(msg){
   else{note(msg+' A new plane is on the way.');mode='wait';respawnIn=2.1}
 }
 function fireMissile(){
-  if(mode!=='fly'||player.missiles<=0||player.mcool>0||player.onGround)return;
-  if(!lockTarget||lockT<0.45){note('No lock yet.');return}
+  const sp=craftSpec(player);
+  if(mode!=='fly'||player.mcool>0||player.onGround)return;
+  if(sp.ord.kind==='none'||player.missiles<=0){note(sp.ord.kind==='none'?'This plane carries guns only.':'Ordnance empty.');return}
+  if(sp.ord.kind==='missile'&&(!lockTarget||lockT<0.45)){note('No lock yet.');return}
   const r=norm(cross(player.u,player.f));
   const side=player.missiles%2?1:-1;
-  const p=add([player.x,player.y,player.z],add(mul(player.f,1.5),mul(r,side*2.4)));
-  missiles.push({x:p[0],y:p[1],z:p[2],vx:player.f[0]*40,vy:player.f[1]*40,vz:player.f[2]*40,life:7,target:lockTarget,owner:'player'});
-  player.missiles--;player.mcool=0.45;note('Missile away!');
+  const p0=add([player.x,player.y,player.z],add(mul(player.f,1.2),mul(r,side*sp.span*0.35)));
+  const guide=sp.ord.kind==='missile'?2.5:sp.ord.kind==='rocket'?0.45:0;
+  missiles.push({x:p0[0],y:p0[1],z:p0[2],vx:player.f[0]*(sp.ord.kind==='bomb'?20:80),vy:player.f[1]*30-(sp.ord.kind==='bomb'?4:0),vz:player.f[2]*(sp.ord.kind==='bomb'?20:80),life:sp.ord.kind==='bomb'?8:6,target:sp.ord.kind==='missile'?lockTarget:null,owner:'player',guide,dmg:sp.ord.dmg,grav:sp.ord.kind==='bomb'?16:3});
+  player.missiles--;player.mcool=0.4;
+  note(sp.ord.kind==='bomb'?'Bombs away!':sp.ord.kind==='rocket'?'Rockets away!':'Missile away!');
 }
 function updateMissiles(dt){
   for(const m of missiles){
     m.life-=dt;
     const tgt=m.target;
     let alive=tgt&&(tgt.alive!==false)&&(tgt.hp==null||tgt.hp>0);
-    if(alive){
+    m.vy-=(m.grav||2)*dt;
+    if(alive&&m.guide){
       const pos=[tgt.x,tgt.y+(tgt.kind&&!tgt.f?1:0),tgt.z];
       const dir=norm(sub(pos,[m.x,m.y,m.z]));
       const vn=norm([m.vx,m.vy,m.vz]);
       let steer=sub(dir,vn);
       const sl=len(steer)||1;
-      const maxT=2.4*dt;
+      const maxT=m.guide*dt;
       if(sl>maxT)steer=mul(steer,maxT/sl);
       const nv=norm(add(vn,steer));
-      m.vx=nv[0]*175;m.vy=nv[1]*175;m.vz=nv[2]*175;
+      const spd=m.guide>1?175:140;
+      m.vx=nv[0]*spd;m.vy=nv[1]*spd;m.vz=nv[2]*spd;
       if(hypot(pos[0]-m.x,pos[1]-m.y,pos[2]-m.z)<12){boomMissile(m);continue}
     }
     m.x+=m.vx*dt;m.y+=m.vy*dt;m.z+=m.vz*dt;
@@ -761,8 +909,9 @@ function boomMissile(m){
   if(m.spent)return;
   m.spent=true;m.life=0;
   explode(m.x,m.y,m.z,1.1);
-  for(const e of enemies){if(!e.alive)continue;const d=hypot(e.x-m.x,e.y-m.y,e.z-m.z);if(d<22)hitCraft(e,d<12?70:40)}
-  for(const g of grounds){if(!g.alive)continue;const d=hypot(g.x-m.x,g.y-m.y,g.z-m.z);if(d<18)hitGround(g,80)}
+  const punch=m.dmg||60;
+  for(const e of enemies){if(!e.alive)continue;const d=hypot(e.x-m.x,e.y-m.y,e.z-m.z);if(d<22)hitCraft(e,d<12?punch:punch*0.55)}
+  for(const g of grounds){if(!g.alive)continue;const d=hypot(g.x-m.x,g.y-m.y,g.z-m.z);if(d<18)hitGround(g,punch)}
   if(mode==='fly'){const d=hypot(player.x-m.x,player.y-m.y,player.z-m.z);if(d<14)hurtPlayer(18)}
 }
 function findLock(){
@@ -872,7 +1021,8 @@ function update(dt){
   if(ed.cam&&mode==='fly')view=view==='chase'?'cockpit':'chase';
   cloudDrift+=dt*8;propSpin+=dt*(30+((player&&player.speed)||0)*0.5);radarSpin+=dt*0.8;
   for(const c of CLOUDS)c.x+=dt*c.sp*0.15;
-  if(paused||mode==='menu'||mode==='over'){updateParts(dt);placeCam(dt);return}
+  if(mode==='hangar')hangarAng+=dt*0.45;
+  if(paused||mode==='hangar'||mode==='over'){updateParts(dt);placeCam(dt);return}
   const stick=gatherStick();
   if(mode==='fly'){
     if(ed.gear){player.gearTarget=player.gearTarget>0.5?0:1;note(player.gearTarget>0.5?'Gear down':'Gear up')}
@@ -952,6 +1102,11 @@ function placeCam(dt){
   }
 }
 function desiredCam(){
+  if(mode==='hangar'&&player){
+    const a=hangarAng,c=[player.x,player.y+1.2,player.z];
+    const dist=8+craftSpec(player).span*1.3;
+    return {pos:[c[0]+sin(a)*dist,c[1]+3.4,c[2]+cos(a)*dist],look:c};
+  }
   if((mode==='fall'||mode==='chute')&&pilot){
     return {pos:[pilot.x-8,pilot.y+1.6,pilot.z-8],look:[pilot.x,pilot.y+3.4,pilot.z]};
   }
@@ -972,7 +1127,7 @@ function desiredCam(){
 const cv=document.getElementById('gl');
 const ov=document.getElementById('ov');
 const hud=ov.getContext('2d');
-let gl=null,useSoft=false,softCtx=null;
+let gl=null,useSoft=false,softCtx=null,models=null;
 try{gl=cv.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:true,stencil:false})||cv.getContext('experimental-webgl',{antialias:true,alpha:false,preserveDrawingBuffer:true})}catch(e){gl=null}
 const gfxNote=document.getElementById('gfxnote');
 let U=null,UP=null,buf=null,pbuf=null,progOK=false;
@@ -1006,10 +1161,15 @@ function initGL(){
   gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);
   buf={};
   const all={terrain:MESH.terrain,water:MESH.water,scenery:MESH.scenery,sky:MESH.sky,cloud:MESH.cloud,pilot:MESH.pilot,chute:MESH.chute,
-    body:JET.body,glass:JET.glass,tips:JET.tips,wheel:GEAR.wheel,strut:GEAR.strut,
+    wheel:GEAR.wheel,strut:GEAR.strut,
     deck:RW.deck,marks:RW.marks,lights:RW.lights,
     truck:PROPS.truck,tank:PROPS.tank,fuel:PROPS.fuel,radar:PROPS.radar,bulb:PROPS.bulb};
   for(const k in all)buf[k]=upload(all[k]);
+  models={};
+  for(const id in AIR){
+    const a=AIR[id];
+    models[id]={body:upload(a.body),glass:upload(a.glass),prop:upload(a.prop),span:a.span,len:a.len,eng:a.eng};
+  }
   pbuf=gl.createBuffer();
   progOK=true;
   const P3=P,point=PP;
@@ -1086,44 +1246,55 @@ function renderGL(){
     const addc=g.flash>0?[0.5,0.4,0.3]:[0,0,0];
     drawMesh(mesh,M,[1,1,1],addc,1,1);
   }
-  const drawPlane=(b,tint,scale)=>{
-    if(!b)return;
+  const drawPlane=(b,scale)=>{
+    if(!b||!models)return;
+    const md=models[b.planeId]||models[PLANES[0].id];
+    if(!md)return;
     const M=craftMatrix(b,scale||1);
     const addc=b.flash>0?[0.45,0.35,0.2]:[0,0,0];
-    drawMesh(buf.body,M,tint,addc,1,1);
-    drawMesh(buf.glass,M,[1,1,1],[0,0,0],1,1);
-    drawMesh(buf.tips,M,[1,1,1],[0,0,0],1,1);
-    const gear=b.gear||0;
+    drawMesh(md.body,M,[1,1,1],addc,1,1);
+    drawMesh(md.glass,M,[1,1,1],[0.05,0.08,0.1],1,1);
+    const gear=b.gear==null?1:b.gear;
+    const rgt=norm(cross(b.u,b.f));
+    if(md.prop&&md.prop.n&&md.eng!=='jet'&&md.eng!=='twinjet'){
+      const spin=m4rotZ(propSpin);
+      if(md.eng==='nose'){
+        drawMesh(md.prop,m4mul(M,m4mul(m4trans(0,0,md.len*0.6),spin)),[1,1,1],[0,0,0],1,1);
+      }else{
+        const spots=md.eng==='four'?[-1.35,-0.55,0.55,1.35]:[-1,1];
+        for(const s of spots){
+          const x=s*(md.eng==='four'?md.span*0.22:md.span*0.38);
+          drawMesh(md.prop,m4mul(M,m4mul(m4trans(x,0,md.len*0.08),spin)),[1,1,1],[0,0,0],1,1);
+        }
+      }
+    }
     if(gear>0.05){
-      const rgt=norm(cross(b.u,b.f));
-      for(const w of [[-1.5,-0.15],[1.5,-0.15],[0,-3.4]]){
+      const gx=min(md.span*0.28,2.4);
+      for(const w of [[-gx,-0.2],[gx,-0.2],[0,-md.len*0.32]]){
         const drop=0.15+gear*1.15;
         const lp=add(add([b.x,b.y,b.z],add(mul(rgt,w[0]),mul(b.f,w[1]))),mul(b.u,-drop));
         const Mw=m4basis(rgt,b.u,b.f,lp);
         drawMesh(buf.wheel,Mw,[1,1,1],[0,0,0],1,1);
-        const Ms=m4mul(Mw,m4trans(0,0.2,0));
-        drawMesh(buf.strut,m4mul(Ms,m4scale(1,drop,1)),[1,1,1],[0,0,0],1,1);
+        drawMesh(buf.strut,m4mul(m4mul(Mw,m4trans(0,0.2,0)),m4scale(1,drop,1)),[1,1,1],[0,0,0],1,1);
       }
     }
-    const nozzle=m4mul(M,m4mul(m4trans(0,0,-4.5),m4scale(0.35,0.35,0.5+ (b.boost?0.5:0.15)*(b.throttle||0))));
-    const glow=b.boost?1:0.55*(b.throttle||0);
-    drawMesh(buf.bulb,nozzle,[1,0.45+glow*0.3,0.12],[glow,glow*0.35,0],0,1);
-    // nav lights
-    const rgt=norm(cross(b.u,b.f));
-    const left=add(add([b.x,b.y,b.z],mul(rgt,-5)),add(mul(b.u,0.2),mul(b.f,-0.8)));
-    const right=add(add([b.x,b.y,b.z],mul(rgt,5)),add(mul(b.u,0.2),mul(b.f,-0.8)));
-    drawMesh(buf.bulb,m4mul(m4trans(left[0],left[1],left[2]),m4scale(1.2,1.2,1.2)),[1,0.25,0.2],[0.4,0,0],0,1);
-    drawMesh(buf.bulb,m4mul(m4trans(right[0],right[1],right[2]),m4scale(1.2,1.2,1.2)),[0.3,1,0.4],[0,0.3,0],0,1);
+    if(md.eng==='jet'||md.eng==='twinjet'){
+      const glow=(b.boost?1:0.65)*(b.throttle||(mode==='hangar'?0.4:0));
+      const spots=md.eng==='twinjet'?[[-0.5,0], [0.5,0]]:[[0,0]];
+      for(const s of spots){
+        const nozzle=m4mul(M,m4mul(m4trans(s[0],-0.05,-md.len*0.5),m4scale(0.28,0.28,0.45+glow*0.4)));
+        drawMesh(buf.bulb,nozzle,[1,0.45+glow*0.3,0.12],[glow,glow*0.3,0],0,1);
+      }
+    }
+    const left=add(add([b.x,b.y,b.z],mul(rgt,-md.span)),add(mul(b.u,0.25),mul(b.f,-0.4)));
+    const right=add(add([b.x,b.y,b.z],mul(rgt,md.span)),add(mul(b.u,0.25),mul(b.f,-0.4)));
+    drawMesh(buf.bulb,m4mul(m4trans(left[0],left[1],left[2]),m4scale(1.1,1.1,1.1)),[1,0.25,0.2],[0.35,0,0],0,1);
+    drawMesh(buf.bulb,m4mul(m4trans(right[0],right[1],right[2]),m4scale(1.1,1.1,1.1)),[0.3,1,0.4],[0,0.25,0],0,1);
   };
-  const showPlayer=mode==='fly'||mode==='wait'||mode==='menu'||mode==='over';
-  if(showPlayer&&!(view==='cockpit'&&mode==='fly'&&player&&!player.onGround)){
-    drawPlane(player,[0.55,0.82,1.2],1);
-  }else if(view==='cockpit'&&mode==='fly'){
-    // nose only, full plane still helps orientation if camera is just above it
-    drawPlane(player,[0.55,0.82,1.2],1);
-  }
-  if(ghost&&ghost.alive)drawPlane(ghost,[0.55,0.82,1.2],1);
-  for(const e of enemies)if(e.alive)drawPlane(e,e.kind==='bomber'?[0.7,0.62,0.4]:[1.25,0.42,0.32],e.kind==='bomber'?1.28:1);
+  const showPlayer=mode==='fly'||mode==='wait'||mode==='hangar'||mode==='over';
+  if(showPlayer)drawPlane(player,player&&craftSpec(player).role==='B'?1.05:1);
+  if(ghost&&ghost.alive)drawPlane(ghost,1);
+  for(const e of enemies)if(e.alive)drawPlane(e,e.kind==='bomber'?1.15:1);
   if(pilot){
     const yaw=atan2(pilot.vx,pilot.vz||1);
     drawMesh(buf.pilot,m4yaw(yaw,pilot.x,pilot.y,pilot.z),[1,1,1],[0,0,0],1,1);
@@ -1160,7 +1331,7 @@ function renderGL(){
     const a=clamp(q.life/q.max,0,1);
     arr.push(q.x,q.y,q.z,q.r,q.g,q.b,a*0.85,q.size*(0.6+0.5*(1-a)));
   }
-  for(const b of bullets)arr.push(b.x,b.y,b.z,b.r,b.g,b.b,1,b.owner==='player'?16:11);
+  for(const b of bullets)arr.push(b.x,b.y,b.z,b.r,b.g,b.b,1,b.sz||(b.owner==='player'?14:11));
   for(const m of missiles)arr.push(m.x,m.y,m.z,1,0.85,0.3,1,22);
   if(arr.length){
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -1258,7 +1429,7 @@ function renderHUD(skipClear){
   hud.setTransform(dpr,0,0,dpr,0,0);
   const w=vw||innerWidth,h=vh||innerHeight;
   if(!skipClear)hud.clearRect(0,0,w,h);
-  if(mode==='menu')return;
+  if(mode==='hangar')return;
   hud.textAlign='left';hud.textBaseline='top';
   hud.font="12px 'Share Tech Mono',monospace";
   // crosshair from nose
@@ -1288,21 +1459,24 @@ function renderHUD(skipClear){
     hud.strokeRect(x-10,y-10,20,20);
   }
   // top bar
-  hud.fillStyle='rgba(8,12,20,.45)';hud.fillRect(8,8,250,78);
+  hud.fillStyle='rgba(8,12,20,.45)';hud.fillRect(8,8,280,92);
   hud.fillStyle='#e8c84a';hud.font="20px Oswald,sans-serif";hud.fillText('IRON WING',16,12);
   hud.font="12px 'Share Tech Mono',monospace";hud.fillStyle='#f4ecc8';
-  hud.fillText('WAVE '+wave+'    LIVES '+lives,16,40);
-  hud.fillText('SCORE '+score+'   KILLS '+kills,16,58);
+  hud.fillText((player&&planeSpec(player.planeId).name||''),16,38);
+  hud.fillText('WAVE '+wave+'    LIVES '+lives,16,56);
+  hud.fillText('SCORE '+score+'   KILLS '+kills,16,74);
   // right status
   if(player&&(mode==='fly'||mode==='wait')){
     hud.fillStyle='rgba(8,12,20,.45)';hud.fillRect(w-210,8,200,92);
     hud.fillStyle='#f4ecc8';hud.font="12px 'Share Tech Mono',monospace";
     hud.fillText('HP',w-200,14);
     hud.fillStyle='#301616';hud.fillRect(w-176,16,150,8);
-    hud.fillStyle=player.hp>45?'#5dcc6a':'#e45545';hud.fillRect(w-176,16,150*clamp(player.hp,0,100)/100,8);
+    const hpMax=player.hpMax||100;
+    hud.fillStyle=player.hp>hpMax*0.45?'#5dcc6a':'#e45545';hud.fillRect(w-176,16,150*clamp(player.hp,0,hpMax)/hpMax,8);
     hud.fillStyle='#f4ecc8';
     hud.fillText('AMMO '+player.ammo,w-200,34);
-    hud.fillText('MISSILES '+player.missiles,w-200,52);
+    const ord=planeSpec(player.planeId).ord.kind;
+    hud.fillText((ord==='bomb'?'BOMBS ':ord==='rocket'?'ROCKETS ':ord==='missile'?'MISSILES ':'GUNS ')+(ord==='none'?'':player.missiles),w-200,52);
     hud.fillStyle=player.gear>0.65?'#8ee08a':'#e8c84a';
     hud.fillText(player.gear>0.65?'GEAR DOWN':'GEAR UP',w-200,72);
   }
@@ -1452,14 +1626,63 @@ function begin(){
   const hl=document.getElementById('homelink');if(hl)hl.style.display='none';
   if(window.trackEvent)try{trackEvent('game_start',{game:'Iron Wing'})}catch(e){}
 }
+function selectPlane(id){
+  if(!PLANE[id])return false;
+  selId=id;hangarNat=PLANE[id].nat;
+  try{localStorage.setItem('ironwing-plane',id)}catch(e){}
+  if(player&&(mode==='hangar'||mode==='over')){
+    const keep={x:player.x,y:player.y,z:player.z,f:player.f,u:player.u,onGround:player.onGround,gear:player.gear,gearTarget:player.gearTarget};
+    player=freshPlane();
+    Object.assign(player,keep);
+  }
+  hangarUI();
+  return true;
+}
+function hangarUI(){
+  const nb=document.getElementById('nats');if(!nb)return;
+  nb.innerHTML='';
+  for(const k in NATIONS){
+    const b=document.createElement('button');
+    b.type='button';b.className='nat'+(k===hangarNat?' on':'');
+    b.textContent=NATIONS[k].flag+' '+NATIONS[k].n;
+    b.onclick=()=>{hangarNat=k;hangarUI()};
+    nb.appendChild(b);
+  }
+  const list=document.getElementById('plist');list.innerHTML='';
+  for(const pl of PLANES.filter(p=>p.nat===hangarNat).sort((a,b)=>a.tier-b.tier||a.name.localeCompare(b.name))){
+    const d=document.createElement('div');
+    d.className='pl'+(pl.id===selId?' on':'');
+    const role=pl.role==='B'?'Bomber':pl.role==='A'?'Attack':'Fighter';
+    d.innerHTML=`<b>${ROMAN[pl.tier]}</b> ${pl.name} <span style="color:#9ab">${role}</span>`;
+    d.onclick=()=>selectPlane(pl.id);
+    list.appendChild(d);
+  }
+  const p=selectedPlane(),N=NATIONS[p.nat];
+  const guns=`${p.gun.n}× ${p.gun.cal} mm`;
+  const ord=p.ord.kind==='none'?'Guns only':`${p.ord.n} ${p.ord.kind}${p.ord.n>1?'s':''}`;
+  document.getElementById('pstats').innerHTML=`<h3>${p.name}</h3><div class="sub">${N.flag} ${N.n} · Tier ${ROMAN[p.tier]} · ${p.role==='B'?'Bomber':p.role==='A'?'Attacker':'Fighter'}</div><div style="font-size:12px;line-height:1.45;margin-bottom:8px">${p.note}</div><table>
+    <tr><td>Top speed</td><td>${Math.round(p.vmax*3.6)} km/h</td></tr>
+    <tr><td>Turn</td><td>${p.turn.toFixed(2)}</td></tr>
+    <tr><td>Climb</td><td>${p.climb.toFixed(2)}</td></tr>
+    <tr><td>Hit points</td><td>${p.hp}</td></tr>
+    <tr><td>Guns</td><td>${guns}</td></tr>
+    <tr><td>Gun damage</td><td>${p.gun.dmg}</td></tr>
+    <tr><td>Fire rate</td><td>${p.gun.rate}/s</td></tr>
+    <tr><td>Ammo</td><td>${p.gun.ammo}</td></tr>
+    <tr><td>Ordnance</td><td>${ord}</td></tr>
+  </table>`;
+  const bl=document.getElementById('bestline');
+  if(bl)bl.textContent=best?('Best score '+best):'Jets are fast and turn wide. Props dance.';
+}
 function toMenu(){
-  mode='menu';paused=false;camReady=false;
+  mode='hangar';paused=false;camReady=false;
+  if(!player)player=freshPlane();
+  else selectPlane(selId);
   document.getElementById('menu').classList.add('on');
   document.getElementById('pause').classList.remove('on');
   document.getElementById('gameover').classList.remove('on');
   const hl=document.getElementById('homelink');if(hl)hl.style.display='';
-  const bl=document.getElementById('bestline');
-  if(bl)bl.textContent=best?('Best score '+best):'Land gently. Bail if you have to.';
+  hangarUI();
 }
 document.getElementById('flybtn').addEventListener('click',begin);
 document.getElementById('againbtn').addEventListener('click',begin);
@@ -1478,7 +1701,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyC')edges.cam=true;
   if(e.code==='Escape')edges.pause=true;
   if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();
-  if(mode==='menu'&&(e.code==='Enter'||e.code==='Space'))begin();
+  if(mode==='hangar'&&(e.code==='Enter'))begin();
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
@@ -1533,7 +1756,7 @@ document.getElementById('tchute').addEventListener('pointerdown',e=>{e.preventDe
 const updateMain=update;
 function frameUpdate(dt){
   updateMain(dt);
-  if(!(paused||mode==='menu'||mode==='over'))checkWave(dt);
+  if(!(paused||mode==='hangar'||mode==='over'))checkWave(dt);
 }
 
 let rafOn=true,lastT=performance.now();
@@ -1561,7 +1784,8 @@ function pubState(){
     ux:p?p.u[0]:0,uy:p?p.u[1]:1,uz:p?p.u[2]:0,
     vy:p?p.vy:0,
     onGround:!!(p&&p.onGround),stalled:!!(p&&p.stalled),
-    gear:!!(p&&p.gear>0.65),hp:p?p.hp:0,ammo:p?p.ammo:0,missiles:p?p.missiles:0,
+    gear:!!(p&&p.gear>0.65),hp:p?p.hp:0,hpMax:p?p.hpMax:0,ammo:p?p.ammo:0,ammoMax:p?p.ammoMax:0,missiles:p?p.missiles:0,
+    plane:p?p.planeId:'',planeName:p?planeSpec(p.planeId).name:'',
     score,kills,wave,lives,onRunway:!!(p&&onRunway(p.x,p.z)),
     toast,toastT,
     stats:{takeoffs:stats.takeoffs,repairs:stats.repairs,kills:stats.kills,stalls:stats.stalls,chuteOpens:stats.chuteOpens,chuteLands:stats.chuteLands,crashes:stats.crashes,groundKills:stats.groundKills},
@@ -1574,7 +1798,8 @@ function pubState(){
 window.IronWing={
   get axis(){return axis},set axis(v){axis=v},
   keys,edges,
-  start:begin,menu:toMenu,
+  start:begin,menu:toMenu,select:selectPlane,
+  planes:PLANES.map(p=>({id:p.id,name:p.name,nat:p.nat,tier:p.tier,role:p.role,vmax:p.vmax,turn:p.turn})),
   halt(){rafOn=false},
   resume(){if(!rafOn){rafOn=true;lastT=performance.now();requestAnimationFrame(frame)}},
   step(dt,draw){frameUpdate(dt==null?1/60:dt);if(draw!==false)render()},
