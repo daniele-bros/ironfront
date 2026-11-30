@@ -1278,7 +1278,7 @@ defTex('sift_crystal_block',p=>{p.noise(96,40,60,8);for(let i=0;i<6;i++){const x
 // bow and trident drawn as box models like the guns: the bow's limbs curve back toward the archer and its string pulls with the charge; the trident is a long shaft with three teal prongs
 const WPN_FP={301:[0.026,0.4,-0.14,-0.72],468:[0.03,0.5,-0.3,-0.58],467:[0.03,0.5,-0.42,-0.6],544:[0.023,0.38,-0.4,-0.74,0.12,0.05,0.05],545:[0.03,0.5,-0.42,-0.6,0.35,1.15,0.18],546:[0.026,0.55,-0.5,-0.72,0.35,1.1,0.18],547:[0.024,0.38,-0.4,-0.78,0.15,0.05,0],551:[0.022,0.36,-0.38,-0.8,0.15,0.08,0.1],553:[0.028,0.46,-0.4,-0.62,0.2,0.45,0.1],554:[0.022,0.34,-0.44,-0.82,0.1,0.08,0.02],555:[0.028,0.52,-0.44,-0.64,0.35,1.15,0.18],556:[0.028,0.46,-0.42,-0.6,0.3,0.5,0.15],557:[0.024,0.38,-0.4,-0.78,0.15,0.05,0],561:[0.03,0.45,-0.42,-0.6,0.3,0.4,0.15],562:[0.028,0.46,-0.42,-0.6,0.3,0.5,0.15]}; // entries with 7 numbers add a yaw, pitch and roll for the grip // first person: scale, then x,y,z of the grip in view space
 const HERO_WPN=new Set([544,545,546,547,551,553,554,555,556,557,561,562]);
-function wpnModel(id){return id===301||id===468||id===467||HERO_WPN.has(id)}
+function wpnModel(id){if(id===301||id===468||id===467||HERO_WPN.has(id))return true;const it=ITEMS[id];return !!(it&&(it.tool==='spear'||it.tool==='trident'))}
 function drawWeapon(EB,tf,id,light,charge,arrow){
   const W='gun_wood',D='gun_dark',S='gun_steel',G='gun_grip',T=[0.5,1.3,1.25],GOLD=[1.6,1.3,0.5];
   const box=(t,x0,y0,z0,x1,y1,z1,tex,col)=>gunBox(EB,t,x0,y0,z0,x1,y1,z1,tex,col||[1,1,1],light);
@@ -1304,6 +1304,17 @@ function drawWeapon(EB,tf,id,light,charge,arrow){
     box(tf,-0.6,-3.4,-17.6,0.6,3.4,-16,S,T); // crossbar, tines spread up and down so the head reads from the side
     box(tf,-0.55,-0.55,-26,0.55,0.55,-17.6,S,T);box(tf,-0.3,-0.3,-28.2,0.3,0.3,-26,S,T); // centre prong and point
     for(const sg of [1,-1]){box(tf,-0.5,sg>0?2.3:-3.3,-24,0.5,sg>0?3.3:-2.3,-17.6,S,T);box(tf,-0.4,sg>0?1.7:-2.7,-25.8,0.4,sg>0?2.7:-1.7,-24,S,T);box(tf,-0.25,sg>0?1.3:-2.1,-27,0.25,sg>0?2.1:-1.3,-25.8,S,T)} // side tines step inward to their points
+    return}
+  const it=ITEMS[id];
+  if(it&&it.tool==='spear'){
+    const mc=(MAT[it.mat]&&MAT[it.mat].color)||[200,200,200];
+    const C=[mc[0]/180,mc[1]/180,mc[2]/180];
+    const shaft=it.mat==='wood'?[0.72,0.52,0.28]:it.mat==='sift'?[0.35,0.18,0.2]:[0.55,0.4,0.22];
+    box(tf,-0.38,-0.38,-18,0.38,0.38,16,W,shaft); // long haft
+    box(tf,-0.5,-0.5,1,0.5,0.5,7,G); // leather grip
+    box(tf,-0.48,-0.48,-22,0.48,0.48,-17.4,S,C); // socket
+    box(tf,-0.38,-0.38,-25.2,0.38,0.38,-22,S,C);
+    box(tf,-0.2,-0.2,-27.6,0.2,0.2,-25.2,S,C); // point
     return}
 }
 function siftSoil(p){p.noise(150,54,80,12);p.speckle(16,184,84,106);p.speckle(8,112,36,62)}
@@ -1644,9 +1655,9 @@ defBlock(109,'end_stone_bricks',{tex:'end_bricks',hard:3,tool:'pickaxe',needsToo
 defBlock(110,'purpur_pillar',{tex:{side:'purpur_pillar',top:'purpur'},hard:1.5,tool:'pickaxe',needsTool:true,resist:6});
 defBlock(80,'snow_block',{tex:'snow',hard:0.2,tool:'shovel',needsTool:true,sound:'snow',drop:()=>[[293,4]]});
 // ---- items ----
-const MAT={sift:{tier:4,speed:11,dur:2600,color:[40,36,46],name:'Sift'},netherite:{tier:4,speed:9,dur:2031,color:[80,72,82],name:'Netherite'},wood:{tier:0,speed:2,dur:59,color:[150,120,70],name:'Wooden'},stone:{tier:1,speed:4,dur:131,color:[130,130,130],name:'Stone'},iron:{tier:2,speed:6,dur:250,color:[220,220,220],name:'Iron'},diamond:{tier:3,speed:8,dur:1561,color:[90,230,220],name:'Diamond'},gold:{tier:0,speed:12,dur:32,color:[250,220,60],name:'Golden'}};
-const TOOL_DMG={spear:{wood:3,stone:4,iron:5,diamond:6,gold:3,netherite:7,sift:9},sword:{wood:4,stone:5,iron:6,diamond:7,gold:4,netherite:8,sift:11},axe:{wood:7,stone:9,iron:9,diamond:9,gold:7,netherite:10,sift:13},pickaxe:{wood:2,stone:3,iron:4,diamond:5,gold:2,netherite:6,sift:7},shovel:{wood:2.5,stone:3.5,iron:4.5,diamond:5.5,gold:2.5,netherite:6.5,sift:7.5},hoe:{wood:1,stone:1,iron:1,diamond:1,gold:1,netherite:1,sift:1}};
-const TOOL_SPD={spear:{wood:1.4,stone:1.4,iron:1.4,diamond:1.4,gold:1.4,netherite:1.4,sift:1.6},sword:{wood:1.6,stone:1.6,iron:1.6,diamond:1.6,gold:1.6,netherite:1.6,sift:2},axe:{wood:0.8,stone:0.8,iron:0.9,diamond:1,gold:1,netherite:1,sift:1.1},pickaxe:{wood:1.2,stone:1.2,iron:1.2,diamond:1.2,gold:1.2,netherite:1.2,sift:1.3},shovel:{wood:1,stone:1,iron:1,diamond:1,gold:1,netherite:1,sift:1},hoe:{wood:1,stone:2,iron:3,diamond:4,gold:1,netherite:4,sift:4}};
+const MAT={sift:{tier:4,speed:11,dur:2600,color:[40,36,46],name:'Sift'},netherite:{tier:4,speed:9,dur:2031,color:[80,72,82],name:'Netherite'},wood:{tier:0,speed:2,dur:59,color:[150,120,70],name:'Wooden'},stone:{tier:1,speed:4,dur:131,color:[130,130,130],name:'Stone'},iron:{tier:2,speed:6,dur:250,color:[220,220,220],name:'Iron'},diamond:{tier:3,speed:8,dur:1561,color:[90,230,220],name:'Diamond'},gold:{tier:0,speed:12,dur:32,color:[250,220,60],name:'Golden'},copper:{tier:1,speed:4,dur:190,color:[210,120,80],name:'Copper'}};
+const TOOL_DMG={spear:{wood:3,stone:4,copper:4,iron:5,diamond:6,gold:3,netherite:7,sift:9},sword:{wood:4,stone:5,copper:5,iron:6,diamond:7,gold:4,netherite:8,sift:11},axe:{wood:7,stone:9,copper:8,iron:9,diamond:9,gold:7,netherite:10,sift:13},pickaxe:{wood:2,stone:3,copper:3,iron:4,diamond:5,gold:2,netherite:6,sift:7},shovel:{wood:2.5,stone:3.5,copper:3.5,iron:4.5,diamond:5.5,gold:2.5,netherite:6.5,sift:7.5},hoe:{wood:1,stone:1,copper:1,iron:1,diamond:1,gold:1,netherite:1,sift:1}};
+const TOOL_SPD={spear:{wood:1.4,stone:1.4,copper:1.4,iron:1.4,diamond:1.4,gold:1.4,netherite:1.4,sift:1.6},sword:{wood:1.6,stone:1.6,copper:1.6,iron:1.6,diamond:1.6,gold:1.6,netherite:1.6,sift:2},axe:{wood:0.8,stone:0.8,copper:0.8,iron:0.9,diamond:1,gold:1,netherite:1,sift:1.1},pickaxe:{wood:1.2,stone:1.2,copper:1.2,iron:1.2,diamond:1.2,gold:1.2,netherite:1.2,sift:1.3},shovel:{wood:1,stone:1,copper:1,iron:1,diamond:1,gold:1,netherite:1,sift:1},hoe:{wood:1,stone:2,copper:2,iron:3,diamond:4,gold:1,netherite:4,sift:4}};
 const ARMOR={leather:{helmet:1,chestplate:3,leggings:2,boots:1,dur:[55,80,75,65],color:[150,90,50],name:'Leather'},gold:{helmet:2,chestplate:5,leggings:3,boots:1,dur:[77,112,105,91],color:[250,220,60],name:'Golden'},iron:{helmet:2,chestplate:6,leggings:5,boots:2,dur:[165,240,225,195],color:[220,220,220],name:'Iron'},diamond:{helmet:3,chestplate:8,leggings:6,boots:3,dur:[363,528,495,429],color:[90,230,220],name:'Diamond'},netherite:{helmet:3,chestplate:8,leggings:6,boots:3,dur:[407,592,555,481],color:[80,72,82],name:'Netherite'},sift:{helmet:4,chestplate:9,leggings:7,boots:4,dur:[480,700,650,560],color:[40,36,46],name:'Sift'}};
 defItem(256,'stick',{icon:'stick',fuel:5});
 defItem(257,'coal',{icon:'coal',fuel:80});
@@ -1794,6 +1805,7 @@ tid=370; // spears: long reach, and a charge attack when ridden into enemies on 
 for(const m of ['wood','stone','iron','diamond','gold']){
   defItem(tid++,(m==='wood'?'wooden':m==='gold'?'golden':m)+'_spear',{label:MAT[m].name+' Spear',icon:'spear',mat:m,stack:1,tool:'spear',tier:MAT[m].tier,speed:1,dur:MAT[m].dur,dmg:TOOL_DMG.spear[m],atkSpd:TOOL_SPD.spear[m],fuel:m==='wood'?10:0});
 }
+defItem(369,'copper_spear',{label:'Copper Spear',icon:'spear',mat:'copper',stack:1,tool:'spear',tier:1,speed:1,dur:MAT.copper.dur,dmg:TOOL_DMG.spear.copper,atkSpd:TOOL_SPD.spear.copper});
 tid=380; // netherite gear (crafted by combining the diamond version with a netherite ingot)
 for(const tt of ['sword','pickaxe','axe','shovel','hoe','spear']){const m='netherite';defItem(tid++,'netherite_'+tt,{label:'Netherite '+label(tt),icon:tt,mat:m,stack:1,tool:tt,tier:MAT[m].tier,speed:tt==='spear'?1:MAT[m].speed,dur:MAT[m].dur,dmg:TOOL_DMG[tt][m],atkSpd:TOOL_SPD[tt][m],fuel:0})}
 ['helmet','chestplate','leggings','boots'].forEach((slot,i)=>{defItem(tid++,'netherite_'+slot,{label:'Netherite '+(slot==='chestplate'?'Chestplate':label(slot)),icon:slot,mat:'netherite',stack:1,armor:i,points:ARMOR.netherite[slot],dur:ARMOR.netherite.dur[i]})});
@@ -1807,7 +1819,7 @@ const toolSpeedFor=(item)=>item&&item.speed?item.speed:1;
 function canHarvest(def,item){ if(def.hard<0)return false; if(!def.needsTool)return true; if(!item||!item.tool||item.tool!==def.tool)return false; return item.tier>=def.tier }
 function breakDamagePerTick(def,item,onGround,inWater){ // Minecraft formula: fraction of block broken per tick
   if(def.hard<0)return 0; if(def.hard===0)return 1;
-  let spd=1; const correct=item&&item.tool&&item.tool===def.tool; if(correct){spd=item.speed;const ef=item.ench&&item.ench.efficiency;if(ef)spd+=ef*ef+1}
+  let spd=1; const correct=item&&item.tool&&item.tool===def.tool; if(correct)spd=item.speed; const ef=item&&item.ench&&item.ench.efficiency; if(ef)spd+=ef*ef+1
   if(def.tool==='shears'&&item&&item.tool==='shears')spd=item.speed||15;
   if(item&&item.tool==='sword'&&def.name==='cobweb')spd=15;
   const harvest=canHarvest(def,item);
@@ -2965,7 +2977,7 @@ function drawHand(dt){const gl=R.gl;const p=player;const st=p.inv[p.sel];const i
   if(!st){EB.clear();const tf=makeTF(0.75+bob,-0.7+swingY+bob,-0.85,-0.55+swingR*0.5,swingR*0.6+0.9,0.35,0,0,0,1);skinHand(EB,tf,l);EB.draw(R.progE,R.atlasTex,{vp:proj,fogStart:100,fogEnd:200});return}
   if(def.gun&&GUN_MODELS[id]){if(p.scoped)return;const fp=GUN_FP[id];const kick=Math.pow(1-sw,2)*(def.gun.recoil*5+0.2);EB.clear();
     const tf=makeTF(fp[1]+bob,fp[2]+bob*0.7-kick*0.015,fp[3]+kick*0.07,0.13-kick*0.03,kick*0.2,0.03,0,0,0,fp[0]);drawGun(EB,tf,id,l,sw,st&&st.att);EB.draw(R.progE,R.atlasTex,{vp:proj,fogStart:100,fogEnd:200});return}
-  if(wpnModel(id)){if(p.scoped)return;const fp=WPN_FP[id],ch=Math.min(1,p.bowCharge||0),th=Math.sin(sw*PI);EB.clear();let tf;
+  if(wpnModel(id)){if(p.scoped)return;const fp=WPN_FP[id]||(ITEMS[id]&&ITEMS[id].tool==='spear'?WPN_FP[468]:null),ch=Math.min(1,p.bowCharge||0),th=Math.sin(sw*PI);EB.clear();let tf;
     if(id===301)tf=makeTF(fp[1]-ch*0.22+bob+swingY*0.3,fp[2]+ch*0.06+bob*0.7,fp[3]+ch*0.1,0.5-ch*0.3+swingR*0.25,0.05,-0.35+ch*0.25,0,0,0,fp[0]); // upright on the right, canted, drawn in toward the eye as it is pulled
     else if(fp.length>4)tf=makeTF(fp[1]+bob+th*0.05,fp[2]+bob*0.7-th*0.1,fp[3]-th*0.25,fp[4]+swingR*0.25,fp[5]+swingR*0.8,fp[6],0,0,0,fp[0]); // hero weapons: their own grip, chopped forward on a swing
     else if(id===467)tf=makeTF(fp[1]+bob+th*0.05,fp[2]+bob*0.7-th*0.1,fp[3]-th*0.25,0.35+swingR*0.2,1.15+swingR*0.9,0.18,0,0,0,fp[0]); // hammer: held upright on the right with the head up and the face forward, chopped down and forward on a swing
@@ -3066,23 +3078,24 @@ function spawnXP(x,y,z,amount){while(amount>0){let v=amount>=37?37:amount>=17?17
 class Arrow extends Entity{constructor(x,y,z,vx,vy,vz,owner,dmg){super(x,y,z);this.w=0.2;this.h=0.2;this.vx=vx;this.vy=vy;this.vz=vz;this.owner=owner;this.dmg=dmg;this.stuck=false;this.stuckT=0;this.crit=dmg>7}
   update(dt){this.age+=dt;if(this.bullet&&(this.stuck||this.age>3)){this.dead=true;return}
     if(this.returning){const p=player;const dx=p.x-this.x,dy=(p.y+1)-this.y,dz=p.z-this.z;const d=sqrt(dx*dx+dy*dy+dz*dz);if(d<1.4||p.dead){if(!p.dead&&addToInventory(this.stack)===0){playSound('pop');updateHotbar()}else spawnItem(this.x,this.y,this.z,this.stack);this.dead=true;return}const sp=18+this.loyalty*6;this.vx=dx/d*sp;this.vy=dy/d*sp;this.vz=dz/d*sp;this.x+=this.vx*dt;this.y+=this.vy*dt;this.z+=this.vz*dt;this.yaw=Math.atan2(-this.vx,-this.vz);this.pitch=Math.atan2(this.vy,sqrt(this.vx*this.vx+this.vz*this.vz));return}
-    if(this.stuck){this.stuckT+=dt;if(this.trident&&this.loyalty&&this.stuckT>0.4){this.stuck=false;this.returning=true;return}if(this.stuckT>60){if(this.trident)spawnItem(this.x,this.y,this.z,this.stack);this.dead=true}if(this.owner==='player'&&!player.dead&&abs(player.x-this.x)<1&&abs(player.y+0.9-this.y)<1.2&&abs(player.z-this.z)<1){if(addToInventory(this.trident?this.stack:{id:284,count:1})===0){this.dead=true;playSound('pop');updateHotbar()}}return}
+    if(this.stuck){this.stuckT+=dt;if(enchRetrievable(this)&&this.loyalty&&this.stuckT>0.4){this.stuck=false;this.returning=true;return}if(this.stuckT>60){if(this.trident||this.spear||this.stack)spawnItem(this.x,this.y,this.z,this.stack||{id:284,count:1});this.dead=true}if(this.owner==='player'&&!player.dead&&abs(player.x-this.x)<1&&abs(player.y+0.9-this.y)<1.2&&abs(player.z-this.z)<1){if(addToInventory((this.trident||this.spear||this.stack)?this.stack:{id:284,count:1})===0){this.dead=true;playSound('pop');updateHotbar()}}return}
     const ox=this.x,oy=this.y,oz=this.z;if(!this.noGravity)this.vy-=20*dt;const inB=world.getBlock(floor(this.x),floor(this.y),floor(this.z));const dr=Math.pow(inB===8?0.6:inB===9?0.5:0.99,dt*20);this.vx*=dr;this.vy*=dr;this.vz*=dr;
     if(inB===9&&!this.flame&&!this.fireball){this.flame=true}if(inB===8&&Math.random()<dt*10)spawnParticles('bubble',this.x,this.y,this.z,1);
     if(this.age>2&&(inB===8||inB===9)&&sqrt(this.vx*this.vx+this.vy*this.vy+this.vz*this.vz)<1.5&&!this.fireball){this.stuck=true;this.vx=this.vy=this.vz=0;return}
     const nx=this.x+this.vx*dt,ny=this.y+this.vy*dt,nz=this.z+this.vz*dt;
     // entity hit
     if(this.bullet&&!this.shell)bulletNearMiss(this,nx,ny,nz);const targets=this.ghost?[]:this.owner&&this.owner.def&&(this.owner.def.soldier||this.owner.aiEnemy)?soldierTargets(this):this.owner==='player'?entities.filter(e=>(e instanceof Mob||e.hittable)&&!e.dead&&e!==this.skip&&!(this.bullet&&e.team==='player'&&e.def&&e.def.soldier)):(MP.active&&MP.host?[player,...[...MP.remote.values()].filter(r=>!r.hidden&&r.hasTarget)]:[player]);
-    for(const t of targets){if(t.dead||(this._pierced&&this._pierced.has(t)))continue;const w=t.w/2+0.1;const hit=t.def&&t.def.ship?shipSegHit(t,ox,oy,oz,nx,ny,nz):segAABB(ox,oy,oz,nx,ny,nz,t.x-w,t.y-0.1,t.z-w,t.x+w,t.y+t.h+0.1,t.z+w);if(hit){if(this.onImpact){this.x=nx;this.y=ny;this.z=nz;this.onImpact(t);this.dead=true;return}if(this.bullet&&this.volley&&t.lastVolley===this.volley)t.invT=0;if(this.bullet)t.lastVolley=this.volley;if(damageEntity(t,(this.dmg+(this.impale&&((t.def&&t.def.aquatic)||(world&&world.getBlock(floor(t.x),floor(t.y),floor(t.z))===8))?2.5*this.impale:0))*(this.vehMul&&t.def&&t.def.vehicle?this.vehMul:1),{x:ox,y:oy,z:oz,type:'arrow',shooter:this.owner,crit:this.crit,kb:this.kb||4,fromMob:this.owner!=='player',breach:this.breach||0})){if(this.trident){if(this.channeling&&game.wx&&game.wx.storm)lightningStrike(t.x,t.z);if(this.loyalty){this.returning=true;this.x=nx;this.y=ny;this.z=nz;playSound('arrowhit');return}else{this.x=nx;this.y=ny;this.z=nz;this.stuck=true;this.vx=this.vy=this.vz=0;playSound('arrowhit');return}}if(this.effect&&t===player)player.effects[this.effect]=Math.max(player.effects[this.effect]||0,this.effectT);if(this.tipped&&t!==player)applyPotion(this.tipped,1,false,t);if(this.flame&&t!==player)t.fireT=Math.max(t.fireT||0,5)}playSound('arrowhit');if((this.pierce|0)>0){this.pierce--;this._pierced=this._pierced||new Set();this._pierced.add(t);continue}this.dead=true;return}}
+    for(const t of targets){if(t.dead||(this._pierced&&this._pierced.has(t)))continue;const w=t.w/2+0.1;const hit=t.def&&t.def.ship?shipSegHit(t,ox,oy,oz,nx,ny,nz):segAABB(ox,oy,oz,nx,ny,nz,t.x-w,t.y-0.1,t.z-w,t.x+w,t.y+t.h+0.1,t.z+w);if(hit){if(this.onImpact){this.x=nx;this.y=ny;this.z=nz;this.onImpact(t);this.dead=true;return}if(this.bullet&&this.volley&&t.lastVolley===this.volley)t.invT=0;if(this.bullet)t.lastVolley=this.volley;if(damageEntity(t,enchArrowDmg(this,t),{x:ox,y:oy,z:oz,type:'arrow',shooter:this.owner,crit:this.crit,kb:this.kb||4,fromMob:this.owner!=='player',breach:this.breach||0,loot:this.loot||0})){enchOnImpact(this,t);if(this.trident||this.spear||this._retrievable){if(this.loyalty){this.returning=true;this.x=nx;this.y=ny;this.z=nz;playSound('arrowhit');return}else{this.x=nx;this.y=ny;this.z=nz;this.stuck=true;this.vx=this.vy=this.vz=0;playSound('arrowhit');return}}if(this.effect&&t===player)player.effects[this.effect]=Math.max(player.effects[this.effect]||0,this.effectT);if(this.tipped&&t!==player)applyPotion(this.tipped,1,false,t);if(this.flame&&t!==player)t.fireT=Math.max(t.fireT||0,5)}playSound('arrowhit');if((this.pierce|0)>0){this.pierce--;this._pierced=this._pierced||new Set();this._pierced.add(t);continue}this.dead=true;return}}
     // block hit
     const segLen=sqrt((nx-ox)**2+(ny-oy)**2+(nz-oz)**2);const bh=raycast(ox,oy,oz,nx-ox,ny-oy,nz-oz,segLen,false);
     if(bh&&bh.block&&this.onImpact){this.x=bh.x;this.y=bh.y;this.z=bh.z;this.onImpact(null);this.dead=true;return}
-    if(bh&&bh.block){this.x=bh.x-(nx-ox)*0.02;this.y=bh.y-(ny-oy)*0.02;this.z=bh.z-(nz-oz)*0.02;this.stuck=true;playSound('arrowhit');this.vx=this.vy=this.vz=0;return}
+    if(bh&&bh.block){this.x=bh.x-(nx-ox)*0.02;this.y=bh.y-(ny-oy)*0.02;this.z=bh.z-(nz-oz)*0.02;enchOnImpact(this,null);this.stuck=true;playSound('arrowhit');this.vx=this.vy=this.vz=0;return}
     this.x=nx;this.y=ny;this.z=nz;this.yaw=Math.atan2(-this.vx,-this.vz);this.pitch=Math.atan2(this.vy,sqrt(this.vx*this.vx+this.vz*this.vz));
+    const fb=this.enchBag||(this.stack&&enchBag(this.stack));if(fb&&fb.frost)freezeRadius(this.x,this.y,this.z,Math.max(1,fb.frost),3+fb.frost*2);
     if(this.y<0||this.age>30)this.dead=true;
     if(this.crit&&Math.random()<dt*20)spawnParticles('crit',this.x,this.y,this.z,1);
   }
-  render(EB){const l=lightAt(this.x,this.y,this.z);const tf=makeTF(this.x,this.y,this.z,this.yaw,this.pitch,0,0,0,0,1);if(this.trident){const c=[0.35,0.85,0.8],d=[0.25,0.6,0.58];EB.box(tf,-0.04,-0.04,-0.55,0.04,0.04,0.55,TEX.white,d,l,true);EB.box(tf,-0.04,-0.04,-0.95,0.04,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,-0.2,-0.04,-0.85,-0.12,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,0.12,-0.04,-0.85,0.2,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,-0.2,-0.04,-0.6,0.2,0.04,-0.52,TEX.white,c,l,true);return}if(this.bullet){const bw=this.big?0.07:0.03;EB.box(tf,-bw,-bw,this.big?-0.45:-0.25,bw,bw,0.05,TEX.white,this.col||[1,0.85,0.4],[1,1],true);return}EB.box(tf,-0.03,-0.03,-0.35,0.03,0.03,0.25,TEX.white,[0.6,0.5,0.35],l,true);EB.box(tf,-0.05,-0.05,-0.45,0.05,0.05,-0.35,TEX.white,[0.8,0.8,0.85],l,true);EB.box(tf,-0.08,-0.01,0.1,0.08,0.01,0.3,TEX.white,[0.9,0.9,0.9],l,true);EB.box(tf,-0.01,-0.08,0.1,0.01,0.08,0.3,TEX.white,[0.9,0.9,0.9],l,true)}
+  render(EB){const l=lightAt(this.x,this.y,this.z);const tf=makeTF(this.x,this.y,this.z,this.yaw,this.pitch,0,0,0,0,1);if(this.spear){const mat=this.stack&&ITEMS[this.stack.id]&&ITEMS[this.stack.id].mat;const mc=(MAT[mat]&&MAT[mat].color)||[200,200,200];const C=[mc[0]/255,mc[1]/255,mc[2]/255],S=[0.45,0.32,0.18];EB.box(tf,-0.03,-0.03,-0.7,0.03,0.03,0.55,TEX.white,S,l,true);EB.box(tf,-0.045,-0.045,-0.95,0.045,0.045,-0.7,TEX.white,C,l,true);EB.box(tf,-0.025,-0.025,-1.12,0.025,0.025,-0.95,TEX.white,C,l,true);return}if(this.trident){const c=[0.35,0.85,0.8],d=[0.25,0.6,0.58];EB.box(tf,-0.04,-0.04,-0.55,0.04,0.04,0.55,TEX.white,d,l,true);EB.box(tf,-0.04,-0.04,-0.95,0.04,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,-0.2,-0.04,-0.85,-0.12,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,0.12,-0.04,-0.85,0.2,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,-0.2,-0.04,-0.6,0.2,0.04,-0.52,TEX.white,c,l,true);return}if(this.bullet){const bw=this.big?0.07:0.03;EB.box(tf,-bw,-bw,this.big?-0.45:-0.25,bw,bw,0.05,TEX.white,this.col||[1,0.85,0.4],[1,1],true);return}EB.box(tf,-0.03,-0.03,-0.35,0.03,0.03,0.25,TEX.white,[0.6,0.5,0.35],l,true);EB.box(tf,-0.05,-0.05,-0.45,0.05,0.05,-0.35,TEX.white,[0.8,0.8,0.85],l,true);EB.box(tf,-0.08,-0.01,0.1,0.08,0.01,0.3,TEX.white,[0.9,0.9,0.9],l,true);EB.box(tf,-0.01,-0.08,0.1,0.01,0.08,0.3,TEX.white,[0.9,0.9,0.9],l,true)}
 }
 /* ---- tank shell: a heavy arrow that flies a little flat, then explodes on the first block or mob it touches ---- */
 class TankShell extends Arrow{constructor(x,y,z,vx,vy,vz,tank){super(x,y,z,vx,vy,vz,'player',0);this.tank=tank;this.noGravity=true;this.w=0.3;this.h=0.3;this.kb=0;this.shell=true}
@@ -3265,8 +3278,8 @@ function tickNuke(dt){const N=game.nuke;if(!N||!world)return;N.t+=dt;const R=N.R
     if(N.t<2.5){spawnParticles('fire',N.x+(Math.random()-0.5)*6,N.y+Math.random()*h*0.7,N.z+(Math.random()-0.5)*6,3);spawnParticles('explosion',N.x+(Math.random()-0.5)*10,N.y+2+Math.random()*6,N.z+(Math.random()-0.5)*10,2)}}
   if(N.t>14)game.nuke=null}
 function explode(x,y,z,power,source){
-  playSoundAt('explode',x,y,z);const destroyed=new Set();const rng=Math.random;
-  for(let i=0;i<16;i++)for(let j=0;j<16;j++)for(let k=0;k<16;k++){if(i!==0&&i!==15&&j!==0&&j!==15&&k!==0&&k!==15)continue;
+  playSoundAt('explode',x,y,z);const destroyed=new Set();const rng=Math.random;const noBlocks=!!(source&&source.noBlocks);
+  if(!noBlocks)for(let i=0;i<16;i++)for(let j=0;j<16;j++)for(let k=0;k<16;k++){if(i!==0&&i!==15&&j!==0&&j!==15&&k!==0&&k!==15)continue;
     let dx=i/15*2-1,dy=j/15*2-1,dz=k/15*2-1;const len=sqrt(dx*dx+dy*dy+dz*dz);dx/=len;dy/=len;dz/=len;let s=power*(0.7+rng()*0.6);let px=x,py=y,pz=z;
     while(s>0){const bx=floor(px),by=floor(py),bz=floor(pz);const id=world.getBlock(bx,by,bz);if(id!==0){const d=BLOCKS[id];const res=d.resist>1?d.resist:(d.hard<0?3600000:Math.min(d.hard*4,6));s-=(res/5+0.3)*0.3;if(s>0)destroyed.add(bx+','+by+','+bz)}px+=dx*0.3;py+=dy*0.3;pz+=dz*0.3;s-=0.225}}
   for(const k of destroyed){const p=k.split(',').map(Number);const id=world.getBlock(p[0],p[1],p[2]);if(id===0)continue;
@@ -5208,7 +5221,7 @@ function damageEntity(e,amount,src){if(e===player&&MOD_RULES.noFall&&src&&src.ty
       if(sh&&kind==='ballistic'&&src.type==='explosion')amount*=0.5}
     if(src.type==='mob'||src.type==='arrow'||src.type==='explosion'||src.type==='pvp'||src.type==='player'){const ap=armorPoints()*(1-Math.min(0.75,0.15*(src.breach||0)));amount*=1-Math.min(20,ap)*0.04;damageArmor(Math.max(1,floor(amount/4)))}else if(src.type==='fire'||src.type==='lava'){const ap=armorPoints();amount*=1-Math.min(20,ap)*0.02}
     { // enchantment protection factor
-      let epf=0,th=0;for(const s of player.armor){if(!s||!s.ench)continue;epf+=s.ench.protection||0;th+=s.ench.thorns||0;if(src.type==='fire'||src.type==='lava')epf+=2*(s.ench.fire_protection||0);if(src.type==='explosion')epf+=2*(s.ench.blast_protection||0);if(src.type==='arrow')epf+=2*(s.ench.projectile_protection||0);if(src.type==='fall')epf+=3*(s.ench.feather_falling||0)}
+      let epf=0,th=0;for(const s of player.armor.concat([heldStack()])){if(!s||!s.ench)continue;epf+=s.ench.protection||0;th+=s.ench.thorns||0;if(src.type==='fire'||src.type==='lava')epf+=2*(s.ench.fire_protection||0);if(src.type==='explosion')epf+=2*(s.ench.blast_protection||0);if(src.type==='arrow')epf+=2*(s.ench.projectile_protection||0);if(src.type==='fall')epf+=3*(s.ench.feather_falling||0)}
       if(epf)amount*=1-Math.min(20,epf)*0.04;if(th&&src.mob&&Math.random()<th*0.15){damageEntity(src.mob,1+floor(Math.random()*4),{type:'thorns'});damageArmor(2)}}
     if(amount<=0)return false;if(src.mob){game.petTarget=src.mob;game.petTargetT=game.time}if(e.absorb>0){const a=Math.min(e.absorb,amount);e.absorb-=a;amount-=a;if(amount<=0){e.invT=0.5;e.hurtT=0.5;flashDamage();playSound('hurt');return true}}e.lastDmg=amount;e.invT=0.5;e.hp-=amount;e.exh+=0.1;e.hurtT=0.5;flashDamage();playSound('hurt');if(game.mods&&game.mods.reallife&&src.type==='fall'&&amount>=6&&e.hp>0){const bad=amount>=12;knockOut(bad?10:5,bad?'That fall knocks you out cold...':'The fall knocks you out...',bad?2:1)}if(src.x!==undefined&&!player.riding){const kx=player.x-src.x,kz=player.z-src.z;const kd=sqrt(kx*kx+kz*kz)||1;const kb=(src.kb||4)*1.3;player.vx+=kx/kd*kb;player.vz+=kz/kd*kb;if(player.vy<4.2)player.vy=4.2;player.onGround=false}if(e.hp<=0){let ti=-1;for(let i=0;i<9;i++)if(player.inv[i]&&player.inv[i].id===393){ti=i;break}if(ti>=0&&player.mode!=='creative'){player.inv[ti]=null;player.hp=1;player.totemT=45;player.fireT=0;player.effects={};player.air=300;spawnParticles('happy',player.x,player.y+1,player.z,30);playSound('totem');showMessage('Your Totem of Undying saved you!');updateHotbar();if(game.mods&&game.mods.reallife){if(src.type==='fall'){knockOut(20,'Your totem saved you from the fall, but everything goes black...',4)}else knockOut(15,'Your totem saved you, but everything goes black...')}return true}playerDie(src)}return true}
   if(e.def&&e.def.dmgMul){amount*=e.def.dmgMul;if(src.kb!==0)src=Object.assign({},src,{kb:(src.kb||4)*(e.def.kbMul||1)})}
@@ -5384,11 +5397,11 @@ function updatePlayer(dt){
   if(mouseR&&!guiOpen){const st=heldStack();const hd=st?ITEMS[st.id]:null;
     if(hd&&(hd.food||hd.potion)&&!campHold(hd)&&(p.hunger<20||creative||hd.golden||hd.potion)){p.eating+=dt;if(Math.random()<dt*8)playSound('eat',0.4);if(p.eating>=1.6){eatFood(st,hd);p.eating=0}}
     else if(hd&&hd.tool==='bow'){if(hasArrow()){const st=heldStack();p.bowCharge+=dt*(1+0.25*enchLevel(st,'quick_charge'))}}
-    else if(hd&&hd.tool==='trident'){const st=heldStack();p.bowCharge+=dt*(1+0.25*enchLevel(st,'quick_charge'))}
+    else if(hd&&(hd.tool==='trident'||hd.tool==='spear')){const st=heldStack();p.bowCharge+=dt*(1+0.25*enchLevel(st,'quick_charge'))}
     else if(hd&&hd.gun){fireGun(st,hd,dt)}
-    else if((hd&&hd.shield)||(shieldInHands()&&!(hd&&(hd.isBlock||hd.food||hd.potion||hd.splash||hd.plants||hd.placesLiquid||hd.spawnMob||hd.gun||hd.tool==='bow'||hd.tool==='trident')))){p.blocking=true}
+    else if((hd&&hd.shield)||(shieldInHands()&&!(hd&&(hd.isBlock||hd.food||hd.potion||hd.splash||hd.plants||hd.placesLiquid||hd.spawnMob||hd.gun||hd.tool==='bow'||hd.tool==='trident'||hd.tool==='spear')))){p.blocking=true}
     else{p.eating=0}
-  } else {p.blocking=false;if(p.bowCharge>0){const hs0=heldStack();if(hs0&&ITEMS[hs0.id].tool==='trident')throwTrident();else shootBow();p.bowCharge=0}p.eating=0;p.gunHeld=false}
+  } else {p.blocking=false;if(p.bowCharge>0){const hs0=heldStack();if(hs0&&(ITEMS[hs0.id].tool==='trident'||ITEMS[hs0.id].tool==='spear'))throwTrident();else shootBow();p.bowCharge=0}p.eating=0;p.gunHeld=false}
   if(p.sneaking&&!p.riding&&shieldInHands()&&!p.eating&&!(p.bowCharge>0))p.blocking=true; // sneaking brings the shield up in front of you
   if(p.gunCd>0)p.gunCd-=dt;
 }
@@ -5448,10 +5461,10 @@ function removeItem(id,n){for(let i=0;i<36&&n>0;i++){const s=player.inv[i];if(s&
 function findArrow(){const p=player;const isA=st=>st&&(st.id===284||ITEMS[st.id].tipped);if(isA(p.off[0]))return {stack:p.off[0],off:true};for(let i=0;i<36;i++)if(isA(p.inv[i]))return {stack:p.inv[i],i};return null}
 function hasArrow(){return player.mode==='creative'||!!findArrow()}
 function shootBow(){const p=player;const c=Math.min(1,p.bowCharge/1);if(p.bowCharge<0.15)return;const f=(c*c+c*2)/3;const sp=f*55;const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();
-  const st=heldStack();let dmg=Math.ceil(f*f*7+(f>=1&&Math.random()<0.25?3:0))+1;const pw=enchLevel(st,'power');if(pw)dmg=Math.ceil(dmg*(1+0.25*(pw+1)));
+  const st=heldStack();let dmg=Math.ceil(f*f*7+(f>=1&&Math.random()<0.25?3:0))+1;
   const am=findArrow();const tipped=am?ITEMS[am.stack.id].tipped||null:null;if(p.mode!=='creative'&&am&&(tipped||!enchLevel(st,'infinity'))){am.stack.count--;if(am.stack.count<=0){if(am.off)p.off[0]=null;else p.inv[am.i]=null}updateHotbar()}if(st&&st.id===301)damageItem(st,1);
-  const ar=new Arrow(e[0]+d[0]*0.5,e[1]+d[1]*0.5-0.1,e[2]+d[2]*0.5,d[0]*sp,d[1]*sp,d[2]*sp,'player',dmg);ar.tipped=tipped;ar.kb=4+enchLevel(st,'punch')*4;if(enchLevel(st,'flame'))ar.flame=true;ar.pierce=enchLevel(st,'piercing');entities.push(ar);
-    const ms=enchLevel(st,'multishot');if(ms){const yaw=Math.atan2(-d[0],-d[2]);for(const side of[-1,1]){const a=yaw+side*0.15;const dx=-Math.sin(a),dz=-Math.cos(a);const ar2=new Arrow(e[0]+dx*0.5,e[1]+d[1]*0.5-0.1,e[2]+dz*0.5,dx*sp,d[1]*sp,dz*sp,'player',dmg);ar2.tipped=tipped;ar2.kb=ar.kb;ar2.flame=ar.flame;ar2.pierce=ar.pierce;entities.push(ar2)}}
+  const ar=new Arrow(e[0]+d[0]*0.5,e[1]+d[1]*0.5-0.1,e[2]+d[2]*0.5,d[0]*sp,d[1]*sp,d[2]*sp,'player',dmg);ar.tipped=tipped;ar.kb=4+enchLevel(st,'punch')*4;if(enchLevel(st,'flame'))ar.flame=true;ar.pierce=enchLevel(st,'piercing');enchStampProjectile(ar,st);entities.push(ar);
+    const ms=enchLevel(st,'multishot');if(ms){const yaw=Math.atan2(-d[0],-d[2]);for(const side of[-1,1]){const a=yaw+side*0.15;const dx=-Math.sin(a),dz=-Math.cos(a);const ar2=new Arrow(e[0]+dx*0.5,e[1]+d[1]*0.5-0.1,e[2]+dz*0.5,dx*sp,d[1]*sp,dz*sp,'player',dmg);ar2.tipped=tipped;ar2.kb=ar.kb;ar2.flame=ar.flame;ar2.pierce=ar.pierce;enchStampProjectile(ar2,st);entities.push(ar2)}}
     playSound('bow');p.exh+=0.1}
 function fireGun(st,hd){const p=player;const g=hd.gun;if(g.needGuns&&!(game.mods&&game.mods.guns)){if(!p.gunHeld){showMessage('This gun needs the Guns mod');p.gunHeld=true}return}if(g.kind&&warFire(st,hd,g))return;if(p.gunCd>0)return;if(!g.auto&&p.gunHeld)return;
   if(p.mode!=='creative'&&!g.free&&!hasItem(g.ammo)){if(!p.gunHeld){showMessage('Out of '+ITEMS[g.ammo].label+'s');playSound('pop',0.4,0.5)}p.gunHeld=true;return}
@@ -5461,11 +5474,41 @@ function fireGun(st,hd){const p=player;const g=hd.gun;if(g.needGuns&&!(game.mods
     const b=new (g.rocket?Rocket:Arrow)(e[0]+d[0]*0.6,e[1]+d[1]*0.6-0.05,e[2]+d[2]*0.6,sx/L*g.speed,sy/L*g.speed,sz/L*g.speed,'player',g.dmg);b.bullet=!g.rocket;b.noGravity=true;b.kb=g.pellets>1?2:3;b.volley=volley;if(g.vehMul)b.vehMul=g.vehMul;if(g.col){b.col=g.col;b.big=true}entities.push(b)}
   if(!att.suppressor)spawnParticles('flash',e[0]+d[0]*1.5+0.15,e[1]+d[1]*1.5-0.2,e[2]+d[2]*1.5,g.pellets>1?6:3);
   if(att.suppressor)playSound('pop',0.5,0.5);else playSound(g.snd,1,0.9+Math.random()*0.2);p.pitch+=g.recoil*(att.grip?0.4:1);if(g.rocket){game.shake=Math.max(game.shake||0,0.6);spawnParticles('smoke',e[0]+d[0]*1.2,e[1]+d[1]*1.2-0.3,e[2]+d[2]*1.2,8)}p.swing=0;p.exh+=0.02}
-function throwTrident(){const p=player;if(p.bowCharge<0.25)return;const st=heldStack();if(!st||ITEMS[st.id].tool!=='trident')return;const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();const sp=45;
-  const rt=enchLevel(st,'riptide');const inWater=world&&(world.getBlock(floor(p.x),floor(p.y),floor(p.z))===8||world.getBlock(floor(p.x),floor(p.y+p.eyeHeight),floor(p.z))===8);const rain=game.wx&&game.wx.storm;
-  if(rt&&(inWater||rain)){const boost=12+rt*7;p.vx=d[0]*boost;p.vy=d[1]*boost+2;p.vz=d[2]*boost;p.onGround=false;p.fallDist=0;if(st&&ITEMS[st.id].dur)damageItem(st,1);playSound('swim',0.9,1.4);spawnParticles('splash',p.x,p.y,p.z,8);p.swing=0;p.exh+=0.1;showMessage('Riptide '+enchName('riptide',rt)+'!');return}
-  const ar=new Arrow(e[0]+d[0]*0.6,e[1]+d[1]*0.6-0.1,e[2]+d[2]*0.6,d[0]*sp,d[1]*sp,d[2]*sp,'player',8+(enchLevel(st,'sharpness')||0)+(enchLevel(st,'impaling')||0)*2.5);ar.trident=true;ar.stack={id:st.id,count:1,dur:st.dur,ench:st.ench};ar.loyalty=enchLevel(st,'loyalty');ar.channeling=enchLevel(st,'channeling')>0;ar.kb=5;ar.impale=enchLevel(st,'impaling');
-  entities.push(ar);if(p.mode!=='creative'){p.inv[p.sel]=null;updateHotbar()}playSound('bow',0.8,0.7);p.swing=0;p.exh+=0.1}
+
+/* ===================== ENCHANT EFFECTS ON ANY ITEM ===================== */
+// Like popular "enchant anything" mods: the effect lives on the item, whether it is
+// a spear, a snowball, a block, a tool, or armour. Thrown and used items all go through this.
+const FROST_MELT=[];
+function enchBag(st){const L=k=>enchLevel(st,k);return{sharpness:L('sharpness'),smite:L('smite'),bane:L('bane_of_arthropods'),power:L('power'),impaling:L('impaling'),density:L('density'),breach:L('breach'),fire:Math.max(L('fire_aspect'),L('flame')?2:0),knock:Math.max(L('knockback'),L('punch')),loot:Math.max(L('looting'),L('fortune')),blast:L('blast_protection'),frost:L('frost_walker'),loyalty:L('loyalty'),channeling:L('channeling'),riptide:L('riptide'),wind:L('wind_burst'),pierce:L('piercing'),multishot:L('multishot'),efficiency:L('efficiency'),thorns:L('thorns'),mending:L('mending')}}
+function enchBagHas(b){if(!b)return false;for(const k in b)if(b[k])return true;return false}
+function enchThrownDmg(base,b,target){let dmg=base||0;if(b.sharpness)dmg+=0.5*b.sharpness+0.5;if(b.power)dmg=Math.ceil(Math.max(1,dmg)*(1+0.25*(b.power+1)));if(b.density)dmg=Math.ceil(dmg*(1+b.density*0.25));if(target){if(b.smite&&target.def&&target.def.undead)dmg+=2.5*b.smite;if(b.bane&&(target.type==='spider'||target.type==='cave_spider'))dmg+=2.5*b.bane;if(b.impaling&&((target.def&&target.def.aquatic)||(world&&world.getBlock(floor(target.x),floor(target.y),floor(target.z))===8)))dmg+=2.5*b.impaling}return dmg}
+function enchStampProjectile(ar,st){if(!st)return ar;const b=enchBag(st);ar.enchBag=b;if(!ar.stack)ar.stack={id:st.id,count:1,dur:st.dur,ench:st.ench};else if(st.ench&&!ar.stack.ench)ar.stack.ench=st.ench;ar.loyalty=b.loyalty;ar.channeling=!!b.channeling;ar.impale=b.impaling;ar.pierce=Math.max(ar.pierce||0,b.pierce);if(b.knock)ar.kb=Math.max(ar.kb||0,4+b.knock*3);if(b.fire)ar.flame=true;ar.loot=b.loot;ar.breach=Math.max(ar.breach||0,b.breach);ar._retrievable=!!(ar.trident||ar.spear||(b.loyalty&&ar.stack));return ar}
+function enchRetrievable(ar){return !!(ar&&(ar.trident||ar.spear||ar._retrievable)&&(ar.loyalty||ar.trident||ar.spear))}
+function freezeWaterAt(x,y,z,life){if(!world)return false;if(world.getBlock(x,y,z)===8&&world.getMeta(x,y,z)===0&&world.getBlock(x,y+1,z)===0){world.setBlock(x,y,z,41,0,{silent:true});FROST_MELT.push({x,y,z,t:life||6});return true}return false}
+function freezeRadius(cx,cy,cz,r,life){const R=Math.ceil(r);let n=0;for(let dx=-R;dx<=R;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-R;dz<=R;dz++){if(dx*dx+dz*dz>r*r)continue;if(freezeWaterAt(floor(cx)+dx,floor(cy)+dy,floor(cz)+dz,life))n++}return n}
+function frostMob(e,lvl){if(!e||e===player)return;e.frozen=true;e.frostT=Math.max(e.frostT||0,2+lvl*1.5);e.vx*=0.2;e.vz*=0.2;spawnParticles('splash',e.x,e.y+e.h*0.5,e.z,6)}
+function tickFrostMelt(dt){if(!FROST_MELT.length)return;for(let i=FROST_MELT.length-1;i>=0;i--){const f=FROST_MELT[i];f.t-=dt;if(f.t<=0){if(world&&world.getBlock(f.x,f.y,f.z)===41)world.setBlock(f.x,f.y,f.z,8,0,{silent:true});FROST_MELT.splice(i,1)}}}
+function tickFrostMobs(dt){for(const e of entities){if(!e||!e.frostT)continue;e.frostT-=dt;if(e.frostT<=0){e.frostT=0;if(e.frozen&&e!==player)e.frozen=false}}}
+function enchExplode(x,y,z,power,owner){const noBlocks=typeof onPublicServer==='function'&&onPublicServer();const p=player;const was=p&&p.blastProof;if(owner==='player'||owner===p)p.blastProof=true;try{explode(x,y,z,power,{owner:'player',noBlocks})}finally{if(owner==='player'||owner===p)p.blastProof=was}}
+function enchInWaterOrRain(p){if(!p)p=player;const inWater=world&&(world.getBlock(floor(p.x),floor(p.y),floor(p.z))===8||world.getBlock(floor(p.x),floor(p.y+(p.eyeHeight||1.6)),floor(p.z))===8);return !!(inWater||(game.wx&&game.wx.storm))}
+function enchRiptideLaunch(st,bag){const p=player;const d=eyeDir();const rt=bag.riptide;const boost=12+rt*7;p.vx=d[0]*boost;p.vy=d[1]*boost+2;p.vz=d[2]*boost;p.onGround=false;p.fallDist=0;if(st&&ITEMS[st.id]&&ITEMS[st.id].dur)damageItem(st,1);playSound('swim',0.9,1.4);spawnParticles('splash',p.x,p.y,p.z,8);p.swing=0;p.exh+=0.1;showMessage('Riptide '+enchName('riptide',rt)+'!')}
+function enchOnImpact(ar,target){if(ar._enchHit)return;ar._enchHit=true;const b=ar.enchBag||enchBag(ar.stack);if(!enchBagHas(b))return;const x=ar.x,y=ar.y,z=ar.z;
+  if(b.frost){freezeRadius(x,y,z,b.frost+1,3+b.frost*2);if(target&&target!==player)frostMob(target,b.frost)}
+  if(b.channeling&&game.wx&&game.wx.storm&&typeof lightningStrike==='function')lightningStrike(target?target.x:x,target?target.z:z);
+  if(b.blast)enchExplode(x,y,z,1+b.blast*0.75,ar.owner);
+  if(b.wind&&ar.owner==='player'){const p=player;p.vy=9+b.wind*3.5;p.onGround=false;p.fallDist=0;if(typeof windBurst==='function')windBurst(x,y+0.5,z,true,true)}
+  if(b.fire&&target&&target!==player){target.fireT=Math.max(target.fireT||0,4*b.fire);spawnParticles('fire',x,y,z,4)}
+}
+function enchOnMeleeHit(st,e,hit){const b=enchBag(st);if(!enchBagHas(b))return;if(b.blast)enchExplode(e.x,e.y+e.h*0.4,e.z,1+b.blast*0.6,'player');if(b.frost){freezeRadius(e.x,e.y,e.z,b.frost+1,3+b.frost*2);frostMob(e,b.frost)}if(b.channeling&&game.wx&&game.wx.storm&&typeof lightningStrike==='function')lightningStrike(e.x,e.z);if(b.wind){const p=player;p.vy=9+b.wind*3.5;p.onGround=false;p.fallDist=0;if(typeof windBurst==='function')windBurst(e.x,e.y+0.5,e.z,true,true)}}
+function enchArrowDmg(ar,t){const b=ar.enchBag||enchBag(ar.stack);let dmg=ar.dmg||0;if(enchBagHas(b))dmg=enchThrownDmg(ar.dmg||0,b,t);else if(ar.impale&&t&&((t.def&&t.def.aquatic)||(world&&world.getBlock(floor(t.x),floor(t.y),floor(t.z))===8)))dmg+=2.5*ar.impale;if(ar.vehMul&&t&&t.def&&t.def.vehicle)dmg*=ar.vehMul;return dmg}
+
+function throwTrident(){const p=player;if(p.bowCharge<0.25)return;const st=heldStack();if(!st)return;const it=ITEMS[st.id];if(!it||(it.tool!=='trident'&&it.tool!=='spear'))return;const bag=enchBag(st);
+  if(bag.riptide&&enchInWaterOrRain(p)){enchRiptideLaunch(st,bag);return}
+  const isSpear=it.tool==='spear';const base=isSpear?(it.dmg||5):8;const sp=isSpear?38:45;const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();
+  const make=function(dx,dy,dz){const ar=new Arrow(e[0]+dx*0.6,e[1]+dy*0.6-0.1,e[2]+dz*0.6,dx*sp,dy*sp,dz*sp,'player',base);ar.trident=!isSpear;ar.spear=isSpear;enchStampProjectile(ar,st);ar.kb=Math.max(ar.kb||0,5);return ar};
+  const ar=make(d[0],d[1],d[2]);entities.push(ar);
+  if(bag.multishot){const yaw=Math.atan2(-d[0],-d[2]);for(const side of[-1,1]){const a=yaw+side*0.15;const dx=-Math.sin(a),dz=-Math.cos(a);entities.push(make(dx,d[1],dz))}}
+  if(p.mode!=='creative'){p.inv[p.sel]=null;updateHotbar()}playSound('bow',0.8,isSpear?0.9:0.7);p.swing=0;p.exh+=0.1}
 /* ---- breaking ---- */
 const SILK_OK=new Set([1,2,14,13,12,33,69,18,71,70,85,17,41,29,53,40,80,16,45,47,23,87,91,92,93,95,124]);
 const FORTUNE_ORES=new Set([14,33,69,18,71,70,85,12,13,95,124]);
@@ -5669,7 +5712,7 @@ function attack(){const p=player;if(p.dead||game.gui||game.paused||p.koT>0)retur
   let kb=(p.sprinting?7:4)+el('knockback')*3;if(p.sprinting)p.sprinting=false;let smash=false;
   if(it&&it.tool==='mace'&&p.fallDist>1.5&&!p.onGround){const f=p.fallDist;dmg+=Math.min(60,f*4+(f>3?(f-3)*2:0)+(f>8?(f-8)*1:0))*(1+el('density')*0.25);kb=2;smash=true}
   if(damageEntity(e,dmg,{x:p.x,y:p.y,z:p.z,type:'player',kb,loot:el('looting'),breach:el('breach')})){if(smash)maceSmash(e,p.fallDist);if(crit)spawnParticles('crit',e.x,e.y+e.h*0.7,e.z,6);p.exh+=0.1;if(st&&it.dur&&it.tool)damageItem(st,it.tool==='sword'||it.tool==='spear'||it.tool==='mace'||it.tool==='trident'?1:2);
-    if(el('fire_aspect')){e.fireT=Math.max(e.fireT||0,4*el('fire_aspect'));spawnParticles('fire',e.x,e.y+e.h*0.5,e.z,4)}
+    if(el('fire_aspect')){e.fireT=Math.max(e.fireT||0,4*el('fire_aspect'));spawnParticles('fire',e.x,e.y+e.h*0.5,e.z,4)}if(typeof enchOnMeleeHit==='function')enchOnMeleeHit(st,e,true);
     if(it&&it.siftFire&&e instanceof Mob){e.fireT=Math.max(e.fireT||0,3);spawnParticles('fire',e.x,e.y+e.h*0.5,e.z,5);if(Math.random()<0.5)spawnParticles('crit',e.x,e.y+e.h*0.7,e.z,3)}
     if(el('sweeping_edge')){const sw=1+dmg*(el('sweeping_edge')/(el('sweeping_edge')+1));for(const o of entities){if(o===e||!(o instanceof Mob)||o.dead||o.dying||(o.type==='wolf'&&o.tamed))continue;if(Math.hypot(o.x-e.x,o.z-e.z)<1.6&&abs(o.y-e.y)<1.5)damageEntity(o,sw,{x:p.x,y:p.y,z:p.z,type:'player',kb:3,loot:el('looting')})}}}
 }
@@ -5795,9 +5838,10 @@ function useItem(){
   if(hd&&hd.splash){throwSplash(hd.splash,st.lvl||1,!!st.ext);if(p.mode!=='creative'){st.count--;if(st.count<=0)p.inv[p.sel]=null}updateHotbar();p.swing=0;return}
   if(hd.placesLiquid&&t&&t.block){let px=t.bx,py=t.by,pz=t.bz;if(!BLOCKS[t.id].replaceable){const n=FACE_DIR[t.face];px+=n[0];py+=n[1];pz+=n[2]}const cur=world.getBlock(px,py,pz);if(cur===0||BLOCKS[cur].replaceable){world.setBlock(px,py,pz,hd.placesLiquid,0);if(!creative){p.inv[p.sel]={id:296,count:1}}playSound(hd.placesLiquid===8?'splash':'fizz');updateHotbar();p.swing=0}return}
   if(hd.id===392){throwEye();consumeHeld();p.swing=0;return}
-  if(hd.throwable){const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();const a=new Arrow(e[0]+d[0]*0.5,e[1]+d[1]*0.5-0.1,e[2]+d[2]*0.5,d[0]*30,d[1]*30+2,d[2]*30,'player',0);a.thrown=hd.id;a.render=function(EB){const l=lightAt(this.x,this.y,this.z);EB.box((x,y,z)=>[this.x+x,this.y+y,this.z+z],-0.12,-0.12,-0.12,0.12,0.12,0.12,hd.id===290?TEX.egg_tex:TEX.white,[1,1,1],l,true)};
-    const upd=a.update.bind(a);a.update=function(dt){upd(dt);if(this.stuck||this.dead){if(this.thrown===312&&!this.hatched&&player.mode!=='creative'){this.hatched=true;player.x=this.x;player.y=Math.max(1,this.y-0.2);player.z=this.z;player.vx=player.vy=player.vz=0;player.fallDist=0;spawnParticles('portal',player.x,player.y+1,player.z,12);playSound('enderman_tp');damageEntity(player,5,{type:'fall'})}
-      if(this.thrown===290&&Math.random()<0.125&&!this.hatched){this.hatched=true;const c=new Mob('chicken',this.x,this.y,this.z);c.baby=true;c.growT=120;entities.push(c)}this.dead=true}};
+  if(hd.throwable){const bag=enchBag(st);if(bag.riptide&&enchInWaterOrRain(p)){enchRiptideLaunch(st,bag);return}
+    const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();const a=new Arrow(e[0]+d[0]*0.5,e[1]+d[1]*0.5-0.1,e[2]+d[2]*0.5,d[0]*30,d[1]*30+2,d[2]*30,'player',0);a.thrown=hd.id;a.stack={id:st.id,count:1,ench:st.ench};enchStampProjectile(a,st);a.render=function(EB){const l=lightAt(this.x,this.y,this.z);EB.box((x,y,z)=>[this.x+x,this.y+y,this.z+z],-0.12,-0.12,-0.12,0.12,0.12,0.12,hd.id===290?TEX.egg_tex:TEX.white,[1,1,1],l,true)};
+    const upd=a.update.bind(a);a.update=function(dt){upd(dt);if(this.returning)return;if(this.stuck||this.dead){if(this.thrown===312&&!this.hatched&&player.mode!=='creative'){this.hatched=true;player.x=this.x;player.y=Math.max(1,this.y-0.2);player.z=this.z;player.vx=player.vy=player.vz=0;player.fallDist=0;spawnParticles('portal',player.x,player.y+1,player.z,12);playSound('enderman_tp');damageEntity(player,5,{type:'fall'})}
+      if(this.thrown===290&&Math.random()<0.125&&!this.hatched){this.hatched=true;const c=new Mob('chicken',this.x,this.y,this.z);c.baby=true;c.growT=120;entities.push(c)}if(this.loyalty&&this.stack){this.dead=false;this.stuck=false;this.returning=true;return}this.dead=true}};
     entities.push(a);consumeHeld();playSound('bow',0.5);p.swing=0;return}
   if(hd.plants&&t&&t.block&&t.face===2&&(t.id===36||(t.id===84&&hd.wart))&&world.getBlock(t.bx,t.by+1,t.bz)===0){world.setBlock(t.bx,t.by+1,t.bz,hd.plants,0);consumeHeld();playSoundAt('place_grass',t.bx,t.by,t.bz);p.swing=0;return}
   if(hd&&hd.id===472){throwWindCharge();return}
@@ -7295,9 +7339,10 @@ shaped(['##','##'],{'#':PLANKS},[34,1]);
 shaped(['c','|'],{c:[257,258],'|':256},[32,4]);
 shaped(['###','# #','###'],{'#':4},[37,1]);
 shaped(['###','# #','###'],{'#':PLANKS},[39,1]);
-const TOOLMATS={wood:PLANKS,stone:4,iron:260,diamond:263,gold:262,sift:490};
+const TOOLMATS={wood:PLANKS,stone:4,iron:260,diamond:263,gold:262,sift:490,copper:268};
 for(const m of ['wood','stone','iron','diamond','gold','sift']){const id=n=>I[(m==='wood'?'wooden':m==='gold'?'golden':m)+'_'+n];const mat=TOOLMATS[m];
   shaped(['###',' | ',' | '],{'#':mat,'|':256},[id('pickaxe'),1]);shaped(['##','#|',' |'],{'#':mat,'|':256},[id('axe'),1]);shaped(['#','|','|'],{'#':mat,'|':256},[id('shovel'),1]);shaped(['#','#','|'],{'#':mat,'|':256},[id('sword'),1]);shaped(['  #',' | ','|  '],{'#':mat,'|':256},[id('spear'),1]);shaped(['##',' |',' |'],{'#':mat,'|':256},[id('hoe'),1])}
+shaped(['  #',' | ','|  '],{'#':268,'|':256},[I.copper_spear,1]); // copper spear (no full copper tool set)
 for(const m of ['leather','iron','gold','diamond','sift']){const mat={leather:289,iron:260,gold:262,diamond:263,sift:490}[m];const id=n=>I[(m==='gold'?'golden':m)+'_'+n];
   shaped(['###','# #'],{'#':mat},[id('helmet'),1]);shaped(['# #','###','###'],{'#':mat},[id('chestplate'),1]);shaped(['###','# #','# #'],{'#':mat},[id('leggings'),1]);shaped(['# #','# #'],{'#':mat},[id('boots'),1])}
 shaped(['WWW','###'],{W:WOOLS,'#':PLANKS},[62,1]);shaped(['###','###','###'],{'#':490},[126,1]);shapeless([126],[490,9]);shaped(['#O','O#'],{'#':490,O:31},[125,4]);shapeless([130],[5,4]);
@@ -12543,7 +12588,7 @@ function loop(now){
   if(game.tpSearch)stepBlockSearch();
   game.frames++;game.fpsT+=dt;if(game.fpsT>=1){game.fps=game.frames;game.frames=0;game.fpsT=0;if(typeof gfxWatchFps==='function')gfxWatchFps()}
   if(!game.paused){
-    game.time+=dt;if(game.state==='playing'&&game.time-game.lastSave>45)saveWorld();
+    game.time+=dt;if(typeof tickFrostMelt==='function')tickFrostMelt(dt);if(typeof tickFrostMobs==='function')tickFrostMobs(dt);if(game.state==='playing'&&game.time-game.lastSave>45)saveWorld();
     updateChunks(6);
     edgeLook(dt);keyLook(dt);updatePlayer(dt);if(typeof lifeTick==='function')lifeTick(dt);if(!player.dead)tickSuffocation(player,dt);
     for(let i=entities.length-1;i>=0;i--){const e=entities[i];const dx=e.x-player.x,dz=e.z-player.z;if(dx*dx+dz*dz<96*96||e instanceof RemotePlayer||(MP.active&&MP.host&&e instanceof Mob&&mpNearRemote(e.x,e.z,96))||e instanceof FallingBlock||e instanceof NukeMissile||((e instanceof Mob||e instanceof ItemEntity)&&!e.onGround&&!e.inWater&&world.hasChunk(floor(e.x),floor(e.z)))){e.update(dt);if(e instanceof Mob)tickSuffocation(e,dt)}if(e.dead){entities[i]=entities[entities.length-1];entities.pop()}}
