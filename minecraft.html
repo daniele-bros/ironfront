@@ -106,7 +106,13 @@ canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block;image-r
 .bbar{height:10px;background:#1a0a22;border:1px solid #000;}
 .bbar i{display:block;height:100%;background:linear-gradient(90deg,#c040ff,#7020c0);}
 .slot.armor{background-image:none}
-.slot.ench .icon,.hslot.ench .icon{filter:drop-shadow(0 0 3px #c060ff) drop-shadow(0 0 1px #fff);}
+@keyframes enchglint{0%,100%{filter:drop-shadow(0 0 3px #c060ff) drop-shadow(0 0 1px #fff)}50%{filter:drop-shadow(0 0 8px #f0c8ff) drop-shadow(0 0 3px #a050ff)}}
+.slot.ench .icon,.hslot.ench .icon,#cursorItem.ench .icon{animation:enchglint 1.6s ease-in-out infinite;filter:drop-shadow(0 0 3px #c060ff) drop-shadow(0 0 1px #fff);}
+#enchToast{position:absolute;top:16%;left:50%;transform:translateX(-50%);display:none;pointer-events:none;z-index:20;background:rgba(20,0,32,.88);border:2px solid #c080ff;border-radius:8px;padding:10px 18px;color:#f0d8ff;font:700 18px/1.3 'Segoe UI',Arial,sans-serif;text-shadow:1px 1px 0 #000;text-align:center;min-width:220px}
+#enchHud{position:absolute;bottom:118px;right:10px;display:none;pointer-events:none;color:#e0b0ff;font:700 13px/1.35 'Segoe UI',Arial,sans-serif;text-shadow:1px 1px 0 #000;text-align:right;background:rgba(16,0,24,.55);border:1px solid #7a40a8;border-radius:6px;padding:4px 8px}
+#anvilPick{margin-top:8px;padding-top:8px;border-top:1px solid #555}
+#anvilPick select,#anvilPick input{font:inherit;background:#1a1a1a;color:#eee;border:1px solid #666;padding:3px 6px;border-radius:3px}
+#anvilPick .btn{width:auto;height:26px;font-size:12px;padding:0 10px;margin:0}
 .eopt{display:flex;align-items:center;gap:8px;width:300px;height:34px;background:#8b8b8b;border:2px solid;border-color:#373737 #fff #fff #373737;padding:2px 6px;margin-bottom:3px;cursor:pointer;font-size:12px;color:#404040;}
 .eopt.ok{background:#6f8f5f;color:#fff;}.eopt.ok:hover{background:#8ab070;}.eopt .lvl{margin-left:auto;font-size:14px;color:#7fea2f;text-shadow:1px 1px 0 #000;}.eopt.no .lvl{color:#f55;}.eopt .glyph{font-family:serif;letter-spacing:1px;color:#555;font-size:11px;opacity:.7;}.eopt .ename{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.eopt.ok .ename{color:#fff;text-shadow:1px 1px 0 #244;}
 .row{display:flex;align-items:center;gap:8px;}
@@ -250,7 +256,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <div id="info" style="display:none"></div>
   <div id="effects"></div>
   <div id="waveHud" style="position:absolute;top:8px;left:50%;transform:translateX(-50%);font-size:18px;font-weight:700;color:#f55;text-shadow:2px 2px 0 #000;display:none;pointer-events:none;letter-spacing:1px"></div>
-  <div id="nukeHud"></div><div id="pvpHud"></div><div id="ctfHud"></div><div id="heroHud"></div><div id="morphHud"></div><div id="chat"></div>
+  <div id="nukeHud"></div><div id="pvpHud"></div><div id="ctfHud"></div><div id="heroHud"></div><div id="morphHud"></div><div id="enchToast"></div><div id="enchHud"></div><div id="chat"></div>
   <input id="cmd" placeholder="/help" autocomplete="off" spellcheck="false">
   <div id="itemname" class="sh"></div>
   <div id="lifeHud"><div id="lifeThirst"></div><div id="lifeTemp"></div><div id="lifeStam"></div><div id="lifeTip"></div></div><div id="status"><div id="armor"></div><div id="hearts"></div><div id="food"></div><div id="air"></div><div id="xpbar"><div id="xpfill"></div></div><div id="xplvl"></div></div>
@@ -437,6 +443,15 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <h3>Repair &amp; Enchant</h3>
   <div class="row" style="justify-content:center;gap:10px"><div class="grid" id="anvilA" style="grid-template-columns:38px"></div><span class="plus" style="font-size:18px;color:#333">+</span><div class="grid" id="anvilB" style="grid-template-columns:38px"></div><div class="arrow"></div><div class="grid" id="anvilOut" style="grid-template-columns:52px"></div></div>
   <div class="hint" id="anvilHint">Combine an item with an enchanted book, or two of the same item, to merge enchantments and repair.</div>
+  <div id="anvilPick">
+    <div class="hint">Or put any enchant on the left item, at any level, even above the usual max (Density V on a sword, Sharpness 10). Works on any item.</div>
+    <div class="row" style="justify-content:center;flex-wrap:wrap;gap:6px;margin-top:4px">
+      <select id="anvilEnch"></select>
+      <label class="hint" style="margin:0">Level <input id="anvilLvl" type="number" min="1" max="255" value="5" style="width:56px"></label>
+      <button class="btn" id="anvilApply" type="button">Apply</button>
+    </div>
+    <div class="hint" id="anvilPickHint"></div>
+  </div>
   <div class="grid" id="anvilMain" style="margin-top:8px"></div>
   <div class="grid" id="anvilHot" style="margin-top:6px"></div>
 </div></div>
@@ -592,6 +607,8 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Pick a Marvel movie and play one of its heroes or its villain: Iron Man, Hulk, Thor, Captain America, Spider-Man, Ant-Man, Black Panther, Doctor Strange, the Guardians, Loki, Thanos, Ultron and more. You get their look, their weapon (Cap's shield comes back, Mjolnir and Stormbreaker call lightning) and two powers on G and H. Heroes fight that movie's enemies in waves until the villain arrives; villains face the Avengers.</div>
   <button class="btn modbtn" data-mod="hearts">Hearts: OFF</button>
   <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Your health shows as a row of Minecraft-style hearts with every kind the game has: red hearts and half hearts, hardcore hearts with eyes, green poisoned hearts, black withered hearts, blue frozen hearts, gold absorption hearts from golden apples, a flash when you take damage, a shiver when you are nearly dead, and your horse's hearts while you ride.</div>
+  <button class="btn modbtn" data-mod="enchantmode">Enchant Mode: OFF</button>
+  <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">Enchant Mode: every 60 seconds the item you are holding (any item, even a block or food) gets a random enchantment. A countdown sits on the HUD. You can also turn it on with /enchantmode on. The anvil can put any enchant on any item at any level.</div>
   <div class="btnrow" style="margin-top:12px"><button class="btn half" id="btnFunDone">Done</button><button class="btn half" id="btnFunClear">Clear All</button></div>
 </div>
 
@@ -3053,7 +3070,7 @@ class Arrow extends Entity{constructor(x,y,z,vx,vy,vz,owner,dmg){super(x,y,z);th
     const nx=this.x+this.vx*dt,ny=this.y+this.vy*dt,nz=this.z+this.vz*dt;
     // entity hit
     if(this.bullet&&!this.shell)bulletNearMiss(this,nx,ny,nz);const targets=this.ghost?[]:this.owner&&this.owner.def&&(this.owner.def.soldier||this.owner.aiEnemy)?soldierTargets(this):this.owner==='player'?entities.filter(e=>(e instanceof Mob||e.hittable)&&!e.dead&&e!==this.skip&&!(this.bullet&&e.team==='player'&&e.def&&e.def.soldier)):(MP.active&&MP.host?[player,...[...MP.remote.values()].filter(r=>!r.hidden&&r.hasTarget)]:[player]);
-    for(const t of targets){if(t.dead)continue;const w=t.w/2+0.1;const hit=t.def&&t.def.ship?shipSegHit(t,ox,oy,oz,nx,ny,nz):segAABB(ox,oy,oz,nx,ny,nz,t.x-w,t.y-0.1,t.z-w,t.x+w,t.y+t.h+0.1,t.z+w);if(hit){if(this.onImpact){this.x=nx;this.y=ny;this.z=nz;this.onImpact(t);this.dead=true;return}if(this.bullet&&this.volley&&t.lastVolley===this.volley)t.invT=0;if(this.bullet)t.lastVolley=this.volley;if(damageEntity(t,this.dmg*(this.vehMul&&t.def&&t.def.vehicle?this.vehMul:1),{x:ox,y:oy,z:oz,type:'arrow',shooter:this.owner,crit:this.crit,kb:this.kb||4,fromMob:this.owner!=='player'})){if(this.trident){if(this.channeling&&game.wx&&game.wx.storm)lightningStrike(t.x,t.z);if(this.loyalty){this.returning=true;this.x=nx;this.y=ny;this.z=nz;playSound('arrowhit');return}else{this.x=nx;this.y=ny;this.z=nz;this.stuck=true;this.vx=this.vy=this.vz=0;playSound('arrowhit');return}}if(this.effect&&t===player)player.effects[this.effect]=Math.max(player.effects[this.effect]||0,this.effectT);if(this.tipped&&t!==player)applyPotion(this.tipped,1,false,t);if(this.flame&&t!==player)t.fireT=Math.max(t.fireT||0,5)}this.dead=true;playSound('arrowhit');return}}
+    for(const t of targets){if(t.dead||(this._pierced&&this._pierced.has(t)))continue;const w=t.w/2+0.1;const hit=t.def&&t.def.ship?shipSegHit(t,ox,oy,oz,nx,ny,nz):segAABB(ox,oy,oz,nx,ny,nz,t.x-w,t.y-0.1,t.z-w,t.x+w,t.y+t.h+0.1,t.z+w);if(hit){if(this.onImpact){this.x=nx;this.y=ny;this.z=nz;this.onImpact(t);this.dead=true;return}if(this.bullet&&this.volley&&t.lastVolley===this.volley)t.invT=0;if(this.bullet)t.lastVolley=this.volley;if(damageEntity(t,(this.dmg+(this.impale&&((t.def&&t.def.aquatic)||(world&&world.getBlock(floor(t.x),floor(t.y),floor(t.z))===8))?2.5*this.impale:0))*(this.vehMul&&t.def&&t.def.vehicle?this.vehMul:1),{x:ox,y:oy,z:oz,type:'arrow',shooter:this.owner,crit:this.crit,kb:this.kb||4,fromMob:this.owner!=='player',breach:this.breach||0})){if(this.trident){if(this.channeling&&game.wx&&game.wx.storm)lightningStrike(t.x,t.z);if(this.loyalty){this.returning=true;this.x=nx;this.y=ny;this.z=nz;playSound('arrowhit');return}else{this.x=nx;this.y=ny;this.z=nz;this.stuck=true;this.vx=this.vy=this.vz=0;playSound('arrowhit');return}}if(this.effect&&t===player)player.effects[this.effect]=Math.max(player.effects[this.effect]||0,this.effectT);if(this.tipped&&t!==player)applyPotion(this.tipped,1,false,t);if(this.flame&&t!==player)t.fireT=Math.max(t.fireT||0,5)}playSound('arrowhit');if((this.pierce|0)>0){this.pierce--;this._pierced=this._pierced||new Set();this._pierced.add(t);continue}this.dead=true;return}}
     // block hit
     const segLen=sqrt((nx-ox)**2+(ny-oy)**2+(nz-oz)**2);const bh=raycast(ox,oy,oz,nx-ox,ny-oy,nz-oz,segLen,false);
     if(bh&&bh.block&&this.onImpact){this.x=bh.x;this.y=bh.y;this.z=bh.z;this.onImpact(null);this.dead=true;return}
@@ -5180,13 +5197,13 @@ function renderSoldier(m,EB,part,s,roll,ex,ey,ez,swing,hp,hy,l,W){
 
 function damageEntity(e,amount,src){if(e===player&&MOD_RULES.noFall&&src&&src.type==='fall')return false;if(e===player&&src&&src.type&&customArmorPerks().has({fire:'fireproof',lava:'fireproof',fall:'feather'}[src.type]))return false;if(e===player&&src&&(src.type==='fire'||src.type==='lava'||src.type==='fireball')&&player.effects&&player.effects.fire_res>0)return false;if(e instanceof Mob&&e.def&&e.def.neutral&&src&&(src.type==='player'||src.type==='arrow'||src.type==='bullet')&&!e.tamed)e.angry=true;
   if(e.dead||e.dying)return false;src=src||{};if(e.invT>0&&amount<=e.lastDmg&&src.type!=='suffocate')return false;if(e===player&&game.hero)amount=heroDmgTaken(amount,src);if(e===player&&player.morph){amount=morphDmgTaken(amount,src);if(amount<=0)return false}
-  if(e instanceof RemotePlayer){if((!pvpOn()&&src.type!=='mob'&&!src.fromMob)||e.hidden)return false;e.invT=0.5;e.lastDmg=amount;e.hurtT=0.5;wmpHitNote({to:e.pid,by:MP.myId});mpSend({t:'hit',to:e.pid,by:MP.myId,from:MP.name,amount,type:src.fromMob?'mob':(src.type||'player'),x:src.x,y:src.y,z:src.z,kb:src.kb||4});playSoundAt('hurt',e.x,e.y,e.z,0.8);return true}
+  if(e instanceof RemotePlayer){if((!pvpOn()&&src.type!=='mob'&&!src.fromMob)||e.hidden)return false;e.invT=0.5;e.lastDmg=amount;e.hurtT=0.5;wmpHitNote({to:e.pid,by:MP.myId});mpSend({t:'hit',to:e.pid,by:MP.myId,from:MP.name,amount,type:src.fromMob?'mob':(src.type||'player'),x:src.x,y:src.y,z:src.z,kb:src.kb||4,breach:src.breach||0});playSoundAt('hurt',e.x,e.y,e.z,0.8);return true}
   if(e instanceof Mob&&e.remote&&MP.active){if(src.type==='fire'||src.type==='fall'||src.type==='dry'||src.type==='fade')return false;e.invT=0.5;e.lastDmg=amount;e.hurtT=0.5;if(src.type==='player'&&!(e.type==='wolf'&&e.tamed)){game.petTarget=e;game.petTargetT=game.time}mpSend({t:'mh',nid:e.nid,amount,src:{type:src.type||'player',x:src.x,y:src.y,z:src.z,kb:src.kb,loot:src.loot}});playSoundAt(e.def?e.def.sound+'_hurt':'hurt',e.x,e.y,e.z);return true}
   if(e===player){if(player.mode==='creative')return false;
     if(player.blocking&&(src.type==='mob'||src.type==='arrow'||src.type==='bullet'||src.type==='explosion'||src.type==='pvp'||src.type==='sonic')){const sh=shieldInHands(),kind=sh&&ITEMS[sh.id].shieldKind;let front=true;if(src.x!==undefined){const d=eyeDir();const dx=src.x-player.x,dz=src.z-player.z;const l=Math.hypot(dx,dz)||1;front=(dx/l*d[0]+dz/l*d[2])>(kind==='ballistic'?-0.6:kind==='riot'?-0.45:-0.2)} // war shields cover a wider arc
       if(front&&sh){damageItem(sh,kind?1:Math.max(1,Math.ceil(amount)));playSound(kind?'anvil':'place_wood',kind?0.5:1,kind==='riot'?1.8:1.6);spawnParticles('crit',player.x,player.y+1.2,player.z,4);if(src.x!==undefined&&!player.riding){const kx=player.x-src.x,kz=player.z-src.z;const kd=Math.hypot(kx,kz)||1;const kb=kind?0.5:1.5;player.vx+=kx/kd*kb;player.vz+=kz/kd*kb}return false}
       if(sh&&kind==='ballistic'&&src.type==='explosion')amount*=0.5}
-    if(src.type==='mob'||src.type==='arrow'||src.type==='explosion'||src.type==='pvp'){const ap=armorPoints();amount*=1-Math.min(20,ap)*0.04;damageArmor(Math.max(1,floor(amount/4)))}else if(src.type==='fire'||src.type==='lava'){const ap=armorPoints();amount*=1-Math.min(20,ap)*0.02}
+    if(src.type==='mob'||src.type==='arrow'||src.type==='explosion'||src.type==='pvp'||src.type==='player'){const ap=armorPoints()*(1-Math.min(0.75,0.15*(src.breach||0)));amount*=1-Math.min(20,ap)*0.04;damageArmor(Math.max(1,floor(amount/4)))}else if(src.type==='fire'||src.type==='lava'){const ap=armorPoints();amount*=1-Math.min(20,ap)*0.02}
     { // enchantment protection factor
       let epf=0,th=0;for(const s of player.armor){if(!s||!s.ench)continue;epf+=s.ench.protection||0;th+=s.ench.thorns||0;if(src.type==='fire'||src.type==='lava')epf+=2*(s.ench.fire_protection||0);if(src.type==='explosion')epf+=2*(s.ench.blast_protection||0);if(src.type==='arrow')epf+=2*(s.ench.projectile_protection||0);if(src.type==='fall')epf+=3*(s.ench.feather_falling||0)}
       if(epf)amount*=1-Math.min(20,epf)*0.04;if(th&&src.mob&&Math.random()<th*0.15){damageEntity(src.mob,1+floor(Math.random()*4),{type:'thorns'});damageArmor(2)}}
@@ -5363,8 +5380,8 @@ function updatePlayer(dt){
   // ---- using (hold) ----
   if(mouseR&&!guiOpen){const st=heldStack();const hd=st?ITEMS[st.id]:null;
     if(hd&&(hd.food||hd.potion)&&!campHold(hd)&&(p.hunger<20||creative||hd.golden||hd.potion)){p.eating+=dt;if(Math.random()<dt*8)playSound('eat',0.4);if(p.eating>=1.6){eatFood(st,hd);p.eating=0}}
-    else if(hd&&hd.tool==='bow'){if(hasArrow()){p.bowCharge+=dt}}
-    else if(hd&&hd.tool==='trident'){p.bowCharge+=dt}
+    else if(hd&&hd.tool==='bow'){if(hasArrow()){const st=heldStack();p.bowCharge+=dt*(1+0.25*enchLevel(st,'quick_charge'))}}
+    else if(hd&&hd.tool==='trident'){const st=heldStack();p.bowCharge+=dt*(1+0.25*enchLevel(st,'quick_charge'))}
     else if(hd&&hd.gun){fireGun(st,hd,dt)}
     else if((hd&&hd.shield)||(shieldInHands()&&!(hd&&(hd.isBlock||hd.food||hd.potion||hd.splash||hd.plants||hd.placesLiquid||hd.spawnMob||hd.gun||hd.tool==='bow'||hd.tool==='trident')))){p.blocking=true}
     else{p.eating=0}
@@ -5430,7 +5447,9 @@ function hasArrow(){return player.mode==='creative'||!!findArrow()}
 function shootBow(){const p=player;const c=Math.min(1,p.bowCharge/1);if(p.bowCharge<0.15)return;const f=(c*c+c*2)/3;const sp=f*55;const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();
   const st=heldStack();let dmg=Math.ceil(f*f*7+(f>=1&&Math.random()<0.25?3:0))+1;const pw=enchLevel(st,'power');if(pw)dmg=Math.ceil(dmg*(1+0.25*(pw+1)));
   const am=findArrow();const tipped=am?ITEMS[am.stack.id].tipped||null:null;if(p.mode!=='creative'&&am&&(tipped||!enchLevel(st,'infinity'))){am.stack.count--;if(am.stack.count<=0){if(am.off)p.off[0]=null;else p.inv[am.i]=null}updateHotbar()}if(st&&st.id===301)damageItem(st,1);
-  const ar=new Arrow(e[0]+d[0]*0.5,e[1]+d[1]*0.5-0.1,e[2]+d[2]*0.5,d[0]*sp,d[1]*sp,d[2]*sp,'player',dmg);ar.tipped=tipped;ar.kb=4+enchLevel(st,'punch')*4;if(enchLevel(st,'flame'))ar.flame=true;entities.push(ar);playSound('bow');p.exh+=0.1}
+  const ar=new Arrow(e[0]+d[0]*0.5,e[1]+d[1]*0.5-0.1,e[2]+d[2]*0.5,d[0]*sp,d[1]*sp,d[2]*sp,'player',dmg);ar.tipped=tipped;ar.kb=4+enchLevel(st,'punch')*4;if(enchLevel(st,'flame'))ar.flame=true;ar.pierce=enchLevel(st,'piercing');entities.push(ar);
+    const ms=enchLevel(st,'multishot');if(ms){const yaw=Math.atan2(-d[0],-d[2]);for(const side of[-1,1]){const a=yaw+side*0.15;const dx=-Math.sin(a),dz=-Math.cos(a);const ar2=new Arrow(e[0]+dx*0.5,e[1]+d[1]*0.5-0.1,e[2]+dz*0.5,dx*sp,d[1]*sp,dz*sp,'player',dmg);ar2.tipped=tipped;ar2.kb=ar.kb;ar2.flame=ar.flame;ar2.pierce=ar.pierce;entities.push(ar2)}}
+    playSound('bow');p.exh+=0.1}
 function fireGun(st,hd){const p=player;const g=hd.gun;if(g.needGuns&&!(game.mods&&game.mods.guns)){if(!p.gunHeld){showMessage('This gun needs the Guns mod');p.gunHeld=true}return}if(g.kind&&warFire(st,hd,g))return;if(p.gunCd>0)return;if(!g.auto&&p.gunHeld)return;
   if(p.mode!=='creative'&&!g.free&&!hasItem(g.ammo)){if(!p.gunHeld){showMessage('Out of '+ITEMS[g.ammo].label+'s');playSound('pop',0.4,0.5)}p.gunHeld=true;return}
   p.gunHeld=true;p.gunCd=g.rate;const volley=(game.volley=(game.volley||0)+1);if(p.mode!=='creative'&&!g.free&&!(st.att&&st.att.extmag&&volley%2))removeItem(g.ammo,1);damageItem(st,1);
@@ -5440,7 +5459,9 @@ function fireGun(st,hd){const p=player;const g=hd.gun;if(g.needGuns&&!(game.mods
   if(!att.suppressor)spawnParticles('flash',e[0]+d[0]*1.5+0.15,e[1]+d[1]*1.5-0.2,e[2]+d[2]*1.5,g.pellets>1?6:3);
   if(att.suppressor)playSound('pop',0.5,0.5);else playSound(g.snd,1,0.9+Math.random()*0.2);p.pitch+=g.recoil*(att.grip?0.4:1);if(g.rocket){game.shake=Math.max(game.shake||0,0.6);spawnParticles('smoke',e[0]+d[0]*1.2,e[1]+d[1]*1.2-0.3,e[2]+d[2]*1.2,8)}p.swing=0;p.exh+=0.02}
 function throwTrident(){const p=player;if(p.bowCharge<0.25)return;const st=heldStack();if(!st||ITEMS[st.id].tool!=='trident')return;const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();const sp=45;
-  const ar=new Arrow(e[0]+d[0]*0.6,e[1]+d[1]*0.6-0.1,e[2]+d[2]*0.6,d[0]*sp,d[1]*sp,d[2]*sp,'player',8+(enchLevel(st,'sharpness')||0));ar.trident=true;ar.stack={id:st.id,count:1,dur:st.dur,ench:st.ench};ar.loyalty=enchLevel(st,'loyalty');ar.channeling=enchLevel(st,'channeling')>0;ar.kb=5;
+  const rt=enchLevel(st,'riptide');const inWater=world&&(world.getBlock(floor(p.x),floor(p.y),floor(p.z))===8||world.getBlock(floor(p.x),floor(p.y+p.eyeHeight),floor(p.z))===8);const rain=game.wx&&game.wx.storm;
+  if(rt&&(inWater||rain)){const boost=12+rt*7;p.vx=d[0]*boost;p.vy=d[1]*boost+2;p.vz=d[2]*boost;p.onGround=false;p.fallDist=0;if(st&&ITEMS[st.id].dur)damageItem(st,1);playSound('swim',0.9,1.4);spawnParticles('splash',p.x,p.y,p.z,8);p.swing=0;p.exh+=0.1;showMessage('Riptide '+enchName('riptide',rt)+'!');return}
+  const ar=new Arrow(e[0]+d[0]*0.6,e[1]+d[1]*0.6-0.1,e[2]+d[2]*0.6,d[0]*sp,d[1]*sp,d[2]*sp,'player',8+(enchLevel(st,'sharpness')||0)+(enchLevel(st,'impaling')||0)*2.5);ar.trident=true;ar.stack={id:st.id,count:1,dur:st.dur,ench:st.ench};ar.loyalty=enchLevel(st,'loyalty');ar.channeling=enchLevel(st,'channeling')>0;ar.kb=5;ar.impale=enchLevel(st,'impaling');
   entities.push(ar);if(p.mode!=='creative'){p.inv[p.sel]=null;updateHotbar()}playSound('bow',0.8,0.7);p.swing=0;p.exh+=0.1}
 /* ---- breaking ---- */
 const SILK_OK=new Set([1,2,14,13,12,33,69,18,71,70,85,17,41,29,53,40,80,16,45,47,23,87,91,92,93,95,124]);
@@ -5641,9 +5662,10 @@ function attack(){const p=player;if(p.dead||game.gui||game.paused||p.koT>0)retur
   const t=Math.min(1,(game.time-p.lastAtk)*spd);p.lastAtk=game.time;dmg*=0.2+0.8*t*t;let crit=false;
   if(p.fallDist>0&&!p.onGround&&!p.inWater&&!p.sprinting&&t>0.848){dmg*=1.5;crit=true}
   const el=n=>enchLevel(st,n);if(el('sharpness'))dmg+=0.5*el('sharpness')+0.5;if(el('smite')&&e.def&&e.def.undead)dmg+=2.5*el('smite');if(el('bane_of_arthropods')&&(e.type==='spider'||e.type==='cave_spider'))dmg+=2.5*el('bane_of_arthropods');
+    if(el('impaling')&&( (e.def&&e.def.aquatic)||(world&&world.getBlock(floor(e.x),floor(e.y),floor(e.z))===8) ))dmg+=2.5*el('impaling');
   let kb=(p.sprinting?7:4)+el('knockback')*3;if(p.sprinting)p.sprinting=false;let smash=false;
   if(it&&it.tool==='mace'&&p.fallDist>1.5&&!p.onGround){const f=p.fallDist;dmg+=Math.min(60,f*4+(f>3?(f-3)*2:0)+(f>8?(f-8)*1:0))*(1+el('density')*0.25);kb=2;smash=true}
-  if(damageEntity(e,dmg,{x:p.x,y:p.y,z:p.z,type:'player',kb,loot:el('looting')})){if(smash)maceSmash(e,p.fallDist);if(crit)spawnParticles('crit',e.x,e.y+e.h*0.7,e.z,6);p.exh+=0.1;if(st&&it.dur&&it.tool)damageItem(st,it.tool==='sword'||it.tool==='spear'||it.tool==='mace'||it.tool==='trident'?1:2);
+  if(damageEntity(e,dmg,{x:p.x,y:p.y,z:p.z,type:'player',kb,loot:el('looting'),breach:el('breach')})){if(smash)maceSmash(e,p.fallDist);if(crit)spawnParticles('crit',e.x,e.y+e.h*0.7,e.z,6);p.exh+=0.1;if(st&&it.dur&&it.tool)damageItem(st,it.tool==='sword'||it.tool==='spear'||it.tool==='mace'||it.tool==='trident'?1:2);
     if(el('fire_aspect')){e.fireT=Math.max(e.fireT||0,4*el('fire_aspect'));spawnParticles('fire',e.x,e.y+e.h*0.5,e.z,4)}
     if(it&&it.siftFire&&e instanceof Mob){e.fireT=Math.max(e.fireT||0,3);spawnParticles('fire',e.x,e.y+e.h*0.5,e.z,5);if(Math.random()<0.5)spawnParticles('crit',e.x,e.y+e.h*0.7,e.z,3)}
     if(el('sweeping_edge')){const sw=1+dmg*(el('sweeping_edge')/(el('sweeping_edge')+1));for(const o of entities){if(o===e||!(o instanceof Mob)||o.dead||o.dying||(o.type==='wolf'&&o.tamed))continue;if(Math.hypot(o.x-e.x,o.z-e.z)<1.6&&abs(o.y-e.y)<1.5)damageEntity(o,sw,{x:p.x,y:p.y,z:p.z,type:'player',kb:3,loot:el('looting')})}}}
@@ -7115,7 +7137,7 @@ function renderSlot(el){const s=el._slot;const st=s.arr[s.idx];const ic=el.query
   if(!st){ic.style.backgroundImage='';cn.textContent='';du.style.display='none';el.classList.remove('ench');return}
   ic.style.backgroundImage='url('+ICONS[st.id]+')';cn.textContent=st.count>1?st.count:'';const def=ITEMS[st.id];el.classList.toggle('ench',!!st.ench);
   if(def.dur&&st.dur>0){du.style.display='block';const f=1-st.dur/def.dur;du.firstChild.style.width=(f*100)+'%';du.firstChild.style.background=f>0.5?'#3f3':f>0.25?'#ff3':'#f33'}else du.style.display='none'}
-function renderAllSlots(){for(const el of slotEls)if(el.offsetParent!==null||true)renderSlot(el);const c=$('cursorItem');if(cursor){c.style.display='block';c.querySelector('.icon').style.backgroundImage='url('+ICONS[cursor.id]+')';c.querySelector('.cnt').textContent=cursor.count>1?cursor.count:''}else c.style.display='none';updateHotbar()}
+function renderAllSlots(){for(const el of slotEls)if(el.offsetParent!==null||true)renderSlot(el);const c=$('cursorItem');if(cursor){c.style.display='block';c.classList.toggle('ench',!!cursor.ench);c.querySelector('.icon').style.backgroundImage='url('+ICONS[cursor.id]+')';c.querySelector('.cnt').textContent=cursor.count>1?cursor.count:''}else c.style.display='none';updateHotbar()}
 function showTip(el){const s=el._slot;const st=s.arr[s.idx];if(!st||cursor)return hideTip();const def=ITEMS[st.id];const t=$('tooltip');const bookNamed=st.id===379&&st.ench;let extra='';if(def.dur)extra+='<small>Durability: '+(def.dur-(st.dur||0))+' / '+def.dur+'</small>';if(def.food)extra+='<small>Hunger: +'+def.food[0]+'</small>';if(def.potion||def.splash){const k=def.potion||def.splash,lv=st.lvl||1;extra+='<small>'+POTIONS[k].label+(lv>1?' II':'')+(POTIONS[k].instant?'':' ('+potionDuration(k,lv,!!st.ext)+'s)')+(def.splash?' - throw it':' - hold right-click to drink')+'</small>'};if(def.armor!==undefined)extra+='<small>+'+def.points+' Armor</small>';if(def.dmg)extra+='<small>'+def.dmg+' Attack Damage</small>';if(st.items)extra+='<small>Contains '+st.items.filter(Boolean).length+' stacks</small>';if(def.elytra)extra+='<small>Jump while falling to glide</small>';if(st.ench&&!bookNamed){for(const k in st.ench)extra+='<small style="color:'+(ENCH[k].curse?'#f66':'#d9a6ff')+'">'+enchName(k,st.ench[k])+'</small>'}
   t.innerHTML='<span style="color:'+(st.ench?'#e0b0ff':'#fff')+'">'+stackName(st)+'</span>'+extra;t.style.display='block';const r=el.getBoundingClientRect();t.style.left=(r.right+6)+'px';t.style.top=(r.top)+'px'}
 function hideTip(){$('tooltip').style.display='none'}
@@ -7200,7 +7222,7 @@ function openGui(type,x,y,z,station){const g={type,x,y,z,station:station||null};
   if(type==='hopper'){g.be=hopperEntity(x,y,z);if(!$('hopperGrid')._done){mkSlots($('hopperGrid'),g.be.items,0,5);mkSlots($('hopperMain'),player.inv,9,27);mkSlots($('hopperHot'),player.inv,0,9);$('hopperGrid')._done=true}else{const els=$('hopperGrid').children;for(let i=0;i<5;i++)els[i]._slot.arr=g.be.items}}
   if(type==='chest'){g.be=world.getBlockEntity(x,y,z,()=>({items:new Array(27).fill(null)}));if(!$('chestGrid')._done){mkSlots($('chestGrid'),g.be.items,0,27);$('chestGrid')._done=true}else{const els=$('chestGrid').children;for(let i=0;i<27;i++)els[i]._slot.arr=g.be.items}playSoundAt('chest',x,y,z)}
   if(type==='enchant'){if(!$('enchItem')._done){mkSlots($('enchItem'),enchSlots,0,1,'ench');mkSlots($('enchLapis'),enchSlots,1,1,'lapis');mkSlots($('enchMain'),player.inv,9,27);mkSlots($('enchHot'),player.inv,0,9);$('enchItem')._done=true}game.enchSeed=game.enchSeed||floor(Math.random()*1e9)}
-  if(type==='anvil'){if(!$('anvilA')._done){mkSlots($('anvilA'),anvilSlots,0,1,'anvil');mkSlots($('anvilB'),anvilSlots,1,1,'anvil');mkSlots($('anvilOut'),anvilSlots,2,1,'aout','out');mkSlots($('anvilMain'),player.inv,9,27);mkSlots($('anvilHot'),player.inv,0,9);$('anvilA')._done=true}}
+  if(type==='anvil'){if(!$('anvilA')._done){mkSlots($('anvilA'),anvilSlots,0,1,'anvil');mkSlots($('anvilB'),anvilSlots,1,1,'anvil');mkSlots($('anvilOut'),anvilSlots,2,1,'aout','out');mkSlots($('anvilMain'),player.inv,9,27);mkSlots($('anvilHot'),player.inv,0,9);$('anvilA')._done=true}if(typeof fillAnvilPicker==='function')fillAnvilPicker()}
   game.gui=g;$({inv:'invGui',table:'tableGui',furnace:'furnGui',chest:'chestGui',hopper:'hopperGui',enchant:'enchantGui',anvil:'anvilGui',brew:'brewGui',guide:'guideGui',uncraft:'uncraftGui',attach:'attachGui',squad:'squadGui',warmap:'warMapGui',backpack:'backpackGui',silo:'siloGui',nukeTimer:'nukeTimerGui',hero:'heroGui',morph:'morphGui'}[type]).classList.add('show');document.exitPointerLock&&document.exitPointerLock();mouseL=false;mouseR=false;
   updateCraftOutput();renderAllSlots();if(type==='table'||type==='attach')renderRecipeBook();if(type==='inv')renderPalette();if(type==='enchant')renderEnchant();if(type==='anvil')updateAnvil();$('hud').style.display='none';syncMobileControls()}
 function closeGui(){const g=game.gui;if(!g)return;returnGrid(craft2);returnGrid(craft3);returnGrid(enchSlots);returnGrid(uncraftSlots);uncraftOut.fill(null);anvilSlots[2]=null;returnGrid(anvilSlots);attachSlots[2]=null;returnGrid(attachSlots);if(cursor){if(addToInventory(cursor))spawnItem(player.x,player.y+1,player.z,cursor);cursor=null}
@@ -7302,7 +7324,7 @@ function renderHearts(el,p){const S=2;let cv=el.firstChild;if(!cv||cv.tagName!==
 function hpHearts(mx){const h=mx/2;return h%1?h.toFixed(1):String(h)}
 function renderMountHearts(el,m){const S=2;let cv=el.firstChild;if(!cv||cv.tagName!=='CANVAS'){el.innerHTML='';cv=document.createElement('canvas');cv.width=10*8*S+S;cv.height=9*S*2+S;cv.style.cssText='width:'+cv.width+'px;height:'+cv.height+'px;image-rendering:pixelated;position:absolute;right:0;bottom:0';el.appendChild(cv)}
   const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);const hp=Math.ceil(m.hp),mx=Math.min(40,Math.ceil(m.maxHp||20));drawHeartRow(cv,Math.min(hp,20),Math.min(mx,20),'mount',9*S+S,false);if(mx>20)drawHeartRow(cv,Math.max(0,hp-20),mx-20,'mount',0,false)}
-function updateHUD(){syncMobileControls();const p=player;const creative=p.mode==='creative';{const dr=entities.find(e=>(e instanceof Dragon||e instanceof Wither||(e instanceof Mob&&e.def.nemesis&&e.boss))&&!e.dead&&!e.dying);$('bossbar').style.display=dr?'block':'none';if(dr){$('bossfill').style.width=Math.max(0,dr.hp/dr.maxHp*100)+'%';$('bossname').textContent=dr instanceof Wither?'Wither':dr instanceof Dragon?'Ender Dragon':(HEROES[dr.heroKey]||{}).n||'Boss'}}$('status').style.display=creative?'none':'grid';if(creative)return;
+function updateHUD(){if(typeof enchModeTick==='function')enchModeTick();syncMobileControls();const p=player;const creative=p.mode==='creative';{const dr=entities.find(e=>(e instanceof Dragon||e instanceof Wither||(e instanceof Mob&&e.def.nemesis&&e.boss))&&!e.dead&&!e.dying);$('bossbar').style.display=dr?'block':'none';if(dr){$('bossfill').style.width=Math.max(0,dr.hp/dr.maxHp*100)+'%';$('bossname').textContent=dr instanceof Wither?'Wither':dr instanceof Dragon?'Ender Dragon':(HEROES[dr.heroKey]||{}).n||'Boss'}}$('status').style.display=creative?'none':'grid';if(creative)return;
   const meter=(el,label,val,max,color)=>{const pct=Math.max(0,Math.min(100,val/max*100));el.innerHTML='<div class="meter"><span>'+label+'</span><i><b style="width:'+pct+'%;background:'+color+'"></b></i><em>'+Math.ceil(val)+'</em></div>'};
   const heartsOn=game.mods.hearts||opts.hearts;if(heartsOn)renderHearts($('hearts'),p);else{const mx=p.maxHp||20;meter($('hearts'),'HEALTH'+(mx>20?' '+hpHearts(mx)+' hearts':'')+((p.absorb||0)>0?' +'+Math.ceil(p.absorb):''),p.hp,mx,'linear-gradient(90deg,#9d2f2f,#ef6653)');if(mx>20){const em=$('hearts').querySelector('em');if(em)em.textContent=Math.ceil(p.hp)+'/'+mx}}
   if(heartsOn&&p.riding&&p.riding instanceof Mob&&p.riding.hp!==undefined)renderMountHearts($('food'),p.riding);else meter($('food'),'ENERGY',p.hunger,20,'linear-gradient(90deg,#a76f27,#efbd51)');const ap=armorPoints();if(ap>0)meter($('armor'),'ARMOR',ap,20,'linear-gradient(90deg,#456473,#98b7c4)');else $('armor').innerHTML='';
@@ -7326,8 +7348,8 @@ const ENCH={
   sharpness:{n:'Sharpness',max:5,w:10,min:l=>1+(l-1)*11,on:['sword','axe','spear'],ex:['smite','bane_of_arthropods']},
   smite:{n:'Smite',max:5,w:5,min:l=>5+(l-1)*8,on:['sword','axe','spear'],ex:['sharpness','bane_of_arthropods']},
   bane_of_arthropods:{n:'Bane of Arthropods',max:5,w:5,min:l=>5+(l-1)*8,on:['sword','axe','spear'],ex:['sharpness','smite']},
-  loyalty:{n:'Loyalty',max:3,w:5,min:l=>5+(l-1)*7,on:['trident']},
-  channeling:{n:'Channeling',max:1,w:1,min:l=>25,on:['trident']},
+  loyalty:{n:'Loyalty',max:3,w:5,min:l=>5+(l-1)*7,on:['trident'],ex:['riptide']},
+  channeling:{n:'Channeling',max:1,w:1,min:l=>25,on:['trident'],ex:['riptide']},
   density:{n:'Density',max:5,w:5,min:l=>5+(l-1)*8,on:['mace']},
   wind_burst:{n:'Wind Burst',max:3,w:2,min:l=>15+(l-1)*9,on:['mace'],treasure:true},
   knockback:{n:'Knockback',max:2,w:5,min:l=>5+(l-1)*20,on:['sword','spear']},
@@ -7357,9 +7379,22 @@ const ENCH={
   infinity:{n:'Infinity',max:1,w:1,min:l=>20,on:['bow'],ex:['mending']},
   binding_curse:{n:'Curse of Binding',max:1,w:1,min:l=>25,on:'armor',treasure:true,curse:true},
   vanishing_curse:{n:'Curse of Vanishing',max:1,w:1,min:l=>25,on:'durable',treasure:true,curse:true},
+  breach:{n:'Breach',max:4,w:2,min:l=>15+(l-1)*9,on:['mace']},
+  impaling:{n:'Impaling',max:5,w:2,min:l=>1+(l-1)*8,on:['trident']},
+  riptide:{n:'Riptide',max:3,w:2,min:l=>17+(l-1)*7,on:['trident'],ex:['loyalty','channeling']},
+  multishot:{n:'Multishot',max:1,w:2,min:l=>20,on:['bow'],ex:['piercing']},
+  piercing:{n:'Piercing',max:4,w:10,min:l=>1+(l-1)*10,on:['bow'],ex:['multishot']},
+  quick_charge:{n:'Quick Charge',max:3,w:2,min:l=>12+(l-1)*8,on:['bow']},
+  luck_of_the_sea:{n:'Luck of the Sea',max:3,w:2,min:l=>15+(l-1)*9,on:['rod']},
+  lure:{n:'Lure',max:3,w:2,min:l=>15+(l-1)*9,on:['rod']},
 };
-const ROMAN=['I','II','III','IV','V'];
-function enchName(k,l){return ENCH[k].n+(ENCH[k].max>1?' '+ROMAN[l-1]:'')}
+const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const ENCH_PUB_MAX=10; // public worlds: same idea as the 20 HP morph cap — Density V and Sharpness 10 are allowed, absurd levels are not
+const ENCH_PRIV_MAX=255;
+function enchLevelCap(){return (typeof onPublicServer==='function'&&onPublicServer())?ENCH_PUB_MAX:ENCH_PRIV_MAX}
+function capEnchLevel(k,l){return clamp(l|0,1,enchLevelCap())}
+function romanNum(n){n=n|0;if(n<=0)return '';if(n>=4000)return String(n);const t=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const [v,r] of t){while(n>=v){s+=r;n-=v}}return s}
+function enchName(k,l){if(!ENCH[k])return k;return ENCH[k].n+((ENCH[k].max>1||(l|0)>1)?' '+romanNum(l):'')}
 function enchLevel(st,k){return st&&st.ench&&st.ench[k]||0}
 function enchApplies(id,k){const it=ITEMS[id];if(!it)return false;if(id===378||id===379)return true;const on=ENCH[k].on;
   if(on==='durable')return !!it.dur;if(on==='armor')return it.armor!==undefined;if(typeof on[0]==='number')return it.armor!==undefined&&on.includes(it.armor);return !!(it.tool&&on.includes(it.tool))}
@@ -7401,8 +7436,8 @@ function anvilResult(a,b){if(!a||!b)return null;const ita=ITEMS[a.id];let out=nu
   const book=b.id===379;if(!book&&b.id!==a.id)return null;if(!book&&!ita.dur)return null;
   out={id:a.id,count:1,dur:a.dur||0,ench:Object.assign({},a.ench||{})};
   if(!book&&ita.dur){const max=ita.dur;const left=max-(b.dur||0);const nd=Math.max(0,(a.dur||0)-left-floor(max*0.12));if(nd<(a.dur||0)){out.dur=nd;cost+=2}}
-  let changed=false;for(const k in (b.ench||{})){if(!enchApplies(a.id,k)&&a.id!==379){cost+=1;continue}if(Object.keys(out.ench).some(o=>o!==k&&enchConflict(o,k))){cost+=1;continue}
-    const la=out.ench[k]||0,lb=b.ench[k];const nl=la===lb?Math.min(ENCH[k].max,la+1):Math.max(la,lb);if(nl!==la){out.ench[k]=nl;changed=true}const mult=(ENCH[k].w>=10?1:ENCH[k].w>=5?2:ENCH[k].w>=2?4:8)*(book?0.5:1);cost+=Math.max(1,Math.ceil(nl*mult))}
+  let changed=false;for(const k in (b.ench||{})){if(!ENCH[k]){cost+=1;continue}
+    const la=out.ench[k]||0,lb=b.ench[k];const raw=la===lb?la+1:Math.max(la,lb);const nl=capEnchLevel(k,raw);if(nl!==la){out.ench[k]=nl;changed=true}const mult=(ENCH[k].w>=10?1:ENCH[k].w>=5?2:ENCH[k].w>=2?4:8)*(book?0.5:1);cost+=Math.max(1,Math.ceil(nl*mult))}
   if(!changed&&out.dur===(a.dur||0))return null;if(!Object.keys(out.ench).length)delete out.ench;out.work=Math.max(a.work||0,b.work||0)*2+1;return {out,cost:Math.max(1,cost)}}
 function updateAnvil(){const r=anvilResult(anvilSlots[0],anvilSlots[1]);const p=player;const hint=$('anvilHint');
   if(!r){anvilSlots[2]=null;anvilCost=0;hint.textContent='Combine an item with an enchanted book, or two of the same item, to merge enchantments and repair.';hint.style.color='';return}
@@ -7411,6 +7446,33 @@ function updateAnvil(){const r=anvilResult(anvilSlots[0],anvilSlots[1]);const p=
   hint.textContent=tooExp?'Too expensive!':(book?book+' goes on the item. ':'')+'Enchantment cost: '+r.cost+' level'+(r.cost>1?'s':'')+(ok?'':' (you have '+p.level+')');hint.style.color=ok?'#2a6a2a':'#a00'}
 function anvilTake(){const r=anvilResult(anvilSlots[0],anvilSlots[1]);if(!r)return false;const p=player;if(p.mode!=='creative'){if(p.level<r.cost||r.cost>=40)return false;removeLevels(r.cost)}
   cursor=r.out;anvilSlots[0]=null;anvilSlots[1]=null;anvilSlots[2]=null;return true}
+function fillAnvilPicker(){const sel=$('anvilEnch');if(!sel||sel._filled)return;sel._filled=true;const keys=Object.keys(ENCH).sort((a,b)=>ENCH[a].n.localeCompare(ENCH[b].n));for(const k of keys){const o=document.createElement('option');o.value=k;o.textContent=ENCH[k].n+(ENCH[k].max>1?' (max '+ENCH[k].max+')':'');sel.appendChild(o)}if($('anvilApply')&&!$('anvilApply')._bound){$('anvilApply')._bound=true;$('anvilApply').onclick=anvilPickApply}}
+function anvilPickApply(){const a=anvilSlots[0];const hint=$('anvilPickHint');if(!a){if(hint)hint.textContent='Put an item in the left slot first.';return}const k=$('anvilEnch')&&$('anvilEnch').value;if(!k||!ENCH[k]){if(hint)hint.textContent='Pick an enchantment.';return}
+  let lv=capEnchLevel(k,parseInt($('anvilLvl')&&$('anvilLvl').value,10)||1);const p=player;const cost=p.mode==='creative'?0:Math.min(39,Math.max(1,lv));
+  if(p.mode!=='creative'){if(p.level<cost){if(hint)hint.textContent='Need '+cost+' levels (you have '+p.level+').';return}removeLevels(cost)}
+  if(!a.ench)a.ench={};a.ench[k]=lv;if(a.id===378)a.id=379;playSound('anvil');showEnchToast(enchName(k,lv)+' on '+stackName(a));if(hint)hint.textContent='Applied '+enchName(k,lv)+'. Cost: '+(cost||'free')+'.';
+  updateAnvil();afterSlotChange()}
+function showEnchToast(text){const el=$('enchToast');if(!el){showMessage(text);return}el.textContent=text;el.style.display='block';clearTimeout(showEnchToast._t);showEnchToast._t=setTimeout(()=>{el.style.display='none'},3500);showMessage(text)}
+function enchModeOn(){return !!(game&&game.mods&&game.mods.enchantmode)}
+function setEnchantMode(on,fromCmd){if(typeof applyModsLive!=='function'){if(game){if(!game.mods)game.mods={};game.mods.enchantmode=!!on}return}const m=Object.assign({},game.mods||{});m.enchantmode=!!on;applyModsLive(m);if(fromCmd)showMessage('Enchant Mode '+(on?'ON: every 60 seconds the item you hold gets a random enchant.':'OFF'))}
+function enchApplyAny(st,k,lv){if(!st||!ENCH[k])return 0;if(!st.ench)st.ench={};const n=capEnchLevel(k,lv);st.ench[k]=n;if(st.id===378)st.id=379;return n}
+function enchModeTick(){const hud=$('enchHud');const on=enchModeOn();
+  if(!on||!world||game.state!=='playing'||game.paused){if(hud)hud.style.display='none';return}
+  if(game.enchModeT==null)game.enchModeT=60;
+  const dt=Math.min(0.1,typeof lastT==='number'?0.016:0.016);
+  // use a stable clock from game.time if the loop already advanced it
+  if(game._enchTickAt!==game.time){const step=game._enchTickAt==null?0:Math.max(0,Math.min(0.2,(game.time-game._enchTickAt)));game._enchTickAt=game.time;if(step)game.enchModeT-=step}
+  if(game.enchModeT<=0){game.enchModeT=60;enchModeGrant()}
+  if(hud){const s=Math.max(0,Math.ceil(game.enchModeT));hud.style.display='block';hud.innerHTML='Enchant Mode<br><span style="font-size:16px;color:#f0d8ff">'+s+'s</span>'}
+}
+function enchModeGrant(){const st=heldStack();if(!st){showEnchToast('Hold an item to receive an enchant');return}
+  const keys=Object.keys(ENCH);if(!keys.length)return;
+  let k=keys[floor(Math.random()*keys.length)];
+  const have=enchLevel(st,k);const cap=capEnchLevel(k,enchLevelCap());
+  let lv;if(have>0&&have<cap)lv=have+1;else if(have>=cap){const others=keys.filter(x=>enchLevel(st,x)<capEnchLevel(x,enchLevelCap()));k=others.length?others[floor(Math.random()*others.length)]:k;const h2=enchLevel(st,k);lv=h2>0?h2+1:1+floor(Math.random()*ENCH[k].max)}
+  else lv=1+floor(Math.random()*ENCH[k].max);
+  lv=enchApplyAny(st,k,lv);updateHotbar();if(game.gui)renderAllSlots();
+  showEnchToast(stackName(st)+' received '+enchName(k,lv)+'!');playSound('enchant');if(player)spawnParticles('happy',player.x,player.y+1,player.z,8)}
 /* ===================== AUDIO (synthesized) ===================== */
 const AU={ctx:null,master:null,music:null,musicT:20};
 function initAudio(){if(AU.ctx)return;try{AU.ctx=new (window.AudioContext||window.webkitAudioContext)();AU.master=AU.ctx.createGain();AU.master.connect(AU.ctx.destination);AU.music=AU.ctx.createGain();AU.music.connect(AU.ctx.destination);setVolume()}catch(e){}}
@@ -7908,15 +7970,18 @@ function lifeUseHook(st,hd,t){
     if(p.fishReady){lifeCatch();return true}
     if(t&&t.block&&(t.id===8||t.id===41)){
       let by=t.by;if(t.id===41)by=t.by-1;
-      p.fishing=true;p.fishReady=false;p.fishT=2.2+Math.random()*4;p.fishX=t.bx;p.fishY=by;p.fishZ=t.bz;
+      const rod=heldStack();p.fishing=true;p.fishReady=false;p.fishT=Math.max(0.4,(2.2+Math.random()*4)*(1-0.2*Math.min(5,enchLevel(rod,'lure'))));p.fishLuck=enchLevel(rod,'luck_of_the_sea');p.fishX=t.bx;p.fishY=by;p.fishZ=t.bz;
       showMessage('You cast the line. Wait for a bite...');playSound('splash',0.45,1);p.swing=0;return true}
     showMessage('Cast the line into water.');return true}
   return false;
 }
 function lifeCatch(){
   const p=player;p.fishing=false;p.fishReady=false;p.fishT=0;
-  const r=Math.random();const id=r<0.75?614:r<0.9?612:256;
-  addToInventory({id,count:1});playSound('splash',0.8,1.3);updateHotbar();
+  const luck=p.fishLuck||0;p.fishLuck=0;
+  const r=Math.random();let id,st=null;
+  if(luck&&r<0.04*luck){id=379;st={id:379,count:1,ench:{luck_of_the_sea:Math.min(3,1+floor(Math.random()*luck))}}}
+  else if(r<0.75+0.06*luck)id=614;else if(r<0.9+0.04*luck)id=612;else id=256;
+  addToInventory(st||{id,count:1});playSound('splash',0.8,1.3);updateHotbar();
   showMessage('You caught '+(ITEMS[id]?ITEMS[id].label:'something')+'!');
   if(p.fishX!==undefined)spawnParticles('splash',p.fishX+0.5,(p.fishY||SEA)+1,p.fishZ+0.5,8);
 }
@@ -8954,16 +9019,17 @@ function ctfCommand(args,say){const c=game.ctf;if(!world||!world.war2){say('Capt
   if(!c){say('No match yet');return}say('Phase '+c.phase+(c.phase==='hide'?' ('+ctfFmt(c.hideT)+' left)':c.phase==='hunt'?' (day '+((world.day|0)-(c.day0|0))+' of '+CTF_DAYS+')':'')+'. Teams: '+Object.values(c.teams).filter(t=>t==='blue').length+' blue, '+Object.values(c.teams).filter(t=>t==='red').length+' red')}
 function findSpawn(){if(game.mods&&game.mods.war2)return [CTF_BASE.blue[0]+0.5,world.columnInfo(CTF_BASE.blue[0],CTF_BASE.blue[1]).height+2,CTF_BASE.blue[1]-7.5];/* Jungle War: inside the blue depot, by the flag pole */if(typeof lifePlace==='function'&&lifePlace()==='island'){for(let r=48;r<130;r+=3){for(let a=0;a<PI*2;a+=0.28){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>=SEA+1&&info.height<=SEA+5&&info.biome===BI.beach)return [x+0.5,info.height+1,z+0.5]}}return [80.5,SEA+4,0.5]}if(typeof lifePlace==='function'&&lifePlace()==='ocean'){for(let r=0;r<400;r+=4){for(let a=0;a<PI*2;a+=0.5){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>SEA+1)return [x+0.5,info.height+1,z+0.5]}}return [0.5,SEA+4,0.5]}for(let r=0;r<400;r+=8){for(let a=0;a<PI*2;a+=0.7){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>SEA+1&&info.biome!==BI.mountains&&info.biome!==BI.ocean)return [x+0.5,info.height+1,z+0.5]}}return [0.5,80,0.5]}
 /* ---- world lifecycle ---- */
-const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers'};
-function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false},m);const g=game.mods;if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;
+const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode'};
+function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false},m);const g=game.mods;if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;
   if(g.weather&&!game.wx)game.wx={storm:false,I:0,t:20+Math.random()*40,lt:4,flash:0,tornado:null};else if(!g.weather&&game.wx){stopWeatherLoops();game.wx=null}
   game.hx=g.horror?(game.hx||{amb:15,beat:0}):null;
   if(g.apocalypse&&!game.ax)game.ax={wave:0,next:60,active:false,mobs:[],warned:{},left:0};else if(!g.apocalypse&&game.ax){for(const mb of game.ax.mobs)mb.dead=true;game.ax=null;$('waveHud').style.display='none'}
   game.randomDrops=g.random;const bd=game.baseDiff===undefined?2:game.baseDiff;game.difficulty=g.hardcore?3:(g.apocalypse?Math.max(1,bd):bd);
   const list=worldList();const meta=list.find(w=>w.id===game.worldId);if(meta){meta.mods=Object.assign({},g);meta.drops=g.random?'random':'normal';localStorage.setItem('ic_worlds',JSON.stringify(list))}
   if(MP.active&&MP.host&&!fromHost)mpSend({t:'mods',mods:g});
+  if(g.enchantmode&&!old.enchantmode){game.enchModeT=60;game._enchTickAt=null}if(!g.enchantmode){const h=$('enchHud');if(h)h.style.display='none'}
   const on=Object.keys(g).filter(k=>g[k]).map(k=>MODN[k]);showMessage('Fun mods: '+(on.length?on.join(', '):'none')+(g.weather&&!old.weather?'. Clouds are gathering...':''));if(game.gui)renderAllSlots()}
-function modsOf(meta){const m=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false},meta.mods||{});if(!meta.mods&&meta.drops==='random')m.random=true;if(m.war2)m.war=true;if(m.war)m.guns=true;if(m.lifelike)m.camping=true;return m}
+function modsOf(meta){const m=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false},meta.mods||{});if(!meta.mods&&meta.drops==='random')m.random=true;if(m.war2)m.war=true;if(m.war)m.guns=true;if(m.lifelike)m.camping=true;return m}
 function newWorld(name,seedStr,mode,diff,mods){const drops=mods&&mods.random?'random':'normal';
   const seed=seedStr?(isNaN(+seedStr)?hashStr(seedStr):(+seedStr|0)):(Math.random()*2147483647|0);
   const id='w'+Date.now().toString(36);const list=worldList();list.push({id,name,seed,mode,diff,drops,mods:mods||{},gen:2,created:Date.now(),played:Date.now()});localStorage.setItem('ic_worlds',JSON.stringify(list));
@@ -9068,7 +9134,7 @@ function setupMenus(){
   $('btnMpHost').onclick=()=>{const code=Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[floor(Math.random()*31)]).join('');mpHostPrivate(code,($('mpSeed').value||'').trim())};
   $('btnMpJoin').onclick=()=>{const code=($('mpCode').value||'').trim().toLowerCase();if(!code){mpStatus('Type the room code your friend gave you');return}mpJoin('ironcraft-room-'+code,'0',{},'mp-guest',false)};$('btnWorldBack').onclick=()=>showMenu('titleMenu');
   $('btnCreate').onclick=()=>{MP.createPublic=false;$('createTitle').textContent='Create New World';$('wName').value='New World';$('wSeed').value='';showMenu('createMenu')};$('btnCreateBack').onclick=()=>{if(MP.createPublic){MP.createPublic=false;showMenu('mpMenu')}else showMenu('worldMenu')};
-  const mods={weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false};
+  const mods={weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,enchantmode:false};
   const refreshFun=()=>{for(const b of document.querySelectorAll('.modbtn')){const k=b.dataset.mod;b.textContent=MODN[k]+': '+(mods[k]?'ON':'OFF');b.style.color=mods[k]?'#8f8':''}const on=Object.keys(mods).filter(k=>mods[k]);$('btnFun').textContent='Fun Mods: '+(on.length?on.map(k=>MODN[k]).join(', '):'None')};
   let funLive=false;$('btnFun').onclick=()=>{funLive=false;$('funHint').textContent='Mix and match. You can change them later from the pause menu.';showMenu('funMenu')};for(const b of document.querySelectorAll('.modbtn'))b.onclick=()=>{mods[b.dataset.mod]=!mods[b.dataset.mod];if(b.dataset.mod==='war'&&mods.war)mods.guns=true;refreshFun()};
   // from the pause menu: edit the mods of the world you are playing and apply them on the spot
@@ -10722,7 +10788,7 @@ function mpOnData(conn,d){if(!d||!d.t)return;
     case 'nukeT':{if(world&&typeof nukeTimerSet==='function')nukeTimerSet(d.x,d.y,d.z,d.s,true);if(MP.host)mpRelay(conn,d);break}
     case 'sw':{if(MP.host&&world)switchSet(d.x,d.y,d.z,!!d.on,d.hold||0);break}
     case 'nuke':{if(world&&typeof nukeExplode==='function')nukeExplode(d.x,d.y,d.z,true);if(MP.host)mpRelay(conn,d);break}
-    case 'hit':{if(MP.host){mpRelay(conn,d);wmpHitNote(d)}if(d.to!==MP.myId||(!pvpOn()&&d.type!=='mob')||!world||player.dead)break;const was=player.hp;damageEntity(player,d.amount,{type:d.type==='mob'?'mob':'pvp',x:d.x,y:d.y,z:d.z,kb:d.kb,name:d.from,pid:d.by});if(d.type==='mob')break;if(player.dead&&was>0)mpSend({t:'killed',to:d.by,name:MP.name});break}
+    case 'hit':{if(MP.host){mpRelay(conn,d);wmpHitNote(d)}if(d.to!==MP.myId||(!pvpOn()&&d.type!=='mob')||!world||player.dead)break;const was=player.hp;damageEntity(player,d.amount,{type:d.type==='mob'?'mob':'pvp',x:d.x,y:d.y,z:d.z,kb:d.kb,name:d.from,pid:d.by,breach:d.breach||0});if(d.type==='mob')break;if(player.dead&&was>0)mpSend({t:'killed',to:d.by,name:MP.name});break}
     case 'killed':{if(MP.host){mpRelay(conn,d);wmpOnKill(d.to,conn.mpId)}if(d.to===MP.myId){showMessage('You killed '+d.name);playSound('levelup',0.8,1.2)}break}
     case 'leave':{mpRemove(d.id);if(MP.host)mpRelay(conn,d);break}}}
 // dropped items: spawn when the chunk (and dimension) is here, otherwise hold them until it is
@@ -12126,6 +12192,9 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'landmark':case 'scene':nsCommand(args,say);return;
     case 'portal':spawnNetherPortal(say);return;
     case 'stop':case 'cancel':if(game.tpSearch)cancelBlockSearch();else say('Nothing to stop');return;
+    case 'enchantmode':case 'enchant-mode':case 'enchmode':{if(MP.active&&!MP.host){say('Only the host can change fun mods');return}
+      const a=(args[0]||'').toLowerCase();if(!a){say('Enchant Mode is '+(enchModeOn()?'ON':'OFF')+'. Usage: /enchantmode on|off  — every 60 seconds the item you hold gets a random enchant. The anvil can put any enchant on any item.');return}
+      if(/^(on|1|true|yes)$/.test(a))setEnchantMode(true,true);else if(/^(off|0|false|no)$/.test(a))setEnchantMode(false,true);else say('Usage: /enchantmode on|off');return}
     case 'mods':case 'mod':{if(MP.active&&!MP.host){say('Only the host can change fun mods');return}const keys=Object.keys(MODN);if(!args.length){say('Fun mods: '+keys.map(k=>MODN[k]+' '+(game.mods[k]?'ON':'OFF')).join(', '));say('Usage: /mods <weather|horror|random|hardcore|structures|apocalypse|guns|hearts|nightvision|reallife|uncrafting> <on|off>');return}const k=keys.find(k=>k.startsWith(args[0].toLowerCase()))||(/^(storm|tornado)/i.test(args[0])?'weather':/^zombie|^wave/i.test(args[0])?'apocalypse':null);if(!k){say('Unknown mod. Mods: '+keys.join(', '));return}const on=args[1]?/^(on|1|true|yes)$/i.test(args[1]):!game.mods[k];const m=Object.assign({},game.mods);m[k]=on;applyModsLive(m);return}
     case 'disaster':case 'disasters':{if(!args.length){say('Disasters: '+DISASTER_NAMES.join(', ')+'.  e.g. /disaster earthquake, /disaster meteor 20, /disaster flood 6, /disaster tornado 5, /disaster random');return}startDisaster(args[0],args[1],say);return}
     case 'tornado':{if(!game.wx){say('Tornadoes need the Weather fun mod on this world');return}if(MP.active&&!MP.host){say('Only the host can call a tornado');return}const ef=Math.min(5,Math.max(1,parseInt(args[0])||rollEF()));const W=game.wx;W.storm=true;W.I=Math.max(W.I,0.6);W.t=Math.max(W.t,60);const a=Math.random()*PI*2;W.tornado={x:p.x+Math.sin(a)*45,z:p.z+Math.cos(a)*45,y:p.y,dir:a+PI+(Math.random()-0.5)*0.4,life:(50+Math.random()*50)*EF[ef].life,spin:0,t:0,brk:0,ef};say(EF[ef].say);playSound('thunder',1,0.55-ef*0.05);return}
