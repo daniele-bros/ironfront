@@ -721,19 +721,29 @@ function buyTank(id){
 }
 function nextNames(id){return (LINKS[id]||[]).map(n=>TANK[n].n).join(', ')}
 function walletText(){const id=save.view||save.sel;const nm=TANK[id]?TANK[id].n:'Tank';return nm+' XP '+tankXp(id).toLocaleString()+'   ·   FREE XP '+(save.fxp|0).toLocaleString()+'   ·   CR '+(save.cr|0).toLocaleString()}
+function tierWinReward(tier){const t=clamp(tier|0,1,10);return 100*Math.pow(50,(t-1)/9)}
+function rewardParts(tier,kills,dmg,win,alive){
+  const play=12+tier*4+Math.round(dmg/24)+kills*12;
+  const winPart=win?16+tier*3:0, alivePart=alive?6:0, base=play+winPart+alivePart;
+  return {base,killXp:kills*1000,dmgXp:dmg,bonusXp:base,killCr:kills*2000,dmgCr:dmg*2,bonusCr:base*(5+tier),xp:kills*1000+dmg+base,cr:(kills*2000+dmg*2+base*(5+tier))*tier};
+}
 function battleReward(p,win){
   const tier=(p&&p.s&&p.s.t)||1;
-  const kills=(p&&p.kills)|0, dmg=(p&&p.dmg)|0;
-  const play=12+tier*4+Math.round(dmg/24)+kills*12;
-  const winPart=win===1?16+tier*3:0, alivePart=p&&p.alive?6:0;
-  const base=play+winPart+alivePart;
+  const kills=(p&&p.kills)|0, dmg=(p&&p.dmg)|0, alive=!!(p&&p.alive), won=win===1;
+  const score=rewardParts(tier,kills,dmg,won,alive);
+  const ref=rewardParts(tier,1,400,true,true);
+  const curve=tierWinReward(tier);
   const b=boosterMult();
-  const killXp=Math.round(kills*1000*b.xp), killCr=Math.round(kills*2000*b.cr);
-  const dmgXp=Math.round(dmg*b.xp), dmgCr=Math.round(dmg*2*b.cr);
-  const bonusXp=Math.round(base*b.xp), bonusCr=Math.round(base*(5+tier)*b.cr);
-  const xp=killXp+dmgXp+bonusXp, cr=(killCr+dmgCr+bonusCr)*tier;
+  const xpExact=score.xp*(curve/ref.xp)*b.xp, crExact=score.cr*(curve/ref.cr)*b.cr;
+  const split=(part,raw,exact)=>{const pre=Math.round(exact);if(!raw)return {part:0,pre};const cut=Math.round(exact*part/raw);return {part:cut,pre}};
+  const kx=split(score.killXp,score.xp,xpExact), dx=split(score.dmgXp,score.xp,xpExact);
+  const kc=split(score.killCr,score.killCr+score.dmgCr+score.bonusCr,crExact), dc=split(score.dmgCr,score.killCr+score.dmgCr+score.bonusCr,crExact);
+  const killXp=kx.part, dmgXp=dx.part, bonusXp=kx.pre-killXp-dmgXp;
+  const killCr=kc.part, dmgCr=dc.part, bonusCr=kc.pre-killCr-dmgCr;
+  const CAP=5000;
+  const xp=min(CAP,max(0,kx.pre)), cr=min(CAP,max(0,kc.pre));
   const fxp=Math.round(xp*.08*b.fxp/b.xp);
-  return {base,tier,kills,dmg,killXp,killCr,dmgXp,dmgCr,bonusXp,bonusCr,killXpRaw:kills*1000,killCrRaw:kills*2000,dmgXpRaw:dmg,dmgCrRaw:dmg*2,bonusXpRaw:base,bonusCrRaw:base*(5+tier),win:win===1,xp,fxp,cr,boost:b.name||'no booster'};
+  return {base:score.base,tier,kills,dmg,curve:Math.round(curve),killXp,killCr,dmgXp,dmgCr,bonusXp,bonusCr,killXpRaw:killXp,killCrRaw:killCr,dmgXpRaw:dmgXp,dmgCrRaw:dmgCr,bonusXpRaw:bonusXp,bonusCrRaw:bonusCr,win:won,xp,fxp,cr,xpCap:kx.pre>CAP,crCap:kc.pre>CAP,boost:b.name||'no booster'};
 }
 
 const BOTNAMES=['Ace_Jack','Rommel99','Wittmann','Kolobanov','Fadin','Pool','Barkmann','Carius','Lafayette','Knispel','Tiger_Tom','Steel_Rain','Panzerfaust','IronSide','Kv_Kat','Molotov','Blitzkrieg','Hammer','Kraken','Viper','Sabaton','Ural','Tundra','Grizzly','Falcon','Raptor','Nomad','Ghost','Bishop','Moose','Badger','Odin','Thor','Kaiser','Bulldog','Sniper_Sam','Dozer','Rustbucket','Krupp','Skoda_Steve','Viking','Samurai','Dragon','Caesar','Husar','Orzel','Bandit','Comet','Dagger','Echo','Frost','Grit','Havoc','Jinx','Lynx','Maverick','Nimbus','Outlaw','Puma','Rogue','Sable'];
@@ -1471,7 +1481,7 @@ function toGarage(){clearTimeout(resultTimer);G.netRole=null;G.state='garage';G.
 function showResults(){if(document.pointerLockElement)document.exitPointerLock();G.state='results';const r=G.result;$('rtitle').textContent=r.win===1?'VICTORY':r.win===0?'DEFEAT':'DRAW';$('rtitle').style.color=r.win===1?'#ffd24a':r.win===0?'#ff6a5a':'#ddd';
   $('rreason').textContent=r.reason+' · '+G.mapName+' · '+floor(G.time/60)+':'+String(floor(G.time%60)).padStart(2,'0');const p=G.player;const earn=G.earn||{xp:0,fxp:0,cr:0,boost:''};$('rme').textContent=`Your ${p.s.n}: ${p.dmg} damage, ${p.kills} kill${p.kills===1?'':'s'}${p.alive?', survived':''}${earn.drop?' · found booster: '+earn.drop:''}`;
   const pay=(label,xp,cr)=>`<tr><td>${label}</td><td>${(xp||0).toLocaleString()} XP</td><td>${(cr||0).toLocaleString()} coins</td></tr>`;
-  $('rpay').innerHTML=`<table><tr><th></th><th>Tank XP</th><th>Coins</th></tr>${pay((earn.kills||0)+' kill'+((earn.kills||0)===1?'':'s')+' × 1,000 XP / 2,000 coins',earn.killXpRaw,earn.killCrRaw)}${pay((earn.dmg||0)+' damage × 1 XP / 2 coins',earn.dmgXpRaw,earn.dmgCrRaw)}${pay(earn.win?'Battle bonus + win':'Battle bonus',earn.bonusXpRaw,earn.bonusCrRaw)}${earn.boost&&earn.boost!=='no booster'?`<tr><td colspan="3">Then boosters: ${earn.boost}</td></tr>`:''}<tr><td colspan="3">Tier ${ROMAN[earn.tier]||earn.tier} tank: coins ×${earn.tier||1}</td></tr><tr class="tot"><td>Total</td><td>${(earn.xp||0).toLocaleString()} XP</td><td>${(earn.cr||0).toLocaleString()} coins</td></tr><tr><td>Free XP</td><td colspan="2">${(earn.fxp||0).toLocaleString()}</td></tr></table>`;
+  $('rpay').innerHTML=`<table><tr><th></th><th>Tank XP</th><th>Coins</th></tr>${pay((earn.kills||0)+' kill'+((earn.kills||0)===1?'':'s'),earn.killXp,earn.killCr)}${pay((earn.dmg||0)+' damage',earn.dmgXp,earn.dmgCr)}${pay(earn.win?'Battle bonus + win':'Battle bonus',earn.bonusXp,earn.bonusCr)}${earn.boost&&earn.boost!=='no booster'?`<tr><td colspan="3">Then boosters: ${earn.boost}</td></tr>`:''}<tr><td colspan="3">Tier ${ROMAN[earn.tier]||earn.tier||'I'} normal win is about ${(earn.curve||0).toLocaleString()} XP and the same in coins.</td></tr>${earn.xpCap||earn.crCap?'<tr><td colspan="3">Capped at 5,000.</td></tr>':''}<tr class="tot"><td>Total</td><td>${(earn.xp||0).toLocaleString()} XP</td><td>${(earn.cr||0).toLocaleString()} coins</td></tr><tr><td>Free XP</td><td colspan="2">${(earn.fxp||0).toLocaleString()}</td></tr></table>`;
   const row=t=>`<tr class="${t.alive?'':'dead'}${t===p?' me':''}"><td>${t.name}</td><td>${ROMAN[t.s.t]} ${t.s.n}</td><td>${t.dmg}</td><td>${t.kills}</td></tr>`;const srt=a=>a.sort((x,y)=>y.dmg-x.dmg);
   $('rtab').innerHTML=`<div><h4 style="color:#7dff7a">Your team</h4><table><tr><th>Player</th><th>Tank</th><th>Dmg</th><th>Kills</th></tr>${srt(G.tanks.filter(t=>t.team===0)).map(row).join('')}</table></div><div><h4 style="color:#ff6a5a">Enemy team</h4><table><tr><th>Player</th><th>Tank</th><th>Dmg</th><th>Kills</th></tr>${srt(G.tanks.filter(t=>t.team===1)).map(row).join('')}</table></div>`;
   resultFriendBtn();showScreen('results');hud.style.display='none'}
