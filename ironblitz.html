@@ -679,10 +679,11 @@ function researchTank(id,useFree){
   save.tankR[id]=1;saveNow();return '';
 }
 function ownedCount(){let n=0;for(const t of TANKS)if(owned(t.id))n++;return n}
+function halfCoins(n){return Math.floor((n|0)/2)}
 function sellValue(id){
   const t=TANK[id];if(!t||!owned(id))return {tank:0,mods:0,total:0};
-  const tank=tankCost(t).cr;let mods=0;const pack=save.mods&&save.mods[id];
-  if(pack)for(const kind of KINDS)for(const i of pack.b[kind]||[])if(i>0)mods+=modCost(t,kind,i).cr;
+  const tank=halfCoins(tankCost(t).cr);let mods=0;const pack=save.mods&&save.mods[id];
+  if(pack)for(const kind of KINDS)for(const i of pack.b[kind]||[])if(i>0)mods+=halfCoins(modCost(t,kind,i).cr);
   return {tank,mods,total:tank+mods};
 }
 function sellTank(id){
@@ -697,7 +698,7 @@ function sellTank(id){
   if(!owned(save.sel)){const next=TANKS.find(x=>owned(x.id));save.sel=next.id}
   if(!TANK[save.view]||!owned(save.view))save.view=save.sel;
   garNat=(TANK[save.sel]||t).nat;
-  lockNote='Sold '+t.n+' for '+v.total.toLocaleString()+' credits. Research and tank XP stay.';
+  lockNote='Sold '+t.n+' for '+v.total.toLocaleString()+' coins. That is half the price. Research and tank XP stay.';
   saveNow();return '';
 }
 let sellTarget=null;
@@ -706,8 +707,8 @@ function askSell(id){
   if(ownedCount()<=1){lockNote='You have to keep at least one tank.';garageUI();if($('tree').style.display!=='none')openTree();return}
   sellTarget=id;const t=TANK[id],v=sellValue(id);
   $('selltitle').textContent='Sell '+t.n+'?';
-  $('sellbody').textContent='Tank '+v.tank.toLocaleString()+' credits + modules '+v.mods.toLocaleString()+' credits. Sell for '+v.total.toLocaleString()+' credits? Research and this tank\'s XP stay. Shells and boosters stay too, because they belong to you, not one tank.';
-  $('sellyes').textContent='SELL FOR '+v.total.toLocaleString();
+  $('sellbody').textContent='You get back half the price. Tank '+v.tank.toLocaleString()+' coins + modules '+v.mods.toLocaleString()+' coins. Sell for '+v.total.toLocaleString()+' coins. Research and this tank\'s XP stay. Shells and boosters stay too, because they belong to you, not one tank.';
+  $('sellyes').textContent='SELL FOR '+v.total.toLocaleString()+' COINS';
   $('selldlg').style.display='flex';
 }
 function closeSell(){$('selldlg').style.display='none';sellTarget=null}
@@ -1444,7 +1445,7 @@ function showGarageSection(id){
 }
 function garageUI(){const hero=TANK[save.sel]||TANKS[0];
   if($('heroname')){$('heroname').textContent=hero.n;$('herosub').textContent=NATIONS[hero.nat].flag+' '+NATIONS[hero.nat].n+'  ·  Tier '+ROMAN[hero.t]+' '+CLS[hero.c]+(hero.branch?'  ·  '+hero.branch:'');$('heronote').textContent=hero.note||'Your tank for the next battle.'}
-  const sb=$('sellbtn');if(sb){const v=sellValue(hero.id),last=ownedCount()<=1;sb.disabled=last;sb.textContent=last?'KEEP THIS TANK':'SELL FOR '+v.total.toLocaleString();const sn=$('sellnote');if(sn)sn.textContent=last?'You have to keep at least one tank.':'Tank '+v.tank.toLocaleString()+' + modules '+v.mods.toLocaleString()+'. Research and XP stay.'}
+  const sb=$('sellbtn');if(sb){const v=sellValue(hero.id),last=ownedCount()<=1;sb.disabled=last;sb.textContent=last?'KEEP THIS TANK':'SELL FOR '+v.total.toLocaleString()+' COINS';const sn=$('sellnote');if(sn)sn.textContent=last?'You have to keep at least one tank.':'Half price: tank '+v.tank.toLocaleString()+' + modules '+v.mods.toLocaleString()+' coins. Research and XP stay.'}
   const wal=$('wallet');if(wal)wal.textContent=walletText();
   const box=$('boostbox');
   if(box){let bh='';for(const id of ['xp2','xp3','cr2','fxp3']){const on=save.on[BOOST[id].k]===id;bh+=`<div class="kitrow"><button type="button" class="chip${on?' on':''}" data-act="boost" data-id="${id}" style="width:auto;flex:1">${on?'ON · ':''}${BOOST[id].n} · ${save.bag[id]||0} left</button><button type="button" data-act="buyboost" data-id="${id}" ${(save.cr|0)<BOOST[id].cr?'disabled':''}>Buy ${BOOST[id].cr.toLocaleString()}</button></div>`}box.innerHTML=bh;wireActs(box)}
@@ -1476,7 +1477,7 @@ function showResults(){if(document.pointerLockElement)document.exitPointerLock()
   resultFriendBtn();showScreen('results');hud.style.display='none'}
 function togglePause(force){if(G.state!=='battle')return;G.paused=force===true?true:!G.paused;showScreen(G.paused?'pause':null)}
 let treeScroll=null,treeMode='tech';
-function sellChip(id){if(!owned(id))return '';if(ownedCount()<=1)return '<button class="sellbtn" type="button" disabled style="width:auto;min-width:200px">KEEP THIS TANK</button>';return `<button class="sellbtn" type="button" id="sellopen" style="width:auto;min-width:200px">SELL FOR ${sellValue(id).total.toLocaleString()}</button>`}
+function sellChip(id){if(!owned(id))return '';if(ownedCount()<=1)return '<button class="sellbtn" type="button" disabled style="width:auto;min-width:200px">KEEP THIS TANK</button>';return `<button class="sellbtn" type="button" id="sellopen" style="width:auto;min-width:200px">SELL FOR ${sellValue(id).total.toLocaleString()} COINS</button>`}
 function treeAction(id){const t=TANK[id];if(!t)return '';const st=tankState(id);const head=`<div class="tactname">${NATIONS[t.nat].flag} ${t.n}<span>Tier ${ROMAN[t.t]} ${CLS[t.c]}${t.branch?' · '+t.branch:''}</span></div>`;
   if(st==='own'&&id===save.sel)return head+'<button class="btn big" type="button" disabled>THIS IS YOUR TANK</button>'+sellChip(id);
   if(st==='own')return head+'<button class="btn big" id="drivetank" type="button">DRIVE</button>'+sellChip(id);
