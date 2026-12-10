@@ -485,13 +485,13 @@ function ensureMods(id){
 }
 function ownFree(id){save.tankR[id]=1;save.own[id]=1;ensureMods(id)}
 function ownAlong(id){const seen={};function walk(i){if(!i||seen[i]||!TANK[i])return;seen[i]=1;const ps=PARENTS[i]||[];if(ps.length)walk(ps[0]);ownFree(i)}walk(id)}
-function firstOwned(){const t=TANKS.find(x=>save.own[x.id]&&x.t===1);return t?t.id:TANKS[0].id}
+function firstOwned(){const t=TANKS.find(x=>owned(x.id)&&x.t===1)||TANKS.find(x=>owned(x.id));return t?t.id:TANKS[0].id}
 function bootSave(){
   let raw=null;try{const txt=localStorage.getItem('iblitz_v1');if(txt)raw=JSON.parse(txt)}catch(e){raw=null}
   save=Object.assign({sel:'m2',view:'m2',map:'random',battles:0,wins:0,dmg:0,kills:0,sens:1,xp:0,cr:0,own:{},tankR:{},mods:{},gun:{},v:2}, raw||{});
   save.own=save.own||{};save.tankR=save.tankR||{};save.mods=save.mods||{};save.gun=save.gun||{};
   save.xp=save.xp|0;save.cr=save.cr|0;
-  if(!raw||raw.v!==2){
+  if(!raw||(raw.v|0)<2){
     for(const t of TANKS)if(!(PARENTS[t.id]||[]).length&&!t.prem)ownFree(t.id);
     if(raw){
       if(raw.res)for(const id in raw.res)if(raw.res[id]&&TANK[id])ownAlong(id);
@@ -524,9 +524,11 @@ function bootSave(){
   save.on=Object.assign({xp:null,cr:null,fxp:null}, save.on||{});
   const today=new Date().toISOString().slice(0,10);
   if(save.day!==today){save.day=today;const pool=['xp2','xp3','cr2','fxp3'];const pick=pool[floor(random()*pool.length)];save.bag[pick]=(save.bag[pick]||0)+1;save.daily=pick}
-  if(!save.own[save.sel])save.sel=firstOwned();
+  for(const id in save.own)if(!save.own[id])delete save.own[id];
+  if(!ownedCount()){const starter=TANKS.find(t=>!(PARENTS[t.id]||[]).length&&!t.prem)||TANKS[0];ownFree(starter.id);save.sel=starter.id}
+  if(!owned(save.sel))save.sel=firstOwned();
   save.view=save.view&&TANK[save.view]?save.view:save.sel;
-  for(const id in save.own)ensureMods(id);
+  for(const id in save.own)if(owned(id))ensureMods(id);
   try{localStorage.setItem('iblitz_v1',JSON.stringify(save))}catch(e){}
 }
 function owned(id){return !!(save.own&&save.own[id])}
@@ -636,7 +638,7 @@ function sellTank(id){
   const t=TANK[id];if(!t||!owned(id))return 'You do not own that tank.';
   if(ownedCount()<=1)return 'You have to keep at least one tank.';
   const v=sellValue(id);
-  save.cr=(save.cr|0)+v.total;save.own[id]=0;
+  save.cr=(save.cr|0)+v.total;delete save.own[id];
   if(!t.prem)save.tankR[id]=1;
   const pack=ensureMods(id);
   for(const k of KINDS){pack.b[k]=[0];pack.m[k]=0}
