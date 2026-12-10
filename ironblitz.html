@@ -1308,8 +1308,10 @@ function platoonSpread(a,b){
 }
 function pickPool(lo,hi){
   if(hi==null){const s=tierSpread(lo);lo=s[0];hi=s[1]}
-  const pool=TANKS.filter(t=>t.t>=lo&&t.t<=hi);
-  return pool.length?pool:TANKS.filter(t=>t.t===clamp(lo|0,1,TIER_MAX));
+  // Bots never pick the KT-2251S, so it can never fight another KT-2251S (only a human can drive it, and friends in a platoon are on the same team).
+  let pool=TANKS.filter(t=>t.t>=lo&&t.t<=hi&&t.id!=='kt2251s');
+  if(!pool.length){const tier=clamp(lo|0,1,TIER_MAX);pool=TANKS.filter(t=>t.t===tier&&t.id!=='kt2251s');if(!pool.length)pool=TANKS.filter(t=>t.t===tier-1)}
+  return pool;
 }
 function startBattle(mapId){const me=TANK[save.sel]||TANKS[0];const spread=tierSpread(me.t);const pool=pickPool(spread[0],spread[1]);const pick=()=>pool[floor(random()*pool.length)];
   const M=mapId&&mapId!=='random'?MAPS.find(m=>m.id===mapId):MAPS[floor(random()*MAPS.length)];buildWorld(M);
