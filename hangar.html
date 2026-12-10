@@ -44,6 +44,7 @@ a{color:var(--gold);text-decoration:none}
 #panel .desc{font-size:11px;color:#c8c09a;line-height:1.45;margin:6px 0 10px}
 .btn{display:inline-block;font-family:'Oswald',sans-serif;letter-spacing:3px;font-size:16px;padding:9px 18px;border:1px solid var(--gold);color:#142033;background:var(--gold);cursor:pointer;border-radius:3px;width:100%;text-align:center}
 .btn:hover{filter:brightness(1.08)}
+[hidden]{display:none!important}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .sw{width:26px;height:26px;border:1px solid var(--border);border-radius:2px;cursor:pointer;padding:0}
 .sw.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
@@ -54,7 +55,7 @@ a{color:var(--gold);text-decoration:none}
 .nats::-webkit-scrollbar{width:6px}
 .nats::-webkit-scrollbar-thumb{background:#3d4e68;border-radius:3px}
 .tab,.nat,.chip{font-family:'Oswald',sans-serif;font-size:11px;letter-spacing:.5px;background:var(--panel);color:var(--cream);border:1px solid var(--border);padding:4px 8px;cursor:pointer;border-radius:2px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.tab.on,.nat.on{background:var(--gold);color:#142033;border-color:var(--gold)}
+.chip.on,.tab.on,.nat.on{background:var(--gold);color:#142033;border-color:var(--gold)}
 #search{width:100%;background:var(--panel);border:1px solid var(--border);color:var(--cream);padding:6px 8px;font:12px 'Share Tech Mono',monospace;margin-bottom:6px;border-radius:2px}
 #counts{font-size:10px;color:var(--dim);letter-spacing:1px;margin:0 0 6px;line-height:1.4}
 #dock{position:absolute;left:0;right:0;bottom:0;z-index:40;background:linear-gradient(transparent,rgba(5,8,14,.94) 28%);padding:18px 8px 8px;pointer-events:auto}
@@ -104,6 +105,8 @@ a{color:var(--gold);text-decoration:none}
   <div class="desc" id="pdesc"></div>
   <div class="lbl">CAMO</div>
   <div class="row" id="camos"></div>
+  <div class="lbl" id="vlbl" hidden>VARIANT</div>
+  <div class="row" id="variants" hidden></div>
   <a class="btn" id="battle" href="ww2tanks.html">BATTLE</a>
 </div>
 <div id="hint">Drag to orbit · Scroll or pinch to zoom · Arrow keys change tanks</div>
@@ -311,6 +314,7 @@ function makeCamo(pal,pat,seed){
       case 1:{const n=fbm(x*.42+y*.31+3,z*.42-y*.27,s,3);c=n>.62?C[1]:n<.32?C[2]:C[0];break}
       case 2:{const v=sin((z*.9+y*1.3+x*.25)+vnoise(x*.5,z*.5,s)*2.4);c=v>.4?C[1]:(C[2]&&v<-.75?C[2]:C[0]);break}
       case 3:{const n=fbm(x*.55+5,z*.55+y*.4,s,3);c=n>.62?C[1]:(C[2]&&abs(sin(z*.7+y*1.1+x*.3))<.07?C[2]:C[0]);break}
+      case 6:{const v1=sin(z*2.1+y*2.9+x*.5+vnoise(x*.9,z*.9,s)*2.6),v2=sin(z*1.7-y*2.2+x*.8+vnoise(z*.8,y*.8,s+3)*2.8+2.1);c=v1>.5?C[1]:(v2>.74?C[2]:C[0]);break}
       case 5:{const n=fbm(x*.35+2,z*.35,s,3);const stripe=abs(sin(z*.55+y*.8))<.16;c=stripe?C[2]:n>.55?C[1]:C[0];break}
       default:c=C[0];
     }
@@ -877,6 +881,7 @@ const SPECS={
   tiger1:{L:6.31,W:3.70,H:1.80,T:.72,trH:1.02,gear:'interleaved',wheels:8,wheelR:.40,glacis:.12,sideSlope:.02,rear:.12,shallow:true,nose:'glacis',skirts:false,spareFront:true,exhaust:'tiger',hullMG:true,stowage:false,ts:'tiger',tl:2.35,tw:2.20,th:1.00,tz:.12,cal:.088,glen:4.93,brake:2,cupola:true,cuX:.28,cuR:.28,cuH:.32},
   tiger2:{L:7.38,W:3.76,H:1.90,T:.72,trH:1.05,gear:'interleaved',wheels:9,wheelR:.40,glacis:.28,sideSlope:.06,rear:.14,nose:'glacis',spareFront:true,exhaust:'tiger',hullMG:true,stowage:true,ts:'henschel',tl:2.5,tw:2.25,th:1.12,tz:.12,cal:.088,glen:6.24,brake:2,cuX:.26},
   panther:{L:6.87,W:3.42,H:1.72,T:.68,trH:1.0,gear:'interleaved',wheels:8,wheelR:.43,glacis:.48,sideSlope:.14,rear:.18,nose:'glacis',skirts:true,exhaust:'tiger',hullMG:true,stowage:true,ts:'panther',tl:2.35,tw:2.65,th:.98,tz:.05,cal:.075,glen:5.25,brake:1,cuX:.24},
+  panther_ref:{kit:'panther',L:6.87,W:3.42,H:1.84,T:.66,trH:1.2,ts:'panther',tl:2.5,tw:2.6,th:.72,tz:-.15,gy:.36,gz:.95,cal:.075,glen:5.25,brake:1},
   pz4:{L:5.92,W:2.88,H:1.72,T:.62,trH:.95,gear:'bogie',bogies:4,wheelR:.24,returns:0,glacis:.18,sideSlope:.04,rear:.12,shallow:true,nose:'glacis',skirts:true,exhaust:'tiger',hullMG:true,stowage:true,ts:'pz4',tl:1.95,tw:1.95,th:.88,tz:.1,cal:.075,glen:3.62,brake:1,cuX:.22},
   pz4f1:{L:5.92,W:2.88,H:1.72,T:.62,trH:.95,gear:'bogie',bogies:4,wheelR:.24,returns:0,glacis:.18,sideSlope:.04,rear:.12,shallow:true,nose:'glacis',skirts:false,exhaust:'tiger',hullMG:true,ts:'pz4',tl:1.9,tw:1.9,th:.85,tz:.1,cal:.075,glen:1.85,brake:0,cuX:.22},
   pz3:{L:5.56,W:2.90,H:1.65,T:.58,trH:.92,gear:'torsion',wheels:6,wheelR:.28,glacis:.16,shallow:true,nose:'glacis',skirts:false,exhaust:'tiger',hullMG:true,ts:'pz4',tl:1.7,tw:1.7,th:.78,tz:.08,cal:.05,glen:2.1,brake:0,cuX:.2},
@@ -928,7 +933,7 @@ const SPECS={
 };
 
 const BY_ID={
-  tiger:'tiger1',tiger2:'tiger2',panther:'panther',panther2:'panther',
+  tiger:'tiger1',tiger2:'tiger2',panther:'panther_ref',panther2:'panther_ref',
   pz4:'pz4',pz4f1:'pz4f1',pz3:'pz3',
   maus:'maus',mauschen:'maus',e100:'e100',
   t34:'t34',t3485:'t3485',t34_85m:'t3485',t34_fi:'t3485',
@@ -953,7 +958,8 @@ const BY_ID={
   su100:'su100',su100y:'su100',su152:'su152',isu152:'isu152',isu122:'isu152',
   jpz4:'jagdpanzer4',nashorn:'nashorn'
 };
-const DEDICATED=new Set(Object.values(BY_ID));
+const DEDICATED=new Set(Object.values(BY_ID));DEDICATED.add('panther');
+const PANTHER_DEFAULT={panther:'A',panther2:'G'};
 
 function archetypeKey(t){
   const n=(t.name||'').toLowerCase(), nat=t.natCode, cls=t.cls, tier=t.tierN||5, id=t.id||'';
@@ -1075,13 +1081,23 @@ function casematePivot(s){
   return {ty:s.H+h*.5,tz:zc+l/2+.05};
 }
 
-function buildFromSpec(s,pal,pat,seed){
+function buildFromSpec(s,pal,pat,seed,opts){
+  opts=opts||{};
   gunPivot(s);
   const camo=makeCamo(pal,pat,seed);
   const dark=shade(camo,.68);
   const hb=new MB();hb.sub=2;
   const tb=new MB();tb.sub=2;
   const gb=new MB();
+  if(s.kit==='panther'){
+    hb.sub=2;tb.sub=2;
+    const r=buildPanther(hb,tb,gb,s,camo,dark,opts);
+    return {
+      hull:upload(hb),turret:upload(tb),gun:upload(gb),
+      info:{L:s.L,W:s.W,H:s.H,trH:s.trH,tz:r.tz,ty:r.ty,gp:r.gp,glen:s.glen,tl:s.tl,tw:s.tw,th:s.th,cm:false,fixed:false},
+      kind:s.key,tris:(hb.a.length+tb.a.length+gb.a.length)/27
+    };
+  }
   addRunningGear(hb,s,camo);
   addSlopedHull(hb,s,camo,dark);
   addDetails(hb,s,camo,dark);
@@ -1106,13 +1122,231 @@ function buildFromSpec(s,pal,pat,seed){
   };
 }
 
-function buildHangarTank(t,pal,pat){
+function buildHangarTank(t,pal,pat,opts){
   const kind=resolveKind(t);
   const s=cloneSpec(kind.key,t);
   const seed=(t.id||'').length*7+(t.tierN||5);
-  return buildFromSpec(s,pal,pat,seed);
+  return buildFromSpec(s,pal,pat,seed,opts);
 }
 function hangarModelInfo(t){const k=resolveKind(t);return k}
+
+/* ===== Iron Hangar v3 · reference-built Panther + Tiger I =====
+   Built from museum photos and public-domain side drawings (Bovington Tiger 131,
+   Panthers at Bovington / Saumur / Munster). Local axes: +x tank right, +y up, +z forward. */
+const LINK_DK=[.11,.105,.10];
+const RUBBER=[.07,.07,.065], BOLT=[.06,.06,.055], STEELD=[.2,.2,.19], GRILL=[.1,.1,.09], RUSTY=[.3,.2,.13];
+
+// rotation about the X axis through (y0,z0): used to fan teeth / bolts around a wheel
+function rotXM(a,y0,z0){const c=cos(a),s=sin(a);return [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,y0-(c*y0-s*z0),z0-(s*y0+c*z0),1]}
+
+// loft through rings of 3-D points (same count per ring); the wall quads are oriented away from the centre
+function ringLoft(mb,rings,col,caps){
+  const n=rings[0].length;let c=[0,0,0],k=0;
+  for(const r of rings)for(const p of r){c[0]+=p[0];c[1]+=p[1];c[2]+=p[2];k++}
+  c=[c[0]/k,c[1]/k,c[2]/k];
+  for(let r=0;r<rings.length-1;r++)for(let i=0;i<n;i++){const j=(i+1)%n;mb.quad(rings[r][i],rings[r][j],rings[r+1][j],rings[r+1][i],col,c)}
+  if(caps!==false)for(const r of [rings[0],rings[rings.length-1]]){
+    const m=r.reduce((s,p)=>[s[0]+p[0]/n,s[1]+p[1]/n,s[2]+p[2]/n],[0,0,0]);
+    for(let i=0;i<n;i++)mb.tri(m,r[i],r[(i+1)%n],col,c)}
+}
+// side-profile prism: polygon of [z,y] points (convex), extruded across x0..x1
+function sidePrism(mb,poly,x0,x1,col){ringLoft(mb,[poly.map(p=>[x0,p[1],p[0]]),poly.map(p=>[x1,p[1],p[0]])],col)}
+// elliptical ring of n points, optionally with a chin that pushes the lower half forward
+function ellRing(n,z,rx,ry,cx,cy,chin){const r=[];for(let i=0;i<n;i++){const a=i/n*2*PI,s=sin(a);r.push([cx+cos(a)*rx,cy+s*ry,z+(chin&&s<0?-s*chin:0)])}return r}
+
+function hull2D(P){
+  P=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+  const lo=[],up=[];
+  for(const p of P){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+  for(let i=P.length-1;i>=0;i--){const p=P[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+  up.pop();lo.pop();return lo.concat(up);
+}
+function circPts(cz,cy,r,n){const o=[];for(let i=0;i<n;i++){const a=i/n*2*PI;o.push([cz+cos(a)*r,cy+sin(a)*r])}return o}
+
+// Track = convex hull of sprocket circle, idler circle and the ground line, cut into individual links.
+// Every second link carries a raised cleat so the silhouette reads as a real chain.
+function trackBelt(mb,xa,xb,sp,id,gz0,gz1,gy,pitch,th,col,col2){
+  const loop=hull2D(circPts(sp[0],sp[1],sp[2],28).concat(circPts(id[0],id[1],id[2],24),[[gz0,gy],[gz1,gy]]));
+  const seg=[];let tot=0;
+  for(let i=0;i<loop.length;i++){const a=loop[i],b=loop[(i+1)%loop.length];const l=hypot(b[0]-a[0],b[1]-a[1]);seg.push(l);tot+=l}
+  const N=Math.round(tot/pitch),st=tot/N;
+  const at=d=>{d=((d%tot)+tot)%tot;let i=0;while(d>seg[i]&&i<seg.length-1){d-=seg[i];i++}const a=loop[i],b=loop[(i+1)%loop.length],t=d/seg[i];return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]};
+  for(let k=0;k<N;k++){
+    const a=at(k*st),b=at((k+1)*st-st*.09);
+    const dz=b[0]-a[0],dy=b[1]-a[1],l=hypot(dz,dy)||1;
+    const nz=dy/l,ny=-dz/l; // outward normal for a counter-clockwise (z,y) loop
+    const t=(k&1)?th:th*.82, c=(k&1)?col2:col;
+    const P=[[xa,a[1],a[0]],[xb,a[1],a[0]],[xb,b[1],b[0]],[xa,b[1],b[0]],
+             [xa,a[1]+ny*t,a[0]+nz*t],[xb,a[1]+ny*t,a[0]+nz*t],[xb,b[1]+ny*t,b[0]+nz*t],[xa,b[1]+ny*t,b[0]+nz*t]];
+    mb.hexa(P,c);
+    if(k&1){ // cleat across the middle of the link
+      const m=.5,q=(u,v)=>[a[0]+dz*u+nz*v,a[1]+dy*u+ny*v];const u0=q(.25,t),u1=q(.75,t),w0=q(.25,t+.03),w1=q(.75,t+.03);
+      mb.hexa([[xa+.04,u0[1],u0[0]],[xb-.04,u0[1],u0[0]],[xb-.04,u1[1],u1[0]],[xa+.04,u1[1],u1[0]],
+               [xa+.04,w0[1],w0[0]],[xb-.04,w0[1],w0[0]],[xb-.04,w1[1],w1[0]],[xa+.04,w1[1],w1[0]]],col2);
+    }
+  }
+}
+
+// Double road wheel: two rubber tyres around a painted dished disc, hub cap and bolt ring on the outer face.
+function dblWheel(mb,x,y,z,R,hw,ox,paint,steel){
+  const tyre=steel?STEELD:RUBBER;
+  mb.cylX(x-hw,x+hw,y,z,R*.78,18,paint);
+  mb.cylX(x-hw,x-hw*.1,y,z,R,18,tyre);
+  mb.cylX(x+hw*.1,x+hw,y,z,R,18,tyre);
+  const xo=x+ox*hw;
+  mb.cylX(Math.min(xo,xo+ox*.012),Math.max(xo,xo+ox*.012),y,z,R*.62,16,paint);
+  mb.cylX(Math.min(xo,xo+ox*.05),Math.max(xo,xo+ox*.05),y,z,R*.24,12,STEELD);
+  for(let i=0;i<10;i++){const a=i/10*2*PI;const py=y+sin(a)*R*.5,pz=z+cos(a)*R*.5;
+    mb.box(Math.min(xo,xo+ox*.03),py-.013,pz-.013,Math.max(xo,xo+ox*.03),py+.013,pz+.013,BOLT)}
+}
+// Front drive sprocket: two toothed rims, a web and a hub. Teeth are radial boxes rotated about the axle.
+function sprocketV3(mb,x,y,z,R,hw,ox,paint,teeth){
+  // open spoked web (8 spokes), two toothed rim rings, hub with bolts
+  for(let i=0;i<8;i++){const a=i/8*2*PI;
+    mb.box(x-hw*.5,y+R*.18,z-.045,x+hw*.5,y+R*.84,z+.045,paint,rotXM(a,y,z))}
+  for(const s of [-1,1]){const xc=x+s*hw*.62;
+    for(let i=0;i<teeth;i++){const a=i/teeth*2*PI;
+      mb.box(xc-.024,y+R*.76,z-.05,xc+.024,y+R*.92,z+.05,paint,rotXM(a,y,z));         // rim segment
+      mb.box(xc-.024,y+R*.9,z-.03,xc+.024,y+R*1.04,z+.03,STEELD,rotXM(a+PI/teeth,y,z),.0,.012)} // tooth
+  }
+  mb.cylX(x-hw*.62,x+hw*.62,y,z,R*.2,12,paint);
+  const xo=x+ox*hw*.62;
+  mb.cylX(Math.min(xo,xo+ox*.07),Math.max(xo,xo+ox*.07),y,z,R*.16,12,STEELD);
+}
+function idlerV3(mb,x,y,z,R,hw,ox,paint){
+  mb.cylX(x-hw,x+hw,y,z,R,16,RUBBER);
+  mb.cylX(x-hw*.8,x+hw*.8,y,z,R*.8,16,paint);
+  const xo=x+ox*hw*.8;
+  mb.cylX(Math.min(xo,xo+ox*.05),Math.max(xo,xo+ox*.05),y,z,R*.3,10,STEELD);
+}
+// Double-baffle muzzle brake: three baffle plates tied by thin top/bottom bars, barrel passes through.
+function muzzleBrake(gb,z0,z1,w,h,col,dark){
+  const th=(z1-z0)*.17,gap=((z1-z0)-3*th)/2;
+  for(let i=0;i<3;i++){const a=z0+i*(th+gap);gb.cylZ(0,0,a,a+th,h*.55,h*.55,12,col)}
+  gb.cylZ(0,0,z0,z1,h*.24,h*.24,10,col);
+  gb.cylZ(0,0,z0,z1,h*.17,h*.17,10,dark);
+}
+
+/* ---- Panther (Sd.Kfz. 171) builder: variants D / A / G, optional Schürzen ---- */
+const PANTHER_VARIANTS=[{id:'D',n:'Ausf. D'},{id:'A',n:'Ausf. A'},{id:'G',n:'Ausf. G'}];
+function buildPanther(hb,tb,gb,s,camo,dark,o){
+  const V=o.variant||'G', SK=!!o.skirts;
+  const XH=1.64, YT=1.84;                       // hull half-width at the sponson, deck height
+  // --- running gear: front sprocket, rear idler, 8 interleaved double wheels per side
+  const SP=[3.07,.74,.44], ID=[-2.42,.77,.27], WR=.39, WY=.50, TH=.09;
+  const wz=i=>2.20-.55*i;
+  for(const side of [-1,1]){
+    const ox=side;
+    trackBelt(hb,side>0?.98:-1.64,side>0?1.64:-.98,SP,ID,wz(7)-.25,wz(0)+.25,.10,.152,TH,TRACK,LINK_DK);
+    for(let i=0;i<8;i++){
+      const outer=(i&1)===1;                 // station 0 is the inner rank, 7 the outer
+      dblWheel(hb,side*(outer?1.40:1.17),WY,wz(i),WR,.11,ox,camo,false);
+    }
+    sprocketV3(hb,side*1.30,SP[1],SP[0],SP[2]*.98,.12,ox,camo,18);
+    idlerV3(hb,side*1.30,ID[1],ID[0],ID[2]+.02,.11,ox,camo);
+    // hull side above the tracks: vertical band then 40° sloped upper plate
+    // (the sloped plate is part of the big hull hexahedron below)
+  }
+  // --- hull ---
+  hb.box(-1.0,.30,-2.78,1.0,1.18,2.95,dark);
+  hb.hexa([[-1.05,.58,-2.78],[1.05,.58,-2.78],[1.05,.58,-2.60],[-1.05,.58,-2.60],[-1.18,1.15,-3.14],[1.18,1.15,-3.14],[1.18,1.15,-2.60],[-1.18,1.15,-2.60]],camo);   // sloped lower tail plate                          // lower tub between the tracks
+  hb.box(-XH,1.12,-2.62,XH,1.40,2.60,camo);                           // sponson band
+  // upper hull: sloped sides, glacis (front) and sloped rear plate in one hexahedron
+  hb.hexa([[-1.45,1.40,2.74],[1.45,1.40,2.74],[1.42,1.40,-3.17],[-1.42,1.40,-3.17],
+           [-1.34,YT,2.29],[1.34,YT,2.29],[1.34,YT,-3.43],[-1.34,YT,-3.43]],camo);
+  // nose: lower front plate sloping forward-down
+  hb.hexa([[-1.10,.85,3.25],[1.10,.85,3.25],[1.10,.85,2.55],[-1.10,.85,2.55],
+           [-1.10,1.40,2.74],[1.10,1.40,2.74],[1.10,1.40,2.30],[-1.10,1.40,2.30]],camo);
+  // front mudguards over the tracks + rear mudguards
+  for(const side of [-1,1]){
+    const a=side*1.0,b=side*1.66;
+    hb.hexa([[a,1.21,3.42],[b,1.21,3.42],[b,1.36,2.60],[a,1.36,2.60],[a,1.25,3.42],[b,1.25,3.42],[b,1.40,2.60],[a,1.40,2.60]],camo);
+    hb.box(Math.min(a,b),1.10,-3.18,Math.max(a,b),1.16,-2.40,dark);
+    // tow hooks, headlamp
+    hb.box(side*.80-.06,.92,3.22,side*.80+.06,1.06,3.34,STEELD);
+  }
+  hb.cylZ(-1.24,1.46,2.85,3.02,.06,.06,8,STEELD);                      // Notek lamp (left)
+  // glacis fittings: driver's visor (left), bow MG (right), hatches
+  hb.box(-.80,1.64,2.40,-.36,1.80,2.52,dark,null,.02,.0);
+  hb.box(-.76,1.69,2.52,-.40,1.73,2.55,GRILL);
+  if(V==='D'){hb.box(.38,1.60,2.44,.72,1.76,2.56,dark);hb.box(.52,1.66,2.56,.58,1.70,2.58,GRILL)}   // MG flap
+  else{hb.sphere([.55,1.68,2.50],.09,6,STEELD);hb.box(.38,1.58,2.40,.72,1.80,2.46,camo)}               // ball mount
+  hb.box(-.78,YT,1.80,-.30,YT+.06,2.18,camo);hb.box(.30,YT,1.80,.78,YT+.06,2.18,camo);              // driver / radio hatches
+  // spare track links on the glacis edge (Ausf. D/A)
+  if(V!=='G')for(let i=0;i<6;i++)hb.box(-1.18+i*.05,1.46+i*.045,2.58-i*.04,-.82+i*.05,1.50+i*.045,2.70-i*.04,LINK_DK);
+  // engine deck: raised cooling-air box with louvres, exhaust stubs, rear details
+  hb.box(-.98,YT,-2.60,.98,YT+.16,-1.92,camo,null,.05,.03);
+  for(const x of [-.55,.55])hb.box(x-.38,YT+.16,-2.52,x+.38,YT+.18,-2.02,GRILL);
+  hb.box(-.98,YT,-1.88,.98,YT+.04,-1.40,GRILL);
+  hb.box(-.4,YT,-3.30,.4,YT+.05,-2.70,camo);
+  const mR=.165;
+  for(const x of [-.86,.86]){                                          // twin exhaust mufflers (black cans on the tail)
+    hb.cylY(x,-3.30,1.30,2.12,mR,mR,14,[.07,.07,.065]);
+    hb.cylY(x,-3.30,2.12,2.15,mR+.015,mR+.015,14,STEELD);
+    hb.box(x-.12,1.20,-3.46,x+.12,1.34,-3.18,STEELD);
+  }
+  for(const x of [-.55,.55])hb.box(x-.07,.98,-3.18,x+.07,1.12,-3.06,STEELD);          // rear tow lugs
+  // side stowage: tools, jack, spare-track brackets on the upper plate
+  for(const side of [-1,1]){
+    const x0=side*1.50,x1=side*1.57;
+    hb.box(Math.min(x0,x1),1.54,-1.40,Math.max(x0,x1),1.60,.9,STEELD);        // tool rail
+    hb.box(Math.min(x0,x1),1.50,-.20,Math.max(x0,x1),1.64,.35,dark);
+    hb.box(Math.min(x0,x1),1.54,1.2,Math.max(x0,x1),1.58,1.9,dark);
+  }
+  // rack of spare track links on the right upper hull side (as on the Bovington Ausf. G)
+  for(let r=0;r<3;r++)for(let c=0;c<8;c++)hb.box(1.50-r*.02,1.50+r*.085,.18+c*.115,1.58-r*.02,1.57+r*.085,.27+c*.115,LINK_DK);
+  // side skirts (Schürzen): hung plates covering the upper half of the road wheels
+  if(SK&&V!=='D'){
+    const cuts=[2.50,1.70,.88,.06,-.76,-1.58,-2.40,-3.05];
+    for(const side of [-1,1]){
+      const xa=side*1.68,xb=side*1.71;
+      for(let i=0;i<cuts.length-1;i++){
+        const z1=cuts[i]-.02,z0=cuts[i+1];
+        hb.box(Math.min(xa,xb),.64,z0,Math.max(xa,xb),1.40,z1,camo);
+      }
+      hb.box(Math.min(side*1.64,side*1.74),1.38,-3.05,Math.max(side*1.64,side*1.74),1.44,2.50,dark); // hanger rail
+    }
+  }
+
+  // ============ turret ============
+  const rs=[ [-1.38,1.00,.80,.32],[-1.16,1.22,.95,.10],[-.55,1.30,1.03,0],[.35,1.28,1.01,0],[.82,1.10,.85,-.04],[1.12,.82,.66,-.12] ];
+  const rings=rs.map(r=>[[-r[1],-.02,r[0]],[r[1],-.02,r[0]],[r[2],.72,r[0]+r[3]],[-r[2],.72,r[0]+r[3]]]);
+  ringLoft(tb,rings,camo);
+  // commander's cupola (left rear)
+  const cx=-.46,cz=-.55,ry=.72;
+  if(V==='D'){ // early drum cupola with vision slits
+    tb.cylY(cx,cz,ry,ry+.22,.34,.32,14,camo);
+    for(let i=0;i<7;i++){const a=i/7*2*PI;tb.box(cx+cos(a)*.31-.04,ry+.10,cz+sin(a)*.31-.04,cx+cos(a)*.31+.04,ry+.18,cz+sin(a)*.31+.04,GRILL)}
+    tb.cylY(cx,cz,ry+.22,ry+.28,.28,.28,12,camo);
+  }else{       // A/G: lower drum with periscopes, MG ring
+    tb.cylY(cx,cz,ry,ry+.20,.35,.33,14,camo);
+    for(let i=0;i<7;i++){const a=i/7*2*PI;tb.box(cx+cos(a)*.31-.045,ry+.20,cz+sin(a)*.31-.045,cx+cos(a)*.31+.045,ry+.27,cz+sin(a)*.31+.045,GRILL)}
+    tb.cylY(cx,cz,ry+.20,ry+.25,.30,.30,12,camo);
+    tb.cylY(cx,cz,ry+.25,ry+.31,.12,.12,10,STEELD);
+    for(let i=0;i<12;i++){const a=i/12*2*PI;tb.box(cx+cos(a)*.44-.015,ry+.34,cz+sin(a)*.44-.015,cx+cos(a)*.44+.015,ry+.40,cz+sin(a)*.44+.015,STEELD)}
+    tb.cylY(cx,cz,ry+.38,ry+.40,.46,.46,16,STEELD);
+  }
+  // loader hatch, roof ventilator, rear stowage
+  tb.cylY(.52,-.45,ry,ry+.06,.22,.22,12,camo);tb.cylY(.52,-.45,ry+.06,ry+.08,.17,.17,12,STEELD);
+  tb.cylY(.30,-.98,ry,ry+.10,.09,.09,8,STEELD);
+  tb.cylX(-1.30,-1.18,.36,.55,.07,8,STEELD);tb.cylX(1.18,1.30,.36,.55,.07,8,STEELD);   // pistol ports (turret sides)
+  if(V==='G'){tb.box(-.18,ry,-1.00,.18,ry+.04,-.86,STEELD)}
+  // turret front plate fittings: sight openings next to the mantlet
+  tb.box(-.72,.18,1.02,-.54,.34,1.10,GRILL);
+
+  // ============ gun & mantlet ============
+  const gy=.36,gz=.95;
+  const sau=V==='G';
+  const mr=sau?[[-.06,.46,.40,0],[.16,.48,.42,.10],[.30,.40,.36,.14],[.42,.26,.25,.16],[.46,.16,.17,.15]]
+              :[[-.06,.50,.42,0],[.18,.50,.43,0],[.34,.44,.38,0],[.43,.30,.27,0],[.47,.17,.18,0]];
+  ringLoft(gb,mr.map(r=>ellRing(18,r[0],r[1],r[2],0,sau?-.03:0,r[3])),camo);
+  gb.cylZ(0,0,.45,.64,.115,.105,12,camo);                            // barrel sleeve
+  gb.cylZ(.27,.04,.36,.62,.028,.024,8,STEELD);                        // coaxial MG
+  gb.cylZ(0,0,.64,4.12,.074,.054,14,camo);                            // 7.5 cm KwK 42 L/70
+  muzzleBrake(gb,4.00,4.46,.29,.27,camo,STEELD);
+  return {ty:YT,tz:-.15,gp:[0,gy,gz]};
+}
 
 </script>
 <script>
@@ -1126,7 +1360,8 @@ const CAMOS=[
   {id:'winter',n:'Winter',camo:[[.82,.84,.86],[.62,.64,.66],[.4,.42,.44]],pat:2},
   {id:'grey',n:'Panzer grey',camo:[[.36,.38,.36],[.24,.25,.24],[.48,.46,.4]],pat:0},
   {id:'red',n:'Red primer',camo:[[.55,.22,.16],[.4,.16,.12],[.62,.32,.2]],pat:0},
-  {id:'navy',n:'Naval',camo:[[.18,.24,.3],[.12,.16,.2],[.3,.36,.32]],pat:1}
+  {id:'navy',n:'Naval',camo:[[.18,.24,.3],[.12,.16,.2],[.3,.36,.32]],pat:1},
+  {id:'ambush',n:'Ambush (Hinterhalt)',camo:[[.62,.52,.30],[.36,.18,.12],[.30,.34,.16]],pat:6}
 ];
 
 function hexRgb(h){
@@ -1312,7 +1547,7 @@ function buildRoom(){
 
 /* ===== roster / UI ===== */
 const ROSTER=buildRoster();
-let filterGame='all', filterNat='all', query='', current=null, camoId='stock';
+let filterGame='all', filterNat='all', query='', current=null, camoId='stock', varId=null, skirtsOn=true;
 let mesh=null, cache=new Map();
 const cam={yaw:1.05,pitch:.36,dist:15,tyaw:0.55,idle:0,dragging:false,needRotate:true};
 let lastInput=0, pointers=new Map(), pinch0=0, dist0=0;
@@ -1339,8 +1574,9 @@ function nationsFor(){
 function select(key, scroll){
   const t=ROSTER.find(x=>x.key===key);if(!t)return;
   current=t;camoId='stock';lastInput=performance.now();
+  const vk=resolveKind(t).key;varId=vk==='panther_ref'?(PANTHER_DEFAULT[t.id]||'G'):null;skirtsOn=varId!=='D';
   loadMesh(t);
-  renderPanel();renderDock(scroll);renderCamos();
+  renderPanel();renderDock(scroll);renderCamos();renderVariants();
   location.hash=t.key;
 }
 function camoPalette(t){
@@ -1354,10 +1590,10 @@ function camoPat(t){
   return c&&c.pat!=null?c.pat:0;
 }
 function loadMesh(t){
-  const ck=t.key+'|'+camoId;
+  const ck=t.key+'|'+camoId+'|'+varId+'|'+skirtsOn;
   if(cache.has(ck)){mesh=cache.get(ck);return}
   const pal=camoPalette(t), pat=camoPat(t);
-  const rec=buildHangarTank(t,pal,pat);
+  const rec=buildHangarTank(t,pal,pat,{variant:varId,skirts:skirtsOn});
   if(cache.size>24){const k=cache.keys().next().value;cache.delete(k)}
   cache.set(ck,rec);mesh=rec;
 }
@@ -1389,6 +1625,13 @@ function renderCamos(){
     const bg=`rgb(${pal[0]*255|0},${pal[1]*255|0},${pal[2]*255|0})`;
     return `<button class="sw${camoId===c.id?' on':''}" data-c="${c.id}" title="${c.n}" style="background:${bg}"></button>`;
   }).join('');
+}
+function renderVariants(){
+  const row=document.getElementById('variants'),lbl=document.getElementById('vlbl');
+  const on=varId!=null;row.hidden=lbl.hidden=!on;
+  if(!on){row.innerHTML='';return}
+  row.innerHTML=PANTHER_VARIANTS.map(v=>`<button class="chip${varId===v.id?' on':''}" data-v="${v.id}">${v.n}</button>`).join('')+
+    `<button class="chip${skirtsOn&&varId!=='D'?' on':''}" data-skirts="1"${varId==='D'?' disabled style="opacity:.4"':''}>Skirts</button>`;
 }
 function fmt(n,d){if(n==null||n!==n)return '—';if(typeof n==='number')return d==null?String(n):n.toFixed(d).replace(/\.0+$/,'');return String(n)}
 function renderPanel(){
@@ -1523,6 +1766,14 @@ document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.cl
 document.getElementById('nats').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;filterNat=b.dataset.n;refreshFilters()});
 document.getElementById('search').addEventListener('input',e=>{query=e.target.value;refreshFilters()});
 document.getElementById('car').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)select(b.dataset.k,true)});
+document.getElementById('variants').addEventListener('click',e=>{
+  if(!current)return;
+  const v=e.target.closest('[data-v]'),s=e.target.closest('[data-skirts]');
+  if(v){varId=v.dataset.v;skirtsOn=varId!=='D'}
+  else if(s&&varId!=='D')skirtsOn=!skirtsOn;
+  else return;
+  loadMesh(current);renderVariants();
+});
 document.getElementById('camos').addEventListener('click',e=>{
   const b=e.target.closest('[data-c]');if(!b||!current)return;camoId=b.dataset.c;loadMesh(current);renderCamos();
 });
