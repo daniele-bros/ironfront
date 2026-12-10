@@ -740,7 +740,8 @@ function buyTank(id){
   save.cr-=cost.cr;save.own[id]=1;ensureMods(id);save.sel=id;save.view=id;saveNow();return '';
 }
 function nextNames(id){return (LINKS[id]||[]).map(n=>TANK[n].n).join(', ')}
-function walletText(){const id=save.view||save.sel;const nm=TANK[id]?TANK[id].n:'Tank';return nm+' XP '+tankXp(id).toLocaleString()+'   ·   FREE XP '+(save.fxp|0).toLocaleString()+'   ·   CR '+(save.cr|0).toLocaleString()}
+function battleTankId(){if(!owned(save.sel))save.sel=firstOwned();return save.sel}
+function walletText(){const id=battleTankId();const nm=TANK[id]?TANK[id].n:'Tank';return nm+' XP '+tankXp(id).toLocaleString()+'   ·   FREE XP '+(save.fxp|0).toLocaleString()+'   ·   CR '+(save.cr|0).toLocaleString()}
 function tierWinReward(tier){const t=clamp(tier|0,1,10);return 100*Math.pow(50,(t-1)/9)}
 function rewardParts(tier,kills,dmg,win,alive){
   const play=12+tier*4+Math.round(dmg/24)+kills*12;
@@ -1475,7 +1476,7 @@ function showGarageSection(id){
   for(const sec of document.querySelectorAll('#garpanel .sec')) sec.classList.toggle('on', sec.dataset.sec===id);
   for(const b of document.querySelectorAll('#gartabs [data-sec]')) b.classList.toggle('on', b.dataset.sec===id);
 }
-function garageUI(){const hero=TANK[save.sel]||TANKS[0];
+function garageUI(){const hero=TANK[battleTankId()]||TANKS[0];
   if($('heroname')){$('heroname').textContent=hero.n;$('herosub').textContent=NATIONS[hero.nat].flag+' '+NATIONS[hero.nat].n+'  ·  Tier '+ROMAN[hero.t]+' '+CLS[hero.c]+(hero.branch?'  ·  '+hero.branch:'');$('heronote').textContent=hero.note||'Your tank for the next battle.'}
   const sb=$('sellbtn');if(sb){const v=sellValue(hero.id),last=ownedCount()<=1;sb.disabled=last;sb.textContent=last?'KEEP THIS TANK':'SELL FOR '+v.total.toLocaleString()+' COINS';const sn=$('sellnote');if(sn)sn.textContent=last?'You have to keep at least one tank.':'Half price: tank '+v.tank.toLocaleString()+' + modules '+v.mods.toLocaleString()+' coins. Research and XP stay.'}
   const wal=$('wallet');if(wal)wal.textContent=walletText();
