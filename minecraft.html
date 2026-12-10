@@ -75,6 +75,7 @@ canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block;image-r
 #sleepfade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2s;}
 #fireov{position:absolute;inset:0;background:linear-gradient(0deg,rgba(255,120,0,.55),rgba(255,60,0,.15) 60%,rgba(255,0,0,0));display:none;}
 #waterov{position:absolute;inset:0;background:rgba(20,50,140,.35);display:none;}
+#hzov{position:absolute;inset:0;display:none;pointer-events:none;}
 #pumpkin{display:none}
 .gui{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);}
 .gui.show{display:flex;}
@@ -248,7 +249,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
 </head>
 <body>
 <canvas id="gl"></canvas>
-<div id="overlay"><div id="nametags"></div><div id="scopeov"></div><div id="binov"></div><div id="waterov"></div><div id="fireov"></div><div id="dmgflash"></div><div id="nukeflash"></div><div id="koov"><div id="kotext"></div></div><div id="vignette"></div><div id="sleepfade"></div></div>
+<div id="overlay"><div id="nametags"></div><div id="scopeov"></div><div id="binov"></div><div id="waterov"></div><div id="hzov"></div><div id="fireov"></div><div id="dmgflash"></div><div id="nukeflash"></div><div id="koov"><div id="kotext"></div></div><div id="vignette"></div><div id="sleepfade"></div></div>
 <div id="hud">
   <div id="crosshair"></div>
   <div id="bossbar" style="display:none"><div id="bossname">Void Dragon</div><div class="bbar"><i id="bossfill"></i></div></div>
@@ -623,6 +624,16 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">Enchant Mode: every 60 seconds the item you are holding (any item, even a block or food) gets a random enchantment. A countdown sits on the HUD. You can also turn it on with /enchantmode on. The anvil can put any enchant on any item at any level.</div>
   <button class="btn modbtn" data-mod="fusion">Fusion: OFF</button>
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">Adds the Fusion Table (crafting table + diamond + redstone, and you start with one). Put any two items or blocks in it, like a mace and an axe, a nuke and a sword, or stone and a sword, and press Fuse. You get ONE new item with a mixed icon and the powers of both: it works as every tool it was made from, takes the better damage and durability, and adds explosions, fire, healing, knockback or poison from what you put in. Mace + Axe, Nuke + Sword and Stone + Sword have special powers. You can fuse a fused item again, up to 3 times. Fusions are saved with your world.</div>
+  <button class="btn modbtn" data-mod="hazards">Hazards: ON</button>
+  <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">Blizzards and sandstorms roll in by themselves now and then (blizzards in the cold, sandstorms in the desert, with fog and slower walking; in a blizzard stand near a torch, fire or furnace or you freeze). Worlds also get quicksand in deserts, mud in swamps, thin ice on frozen lakes and rare geysers. Turn this off to stop the automatic weather. The blocks are in the creative list, and the test buttons are below.</div>
+  <div id="hzTools" style="display:none;width:min(92vw,400px);margin:6px 0">
+    <div class="hint" style="color:#ff6;margin:0 0 4px">Weather and hazard tests. Pressing one closes this menu and starts it right away.</div>
+    <div class="btnrow" style="flex-wrap:wrap"><button class="btn half" data-hz="blizzard">Blizzard</button><button class="btn half" data-hz="sandstorm">Sandstorm</button>
+    <button class="btn half" data-hz="thunder">Thunderstorm</button><button class="btn half" data-hz="tornado">Tornado</button>
+    <button class="btn half" data-hz="quicksand">Quicksand pit</button><button class="btn half" data-hz="ice">Thin ice pond</button>
+    <button class="btn half" data-hz="mud">Mud patch</button><button class="btn half" data-hz="geyser">Geyser</button>
+    <button class="btn half" data-hz="field">Build all 4 + get blocks</button><button class="btn half" data-hz="clear">Clear weather</button></div>
+  </div>
   <div class="btnrow" style="margin-top:12px"><button class="btn half" id="btnFunDone">Done</button><button class="btn half" id="btnFunClear">Clear All</button></div>
 </div>
 
@@ -1665,6 +1676,17 @@ defBlock(146,'grass_pressure_plate',{label:'Grass Pressure Plate',tex:'grass_top
 defBlock(147,'hopper',{label:'Hopper',tex:{side:'hopper_side',top:'hopper_top',bottom:'hopper_bottom'},model:'hopper',hard:3,tool:'pickaxe',needsTool:true,sound:'stone',transparent:true,gui:'hopper'});
 defBlock(144,'hay_bale',{label:'Hay Bale',tex:{side:'hay_side',top:'hay_top'},hard:0.5,sound:'grass',fuel:5});
 defBlock(184,'fusion_table',{label:'Fusion Table',tex:{side:'fusion_side',top:'fusion_top',bottom:'oak_planks'},hard:2.5,tool:'axe',sound:'wood',fuel:15,gui:'fusion'}); // Fusion fun mod
+// ---- Hazards fun mod: quicksand, mud, thin ice, geyser ----
+defTex('quicksand',p=>{p.noise(206,176,112,7);p.speckle(18,172,138,84);for(let i=0;i<4;i++){const y=2+i*4;for(let x=0;x<16;x++)p.px(x,y+Math.round(Math.sin(x*0.8+i*1.9)*1.2),176,142,86)}p.speckle(8,236,214,160);p.px(5,6,120,92,52);p.px(11,12,120,92,52)});
+defTex('mud',p=>{p.noise(76,64,48,7);p.speckle(22,52,42,32);p.blob(4,5,2.2,98,104,96);p.blob(11,10,2.6,98,104,96);p.blob(12,3,1.4,98,104,96);p.px(3,4,150,160,152);p.px(10,9,150,160,152);p.px(12,3,150,160,152);p.speckle(6,40,32,24)});
+defTex('thin_ice',p=>{p.noise(205,228,255,8,150);p.speckle(8,245,250,255,200);for(let i=0;i<5;i++)p.px(2+i*3,3+((i*5)%9),255,255,255,230)});
+defTex('thin_ice_cracked',p=>{p.noise(205,228,255,8,150);const c=(x,y)=>p.px(x,y,60,80,120,235);for(let i=0;i<16;i++){c(i,Math.round(7+Math.sin(i*0.9)*3));if(i>4&&i<12)c(i,Math.round(3+Math.cos(i)*2))}for(let j=0;j<16;j++)c(Math.round(8+Math.sin(j*0.7)*3),j);for(let k=0;k<7;k++){c(3+k,11+(k>>1));c(12-(k>>1),k)}p.speckle(6,245,250,255,200)});
+defTex('geyser_side',p=>{p.noise(120,118,112,12);p.speckle(16,92,90,86);p.rect(0,0,16,2,226,214,150);p.rect(2,2,2,2,236,226,170);p.rect(10,2,3,1,236,226,170);p.px(5,9,200,190,130);p.px(12,12,200,190,130)});
+defTex('geyser_top',p=>{p.noise(120,118,112,10);p.rect(2,2,12,12,226,214,150);p.rect(3,3,10,10,170,160,110);p.rect(5,5,6,6,40,70,90);p.rect(6,6,4,4,110,170,215);p.px(7,7,225,245,255);p.px(8,8,225,245,255)});
+defBlock(185,'quicksand',{label:'Quicksand',tex:'quicksand',solid:false,hard:0.5,tool:'shovel',sound:'sand'}); // not solid: you sink (see hzFeetPhys)
+defBlock(186,'mud',{label:'Mud',tex:'mud',hard:0.5,tool:'shovel',sound:'gravel'});
+defBlock(187,'thin_ice',{label:'Thin Ice',tex:'thin_ice',transparent:true,hard:0.3,tool:'pickaxe',sound:'glass',slippery:true,texFn:(m,f)=>m&1?TEX.thin_ice_cracked:null});
+defBlock(188,'geyser',{label:'Geyser',tex:{side:'geyser_side',top:'geyser_top',bottom:'stone'},hard:2,tool:'pickaxe',needsTool:true,resist:6,sound:'stone'});
 defBlock(143,'uncrafting_table',{label:'Uncrafting Table',tex:{side:'uncraft_side',top:'uncraft_top',bottom:'oak_planks'},hard:2.5,tool:'axe',sound:'wood',fuel:15,gui:'uncraft'});
 defBlock(142,'gilded_blackstone',{label:'Gilded Blackstone',tex:'gilded_blackstone',hard:1.5,tool:'pickaxe',needsTool:true,resist:6,sound:'stone',drop:r=>r()<0.1?[[262,2+floor(r()*4)]]:[[142,1]]});
 defBlock(108,'end_gateway',{tex:'gateway',hard:-1,light:15,resist:3600000,drop:()=>[],stack:0,solid:false}); // you step into it, not onto it
@@ -2271,6 +2293,7 @@ class World{
     if(this.war2)this.war2Surface(c,infos,rng);
     this.decorate(c,infos,rng);
     if(this.war2)this.war2Post(c,infos,rng);else this.placeStructures(c,infos,rng);
+    hzDecorate(this,c,infos);
     // pending writes from neighbours' trees etc.
     const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0&&!BLOCKS[bl[i]].leaves)continue;bl[i]=id;mt[i]=meta}}
     // saved modifications
@@ -2873,11 +2896,12 @@ function renderFrame(dt){
   const sc=skyColors(world.time/24000);if(world.sift){sc.day=1;sc.sky=[0.33,0.86,0.80]}R.day=(world.nether||world.end)?0:sc.day;{let hl=0;for(const st of [player.inv[player.sel],player.off[0]]){if(!st)continue;const d=BLOCKS[st.id];if(d&&d.light>hl)hl=d.light}R.hand=hl&&!player.dead?[player.x,player.y+1.2,player.z,hl/15*0.95]:[0,0,0,0]}R.gamma=opts.brightness/100;R.ambient=world.sift?0.10+0.06*R.gamma:world.end?0.32+0.08*R.gamma:world.nether?0.10+0.06*R.gamma:0.015+0.06*R.gamma;if((game.mods&&game.mods.nightvision)||(player&&player.effects&&player.effects.night_vision>0))R.ambient=Math.max(R.ambient,0.82);
   const headBlock=world.getBlock(floor(R.vch?ex:p.x),floor(eyeY),floor(R.vch?ez:p.z));const underwater=headBlock===8,inLava=headBlock===9||headBlock===133;
   const rd=chunkRange()*16;
-  if(underwater){R.fogColor=[0.05*sc.day+0.01,0.15*sc.day+0.02,0.5*sc.day+0.05];R.fogStart=2;R.fogEnd=18}else if(inLava){R.fogColor=headBlock===133?[0.95,0.55,0.75]:[0.9,0.35,0.05];R.fogStart=0;R.fogEnd=2}else if(world.sift){R.fogColor=[0.33,0.86,0.80];R.fogStart=rd*0.75;R.fogEnd=rd*1.08}else if(world.nether){R.fogColor=[0.22,0.04,0.04];R.fogStart=rd*0.15;R.fogEnd=rd*0.7}else if(world.end){R.fogColor=[0.05,0.03,0.08];R.fogStart=rd*0.5;R.fogEnd=rd*1.1}else{R.fogColor=sc.sky;R.fogStart=rd*0.55;R.fogEnd=rd*0.98}
+  if(underwater){R.fogColor=[0.05*sc.day+0.01,0.15*sc.day+0.02,0.5*sc.day+0.05];R.fogStart=2;R.fogEnd=18}else if(inLava){R.fogColor=headBlock===133?[0.95,0.55,0.75]:[0.9,0.35,0.05];R.fogStart=0;R.fogEnd=2}else if(headBlock===185){R.fogColor=[0.74,0.6,0.36];R.fogStart=0;R.fogEnd=1.8}else if(world.sift){R.fogColor=[0.33,0.86,0.80];R.fogStart=rd*0.75;R.fogEnd=rd*1.08}else if(world.nether){R.fogColor=[0.22,0.04,0.04];R.fogStart=rd*0.15;R.fogEnd=rd*0.7}else if(world.end){R.fogColor=[0.05,0.03,0.08];R.fogStart=rd*0.5;R.fogEnd=rd*1.1}else{R.fogColor=sc.sky;R.fogStart=rd*0.55;R.fogEnd=rd*0.98}
   // underground darkening of fog
-  if(!underwater&&!inLava&&!world.nether){const sk=world.getSky(floor(R.vch?ex:p.x),floor(eyeY),floor(R.vch?ez:p.z));const f=clamp(sk/15,0,1);const m=0.15+0.85*f;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m]}
+  if(!underwater&&!inLava&&!world.nether&&headBlock!==185){const sk=world.getSky(floor(R.vch?ex:p.x),floor(eyeY),floor(R.vch?ez:p.z));const f=clamp(sk/15,0,1);const m=0.15+0.85*f;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m]}
   if(game.wx&&world.dimKey==='over'&&!underwater&&!inLava){const I=game.wx.I;if(I>0.01){const g=Math.max(sc.day,0.12);const st=[0.24*g,0.26*g,0.3*g];R.fogColor=[lerp(R.fogColor[0],st[0],I*0.85),lerp(R.fogColor[1],st[1],I*0.85),lerp(R.fogColor[2],st[2],I*0.85)];R.fogStart*=1-0.5*I;R.fogEnd*=1-0.45*I;R.day*=1-0.55*I}
     const f=game.wx.flash;if(f>0){R.fogColor=[lerp(R.fogColor[0],1,f*0.9),lerp(R.fogColor[1],1,f*0.9),lerp(R.fogColor[2],1,f*0.9)];R.day=Math.min(1,R.day+f);R.ambient+=f*0.6}}
+  if(game.hz&&game.hz.fog>0.01&&world.dimKey==='over'&&!underwater&&!inLava)hzFog(sc);
   if(game.wardenNear>0&&!underwater&&!inLava){const k=game.wardenNear*(0.75+0.25*Math.sin(game.time*2.5));R.ambient*=1-0.75*k;R.fogStart*=1-0.7*k;R.fogEnd*=1-0.6*k;R.day*=1-0.6*k;const m=1-0.75*k;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m];game.wardenNear=Math.max(0,game.wardenNear-0.02)}
   if(typeof gfxFogTint==='function')gfxFogTint(sc,underwater,inLava);
   if(game.hx&&!world.nether&&!world.end&&!world.sift&&!underwater&&!inLava){const nt=1-sc.day;R.ambient*=1-0.6*nt;R.fogStart*=1-0.65*nt;R.fogEnd*=1-0.5*nt;const m=1-0.6*nt;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m]}
@@ -3330,6 +3354,10 @@ function spawnParticles(type,x,y,z,n,extra){
       case 'portal':p.col=[0.7,0.3,1];p.grav=-1;p.life=1;p.size=0.08;p.vx*=0.5;p.vz*=0.5;p.vy=(Math.random()-0.5)*2;p.bright=1;p.fade=true;break;
       case 'happy':p.col=[0.6,1,0.4];p.grav=-1;p.life=1;p.size=0.1;p.vy=0.5;p.bright=1;break;
       case 'rain':{const g=extra?extra.gust:0;p.weather=true;p.col=[0.55,0.65,0.85];p.grav=0;p.vx=1.6+g*6;p.vz=0.4+g*3;p.vy=-19;p.life=0.7;p.size=0.035;p.bright=0.4;if(extra&&extra.snow){p.col=[1,1,1];p.vy=-4-Math.random()*2;p.vx=0.5+g*3;p.size=0.09;p.life=2.6;p.bright=0.9}break}
+      case 'blizz':{const e=extra||{wx:8,wz:0};p.weather=true;p.col=[0.97,0.98,1];p.grav=0;p.vx=e.wx*(0.8+Math.random()*0.4);p.vz=e.wz*(0.8+Math.random()*0.4);p.vy=-1-Math.random()*2.5;p.size=0.04+Math.random()*0.035;p.life=1.4+Math.random();p.bright=0.95;break}
+      case 'sandp':{const e=extra||{wx:12,wz:0};p.weather=true;p.col=[0.82,0.66,0.4];p.grav=0;p.vx=e.wx*(0.8+Math.random()*0.4);p.vz=e.wz*(0.8+Math.random()*0.4);p.vy=(Math.random()-0.5)*1.2;p.size=0.035+Math.random()*0.035;p.life=1+Math.random()*0.6;p.bright=0.4;break}
+      case 'geyser':{p.col=[0.72,0.87,1];p.grav=14;p.vx=(Math.random()-0.5)*1.2;p.vz=(Math.random()-0.5)*1.2;p.vy=extra?extra.v:12;p.life=1.3;p.size=0.07+Math.random()*0.05;p.bright=0.6;break}
+      case 'steam':{p.col=[0.95,0.97,1];p.grav=-2;p.vx*=0.3;p.vz*=0.3;p.vy=1+Math.random();p.life=1.1;p.size=0.16;p.fade=true;p.bright=0.8;break}
       case 'funnel':{const h=extra?extra.h:0,a=extra?extra.a:0,r=extra?extra.r:2;const t=Math.min(1,h/42);const g=0.16+t*0.22+Math.random()*0.05;p.col=[g+0.06*(1-t),g+0.02*(1-t),g-0.02*(1-t)];p.tile=TEX.smoke;p.grav=0;const sp=6+r*0.9;p.vx=Math.cos(a)*sp;p.vz=-Math.sin(a)*sp;p.vy=3+Math.random()*3;p.life=0.35+Math.random()*0.25;p.size=0.5+t*1.6+Math.random()*0.3;p.fade=true;p.bright=0.1;break}
       case 'wallcloud':{const g=0.14+Math.random()*0.06;p.col=[g,g,g+0.03];p.tile=TEX.smoke;p.grav=0;const a=extra?extra.a:0;p.vx=Math.cos(a)*2;p.vz=-Math.sin(a)*2;p.vy=0;p.life=0.9+Math.random()*0.5;p.size=2.6+Math.random()*1.4;p.fade=true;p.bright=0.05;break}
       case 'debris':{const def=BLOCKS[extra&&extra.id||3];p.tile=def.faces[2];p.u0=floor(Math.random()*12)/16;p.v0=floor(Math.random()*12)/16;p.us=0.25;const a=extra?extra.a:0;p.grav=4;p.vx=Math.cos(a)*9+(Math.random()-0.5)*3;p.vz=-Math.sin(a)*9+(Math.random()-0.5)*3;p.vy=6+Math.random()*7;p.life=1+Math.random()*0.8;p.size=0.12+Math.random()*0.16;break}
@@ -5313,6 +5341,7 @@ function updatePlayer(dt){
   if(canSprint&&(keys.ControlLeft||p.sprintReq))p.sprinting=true;if(!canSprint||(p.collidedH&&!p.flying&&fwd>0&&p.onGround&&false))p.sprinting=false;if(!canSprint)p.sprintReq=false;
   if(p.blocking&&!shieldInHands())p.blocking=false;
   let speed=p.flying&&p.heroFly?(p.heroFlySpd||12):creative&&p.flying?10.8:p.crawling?0.9:p.sneaking?1.295*(1+0.5*enchLevel(p.armor[2],'swift_sneak')):p.blocking?(function(){const sh=shieldInHands(),k=sh&&ITEMS[sh.id].shieldKind;return k==='riot'?2.4:k==='ballistic'?1.3:1.6})():p.sprinting?5.612:4.317;if(p.flying&&p.sprinting)speed*=2;speed*=MOD_RULES.speed||1;if(game.hero)speed*=heroSpeedMul();if(p.morph)speed*=morphSpeedMul();
+  if(!p.flying)speed*=hzSpeedMul(p);
   if(p.effects.slow)speed*=0.7;if(p.effects.speed>0)speed*=1+0.2*effLvl('speed');if(p.beaconT>0)speed*=1.25;if(!p.flying&&BLOCKS[world.getBlock(floor(p.x),floor(p.y-0.05),floor(p.z))].slow){const ss=enchLevel(p.armor[3],'soul_speed');speed*=ss?1.3+0.15*ss:0.4}
   const inFluid=(inWater||inLava)&&!p.flying;const fastSwim=p.swimming&&inWater&&(p.hunger>6||creative);if(inFluid){speed*=inLava?0.35:fastSwim?1.3:0.55;if(inWater)speed*=1+enchLevel(p.armor[3],'depth_strider')/3}else if(p.swimming)speed=Math.min(speed,1.3);
   if(!creative&&p.onGround&&!p.flying){const fw=enchLevel(p.armor[3],'frost_walker');if(fw){const r=fw+1;const by=floor(p.y)-1;for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){const bx=floor(p.x)+dx,bz=floor(p.z)+dz;if(dx*dx+dz*dz>r*r)continue;if(world.getBlock(bx,by,bz)===8&&world.getMeta(bx,by,bz)===0&&world.getBlock(bx,by+1,bz)===0)world.setBlock(bx,by,bz,41,0,{silent:true})}}}
@@ -5341,7 +5370,7 @@ function updatePlayer(dt){
       if(jumpHeld&&p.onGround&&p.jumpCd<=0){p.vy=8.9*(MOD_RULES.jumpV||1)*(game.hero?heroJumpMul():1)*(p.morph?morphJumpMul():1)+(p.effects.jump>0?1.8*effLvl('jump'):0);p.jumpCd=0.1;p.exh+=p.sprinting?0.2:0.05;if(p.sprinting){p.vx+=-sy*3;p.vz+=-cy*3}}
     }
     if(p.jumpCd>0)p.jumpCd-=dt;else p.jumpCd=0;
-    if(p.vy<0&&!p.onGround&&!inFluid)p.fallDist-=p.vy*dt;
+    if(p.vy<0&&!p.onGround&&!inFluid)p.fallDist-=p.vy*dt;hzFeetPhys(p,dt,jumpHeld);
     let dx=p.vx*dt,dz=p.vz*dt;
     if(p.sneaking&&p.onGround){ // don't walk off edges
       const w=p.w/2;const supported=(x,z)=>collectBoxes(x-w,p.y-0.2,z-w,x+w,p.y,z+w).some(b=>b[0]<x+w&&b[3]>x-w&&b[2]<z+w&&b[5]>z-w&&b[4]>=p.y-0.2&&b[4]<=p.y+0.01);
@@ -6033,7 +6062,7 @@ function trySleep(bx,by,bz){const p=player;const t=world.time;
   for(const e of entities){if(e instanceof Mob&&!e.def.passive&&!e.dead){const dx=e.x-bx,dz=e.z-bz;if(dx*dx+dz*dz<64){showMessage('You may not rest now, there are monsters nearby');return}}}
   p.spawn=[bx+0.5,by+0.6,bz+0.5];p.sleeping=0.01;$('sleepfade').style.opacity=1;showMessage('Respawn point set')}
 function playerDie(src){const p=player;p.dead=true;p.hp=0;playSound('death');if(MP.active&&MP.host&&src&&src.pid)wmpOnKill(src.pid,MP.myId,true);let msg='Player died';const t=src&&src.type;
-  if(t==='fall')msg='Player fell from a high place';else if(t==='pvp')msg='Player was slain by '+(src.name||'another player');else if(t==='mob')msg='Player was slain by a monster';else if(t==='arrow')msg='Player was shot by a Bonewalker';else if(t==='explosion')msg='Player was blown up';else if(t==='lava')msg='Player tried to swim in lava';else if(t==='fire')msg='Player burned to death';else if(t==='drown')msg='Player drowned';else if(t==='starve')msg='Player starved to death';else if(t==='cactus')msg='Player was pricked to death';else if(t==='suffocate')msg='Player suffocated in a wall';else if(t==='lightning')msg='Player was struck by lightning';else if(t==='tornado')msg='Player was swept away by a tornado';else if(t==='sonic')msg='Player was obliterated by a sonically-charged shriek';else if(t==='breath')msg='Player was dissolved by dragon breath';
+  if(t==='fall')msg='Player fell from a high place';else if(t==='pvp')msg='Player was slain by '+(src.name||'another player');else if(t==='mob')msg='Player was slain by a monster';else if(t==='arrow')msg='Player was shot by a Bonewalker';else if(t==='explosion')msg='Player was blown up';else if(t==='lava')msg='Player tried to swim in lava';else if(t==='fire')msg='Player burned to death';else if(t==='drown')msg='Player drowned';else if(t==='starve')msg='Player starved to death';else if(t==='cactus')msg='Player was pricked to death';else if(t==='suffocate')msg='Player suffocated in a wall';else if(t==='lightning')msg='Player was struck by lightning';else if(t==='tornado')msg='Player was swept away by a tornado';else if(t==='sonic')msg='Player was obliterated by a sonically-charged shriek';else if(t==='breath')msg='Player was dissolved by dragon breath';else if(t==='quicksand')msg='Player was swallowed by quicksand';else if(t==='freeze')msg='Player froze to death';
   if(p.riding)p.riding.dismount();
   for(let i=0;i<36;i++)if(p.inv[i]&&enchLevel(p.inv[i],'vanishing_curse'))p.inv[i]=null;for(let i=0;i<4;i++)if(p.armor[i]&&enchLevel(p.armor[i],'vanishing_curse'))p.armor[i]=null;
   const dropAll=onPublicServer()||!(opts.keepInv||MOD_RULES.keepInv); // public servers always drop: whoever gets there first can take the loot
@@ -9616,8 +9645,8 @@ function ctfCommand(args,say){const c=game.ctf;if(!world||!world.war2){say('Capt
   if(!c){say('No match yet');return}say('Phase '+c.phase+(c.phase==='hide'?' ('+ctfFmt(c.hideT)+' left)':c.phase==='hunt'?' (day '+((world.day|0)-(c.day0|0))+' of '+CTF_DAYS+')':'')+'. Teams: '+Object.values(c.teams).filter(t=>t==='blue').length+' blue, '+Object.values(c.teams).filter(t=>t==='red').length+' red')}
 function findSpawn(){if(game.mods&&game.mods.war2)return [CTF_BASE.blue[0]+0.5,world.columnInfo(CTF_BASE.blue[0],CTF_BASE.blue[1]).height+2,CTF_BASE.blue[1]-7.5];/* Jungle War: inside the blue depot, by the flag pole */if(typeof lifePlace==='function'&&lifePlace()==='island'){for(let r=48;r<130;r+=3){for(let a=0;a<PI*2;a+=0.28){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>=SEA+1&&info.height<=SEA+5&&info.biome===BI.beach)return [x+0.5,info.height+1,z+0.5]}}return [80.5,SEA+4,0.5]}if(typeof lifePlace==='function'&&lifePlace()==='ocean'){for(let r=0;r<400;r+=4){for(let a=0;a<PI*2;a+=0.5){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>SEA+1)return [x+0.5,info.height+1,z+0.5]}}return [0.5,SEA+4,0.5]}for(let r=0;r<400;r+=8){for(let a=0;a<PI*2;a+=0.7){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>SEA+1&&info.biome!==BI.mountains&&info.biome!==BI.ocean)return [x+0.5,info.height+1,z+0.5]}}return [0.5,80,0.5]}
 /* ---- world lifecycle ---- */
-const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion'};
-function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false},m);const g=game.mods;if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;
+const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion',hazards:'Hazards'};
+function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,hazards:true},m);const g=game.mods;if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;
   if(g.weather&&!game.wx)game.wx={storm:false,I:0,t:20+Math.random()*40,lt:4,flash:0,tornado:null};else if(!g.weather&&game.wx){stopWeatherLoops();game.wx=null}
   game.hx=g.horror?(game.hx||{amb:15,beat:0}):null;
   if(g.apocalypse&&!game.ax)game.ax={wave:0,next:60,active:false,mobs:[],warned:{},left:0};else if(!g.apocalypse&&game.ax){for(const mb of game.ax.mobs)mb.dead=true;game.ax=null;$('waveHud').style.display='none'}
@@ -9626,7 +9655,7 @@ function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;cons
   if(MP.active&&MP.host&&!fromHost)mpSend({t:'mods',mods:g});
   if(g.fusion&&!old.fusion&&!(MP.active)){giveItems(184,1);showMessage('Fusion: you got a Fusion Table. Place it and right-click it.')}if(g.enchantmode&&!old.enchantmode){game.enchModeT=60;game._enchTickAt=null}if(!g.enchantmode){const h=$('enchHud');if(h)h.style.display='none'}
   const on=Object.keys(g).filter(k=>g[k]).map(k=>MODN[k]);showMessage('Fun mods: '+(on.length?on.join(', '):'none')+(g.weather&&!old.weather?'. Clouds are gathering...':''));if(game.gui)renderAllSlots()}
-function modsOf(meta){const m=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false},meta.mods||{});if(!meta.mods&&meta.drops==='random')m.random=true;if(m.war2)m.war=true;if(m.war)m.guns=true;if(m.lifelike)m.camping=true;return m}
+function modsOf(meta){const m=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,hazards:true},meta.mods||{});if(!meta.mods&&meta.drops==='random')m.random=true;if(m.war2)m.war=true;if(m.war)m.guns=true;if(m.lifelike)m.camping=true;return m}
 function newWorld(name,seedStr,mode,diff,mods){const drops=mods&&mods.random?'random':'normal';
   const seed=seedStr?(isNaN(+seedStr)?hashStr(seedStr):(+seedStr|0)):(Math.random()*2147483647|0);
   const id='w'+Date.now().toString(36);const list=worldList();list.push({id,name,seed,mode,diff,drops,mods:mods||{},gen:2,created:Date.now(),played:Date.now()});localStorage.setItem('ic_worlds',JSON.stringify(list));
@@ -9706,7 +9735,7 @@ function saveWorld(){if(!world||game.state!=='playing'||game.noSave)return;const
 // a world that belongs to a public room goes back online when you open it: join whoever is there, or host it
 function openWorld(meta){if(meta.room){MP.name=mpName();mpStatus('');showMenu('mpMenu');mpJoin(meta.room,String(meta.seed),meta.mods||{},meta.id,true);return}loadWorld(meta)}
 async function loadWorld(meta){let save=null;try{save=await readWorldSave(meta.id)}catch(e){save=null}startWorld(meta,save)}
-function quitToTitle(){if(player.riding)player.riding.dismount();if(MP.active)mpLeave(false);if(game.wx)stopWeatherLoops();$('waveHud').style.display='none';saveWorld();game.state='title';document.exitPointerLock&&document.exitPointerLock();for(const c of world.chunks.values())deleteChunkMesh(c);for(const k in game.dims){const d=game.dims[k];if(d)for(const c of d.world.chunks.values())deleteChunkMesh(c)}game.dims={over:null,nether:null};world=null;entities.length=0;$('hud').style.display='none';$('overlay').style.display='none';for(const el of document.querySelectorAll('.gui'))el.classList.remove('show');game.gui=null;game.paused=false;showMenu('titleMenu')}
+function quitToTitle(){if(player.riding)player.riding.dismount();if(MP.active)mpLeave(false);if(game.wx)stopWeatherLoops();hzStopLoops();$('waveHud').style.display='none';saveWorld();game.state='title';document.exitPointerLock&&document.exitPointerLock();for(const c of world.chunks.values())deleteChunkMesh(c);for(const k in game.dims){const d=game.dims[k];if(d)for(const c of d.world.chunks.values())deleteChunkMesh(c)}game.dims={over:null,nether:null};world=null;entities.length=0;$('hud').style.display='none';$('overlay').style.display='none';for(const el of document.querySelectorAll('.gui'))el.classList.remove('show');game.gui=null;game.paused=false;showMenu('titleMenu')}
 /* ---- menus ---- */
 // the browser may keep an old copy of the game for a while; peek at the live page's build stamp and offer a reload when it changed
 const GAME_BUILD=(document.querySelector('meta[name="ironcraft-build"]')||{}).content||'';
@@ -9731,12 +9760,12 @@ function setupMenus(){
   $('btnMpHost').onclick=()=>{const code=Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[floor(Math.random()*31)]).join('');mpHostPrivate(code,($('mpSeed').value||'').trim())};
   $('btnMpJoin').onclick=()=>{const code=($('mpCode').value||'').trim().toLowerCase();if(!code){mpStatus('Type the room code your friend gave you');return}mpJoin('ironcraft-room-'+code,'0',{},'mp-guest',false)};$('btnWorldBack').onclick=()=>showMenu('titleMenu');
   $('btnCreate').onclick=()=>{MP.createPublic=false;$('createTitle').textContent='Create New World';$('wName').value='New World';$('wSeed').value='';showMenu('createMenu')};$('btnCreateBack').onclick=()=>{if(MP.createPublic){MP.createPublic=false;showMenu('mpMenu')}else showMenu('worldMenu')};
-  const mods={weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,enchantmode:false};
+  const mods={weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,enchantmode:false,hazards:true};
   const refreshFun=()=>{for(const b of document.querySelectorAll('.modbtn')){const k=b.dataset.mod;b.textContent=MODN[k]+': '+(mods[k]?'ON':'OFF');b.style.color=mods[k]?'#8f8':''}const on=Object.keys(mods).filter(k=>mods[k]);$('btnFun').textContent='Fun Mods: '+(on.length?on.map(k=>MODN[k]).join(', '):'None')};
   let funLive=false;$('btnFun').onclick=()=>{funLive=false;$('funHint').textContent='Mix and match. You can change them later from the pause menu.';showMenu('funMenu')};for(const b of document.querySelectorAll('.modbtn'))b.onclick=()=>{mods[b.dataset.mod]=!mods[b.dataset.mod];if(b.dataset.mod==='war'&&mods.war)mods.guns=true;refreshFun()};
   // from the pause menu: edit the mods of the world you are playing and apply them on the spot
   $('btnModsP').onclick=()=>{if(MP.active&&!MP.host){showMessage('Only the host can change fun mods');return}Object.assign(mods,game.mods);refreshFun();funLive=true;$('funHint').textContent='Changes apply to this world right away and are saved with it.';showMenu('funMenu')};
-  $('btnFunDone').onclick=()=>{if(funLive){funLive=false;applyModsLive(Object.assign({},mods));for(const k in mods)mods[k]=false;refreshFun();showMenu('pauseMenu')}else showMenu('createMenu')};$('btnFunClear').onclick=()=>{for(const k in mods)mods[k]=false;refreshFun()};refreshFun();
+  $('btnFunDone').onclick=()=>{if(funLive){funLive=false;applyModsLive(Object.assign({},mods));for(const k in mods)mods[k]=false;mods.hazards=true;refreshFun();showMenu('pauseMenu')}else showMenu('createMenu')};$('btnFunClear').onclick=()=>{for(const k in mods)mods[k]=false;refreshFun()};refreshFun();hzWireUI();
   let mode='survival',diff=2;$('btnMode').onclick=()=>{mode=mode==='survival'?'creative':'survival';$('btnMode').textContent='Game Mode: '+(mode==='survival'?'Survival':'Creative')};
   $('btnDiff').onclick=()=>{diff=(diff+1)%4;$('btnDiff').textContent='Difficulty: '+['Peaceful','Easy','Normal','Hard'][diff]};
   $('btnCreateGo').onclick=()=>{initAudio();const _lm=typeof lifeApplyCreateMods==='function'?lifeApplyCreateMods(Object.assign({},mods)):Object.assign({},mods);if(MP.createPublic){MP.createPublic=false;mpCreatePublic($('wName').value||'Public World',$('wSeed').value.trim(),mode,diff,_lm);return}newWorld($('wName').value||'New World',$('wSeed').value.trim(),mode,diff,_lm)};
@@ -12016,6 +12045,170 @@ function tickTornado(dt){const W=game.wx,T=W.tornado,p=player;const guest=MP.act
   for(const e of entities){if(e.dead||e instanceof Dragon||e instanceof Wither)continue;if(e instanceof Mob||e instanceof ItemEntity||e instanceof FallingBlock)pull(e,false)}
   const sheltered=world.getSky(floor(p.x),floor(p.y+1.5),floor(p.z))<14;
   if(!p.dead&&!p.flying&&!sheltered){pull(p,p.mode!=='creative')}}
+/* ===================== HAZARDS (Hazards fun mod) =====================
+   Four new blocks and two kinds of weather that cycle on their own:
+   - Quicksand (id 185): not solid, so you sink. You move very slowly, jump to climb out, and take damage if your head goes under.
+   - Mud (186): slows you and dulls your jump.  Thin Ice (187): cracks after you stand on it, then drops you in the water below.
+   - Geyser (188): erupts on a timer and launches anything standing on it high into the air (no fall damage for a few seconds).
+   - Blizzard and sandstorm: fog, heavy particles, slower walking. The blizzard also chills you unless you stand near warmth.
+   The Weather mod's thunderstorms and tornadoes are triggered from the same menu. All state lives in game.hz. */
+const HZ_QS=185,HZ_MUD=186,HZ_ICE=187,HZ_GEY=188;
+const HZ_WARM=new Set([32,37,81,156,158,9]); // torch, furnace, fire, campfire, lantern, lava
+function hzState(){if(!game.hz||game.hz.world!==world){if(game.hz&&game.hz.windL)hzStopLoops();game.hz={world,type:'clear',kind:'blizzard',I:0,fog:0,t:45+Math.random()*45,dur:0,wa:0,acc:0,cold:0,coldDmg:4,warm:false,warmT:0,tip:0,exposed:false,open:false,openT:0,
+  qsHead:0,qsDmg:0,qsJump:0,qsVy:0,qsIn:false,qsMsg:0,noFall:0,ice:new Map(),gey:new Map(),scanT:0,ovKey:''}}return game.hz}
+// is there open sky straight above? (sky light also leaks sideways under a small roof, so look up the column too)
+function hzOpenSky(x,y,z){if(world.getSky(x,y,z)<12)return false;for(let k=1;k<64&&y+k<CH;k++){const id=world.getBlock(x,y+k,z);if(id!==0&&(BLOCKS[id].solid||BLOCKS[id].leaves))return false}return true}
+function hzStopLoops(){const H=game.hz;if(H&&H.windL&&AU.ctx){try{H.windL.g.gain.setTargetAtTime(0,AU.ctx.currentTime,0.1)}catch(e){}}}
+function hzBiomeAt(x,z){const bx=floor(x),bz=floor(z);const c=world.getChunk(bx>>4,bz>>4);if(c&&c.generated&&c.biomes)return c.biomes[(bx&15)*16+(bz&15)];return world.columnInfo(bx,bz).biome}
+// ---- weather ----
+function hzStart(kind,dur){const H=hzState();H.type=kind;H.kind=kind;H.wa=Math.random()*PI*2;H.dur=dur||(kind==='blizzard'?75+Math.random()*50:60+Math.random()*40);
+  if(kind==='blizzard'){showMessage('BLIZZARD! Snow is howling in. Stay near a torch, a fire or a furnace to keep warm.');playSound('rumble',0.5,1.6)}
+  else{showMessage('SANDSTORM! You can barely see and everything is slow. Find cover.');playSound('rumble',0.5,1.3)}}
+function hzStop(quiet){const H=hzState();if(H.type==='clear')return;const k=H.type;H.type='clear';H.t=150+Math.random()*200;if(!quiet)showMessage(k==='blizzard'?'The blizzard dies down.':'The sandstorm settles.')}
+function hzAuto(){const H=hzState(),p=player;if(world.dimKey!=='over')return;const bi=hzBiomeAt(p.x,p.z);let k=null;
+  if(coldAt(p.x,p.z))k='blizzard';else if(bi===BI.desert)k='sandstorm';else if(Math.random()<0.4)k='blizzard';
+  if(k)hzStart(k);else H.t=60+Math.random()*60}
+// how much the weather slows you down, plus quicksand and mud underfoot
+function hzSpeedMul(p){let m=1;const H=game.hz;if(H&&H.I>0.05&&H.exposed)m*=H.kind==='blizzard'?1-0.3*H.I:1-0.25*H.I;
+  const bx=floor(p.x),bz=floor(p.z);if(world.getBlock(bx,floor(p.y+0.1),bz)===HZ_QS)m*=0.2;else if(p.onGround&&world.getBlock(bx,floor(p.y-0.1),bz)===HZ_MUD)m*=0.5;return m}
+// called every frame from the player's ground physics: quicksand sinking, mud jump, geyser landing
+function hzFeetPhys(p,dt,jumpHeld){const H=hzState();if(H.noFall>0){H.noFall-=dt;p.fallDist=0}
+  const bx=floor(p.x),bz=floor(p.z);const inQS=world.getBlock(bx,floor(p.y+0.1),bz)===HZ_QS;
+  if(!inQS){H.qsIn=false;H.qsHead=Math.max(0,H.qsHead-dt*2);H.qsJump-=dt;if(H.qsMsg>0)H.qsMsg-=dt;
+    if(p.onGround&&world.getBlock(bx,floor(p.y-0.1),bz)===HZ_MUD){if(p.vy>8.4)p.vy*=0.7;if((Math.abs(p.vx)+Math.abs(p.vz))>0.6&&Math.random()<dt*5)spawnParticles('block',p.x,p.y+0.1,p.z,2,HZ_MUD)}
+    return}
+  if(!H.qsIn){H.qsIn=true;H.qsVy=Math.max(-2,Math.min(0,p.vy));p.vx*=0.4;p.vz*=0.4;playSound('step_sand',0.6,0.5)}
+  p.fallDist=0;H.qsJump-=dt;let vy=H.qsVy;
+  if(jumpHeld&&H.qsJump<=0){vy=5.8;H.qsJump=0.42;p.onGround=false;spawnParticles('block',p.x,p.y+0.4,p.z,8,HZ_QS);playSound('step_sand',0.7,0.7)}
+  else vy+=(-0.85-vy)*Math.min(1,dt*5); // the sinking: pulled toward -0.85 blocks a second
+  H.qsVy=vy;p.vy=vy;
+  if(Math.random()<dt*6)spawnParticles('block',p.x+(Math.random()-0.5)*0.6,p.y+0.9,p.z+(Math.random()-0.5)*0.6,1,HZ_QS);
+  const eyeIn=world.getBlock(bx,floor(p.y+p.eyeHeight),bz)===HZ_QS;
+  if(H.qsMsg<=0){H.qsMsg=6;showMessage('QUICKSAND! Keep tapping jump to climb out. Do not go under!')}
+  if(eyeIn){H.qsHead+=dt;if(H.qsHead>1.4&&!p.dead){H.qsDmg-=dt;if(H.qsDmg<=0){H.qsDmg=1;damageEntity(p,2,{type:'quicksand'})}}}else H.qsHead=Math.max(0,H.qsHead-dt*2)}
+// ---- warmth ----
+function hzNearWarm(p,H){const px=floor(p.x),py=floor(p.y),pz=floor(p.z);const hs=heldStack();if(hs&&HZ_WARM.has(hs.id)&&hs.id!==9)return true;
+  for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)for(let dy=-2;dy<=3;dy++){if(HZ_WARM.has(world.getBlock(px+dx,py+dy,pz+dz)))return true}
+  for(const g of H.gey.values()){if(g.ph!=='idle'&&Math.hypot(g.x+0.5-p.x,g.z+0.5-p.z)<7&&Math.abs(g.y-p.y)<6)return true}return false}
+// ---- thin ice ----
+function hzIceCrack(e){world.setBlock(e.x,e.y,e.z,HZ_ICE,1,{silent:true});e.c=true;e.b=0.7+Math.random()*0.5;playSoundAt('break_glass',e.x,e.y,e.z,1.6,0.6);spawnParticles('block',e.x+0.5,e.y+1,e.z+0.5,6,41)}
+function hzIceBreak(H,e){const below=world.getBlock(e.x,e.y-1,e.z);world.setBlock(e.x,e.y,e.z,below===8?8:0,0,{silent:true});playSoundAt('break_glass',e.x,e.y,e.z,1,1);spawnParticles('block',e.x+0.5,e.y+0.8,e.z+0.5,14,41);spawnParticles('splash',e.x+0.5,e.y+0.5,e.z+0.5,8);
+  if((e.g||0)<4)for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=e.x+d[0],nz=e.z+d[1],k=nx+','+e.y+','+nz;if(world.getBlock(nx,e.y,nz)===HZ_ICE&&!H.ice.has(k)&&Math.random()<0.55)H.ice.set(k,{x:nx,y:e.y,z:nz,t:0.8,c:false,b:0,s:false,g:(e.g||0)+1})}}
+function hzTickIce(H,p,dt){
+  if(p.onGround&&!p.dead&&!p.flying){const bx=floor(p.x),bz=floor(p.z),by=floor(p.y-0.1);if(world.getBlock(bx,by,bz)===HZ_ICE){const k=bx+','+by+','+bz;let e=H.ice.get(k);if(!e){e={x:bx,y:by,z:bz,t:0,c:false,b:0,s:false,g:0};H.ice.set(k,e)}e.s=true}}
+  for(const [k,e] of H.ice){if(world.getBlock(e.x,e.y,e.z)!==HZ_ICE){H.ice.delete(k);continue}
+    if(!e.c){if(e.s)e.t+=dt;else e.t-=dt*0.7;if(e.t<=0&&!e.s){H.ice.delete(k);continue}if(e.t>=0.8)hzIceCrack(e)}
+    else{e.b-=dt;if(e.b<=0){hzIceBreak(H,e);H.ice.delete(k)}}
+    e.s=false}}
+// ---- geysers ----
+function hzScanGeysers(H,p){const found=new Set();const pcx=floor(p.x)>>4,pcz=floor(p.z)>>4;
+  for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){const c=world.getChunk(pcx+dx,pcz+dz);if(!c||!c.generated)continue;const b=c.blocks;let i=b.indexOf(HZ_GEY);
+    while(i>=0){const x=(c.cx<<4)+(i>>13),z=(c.cz<<4)+((i>>9)&15),y=i&511,k=x+','+y+','+z;found.add(k);if(!H.gey.has(k))H.gey.set(k,{x,y,z,ph:'idle',t:2+Math.random()*9});i=b.indexOf(HZ_GEY,i+1)}}
+  for(const k of H.gey.keys())if(!found.has(k))H.gey.delete(k)}
+function hzTickGeysers(H,p,dt){
+  for(const [k,g] of H.gey){const dx=g.x+0.5-p.x,dz=g.z+0.5-p.z;if(dx*dx+dz*dz>60*60)continue;g.t-=dt;const cx=g.x+0.5,cz=g.z+0.5;
+    if(g.ph==='idle'){if(g.t<=0){g.ph='warn';g.t=1.8;playSoundAt('rumble',g.x,g.y,g.z,1.4,0.6)}}
+    else if(g.ph==='warn'){if(particles.length<1700&&Math.random()<dt*40)spawnParticles('steam',cx+(Math.random()-0.5)*0.6,g.y+1.05,cz+(Math.random()-0.5)*0.6,1);if(Math.random()<dt*10)spawnParticles('geyser',cx,g.y+1.05,cz,1,{v:3+Math.random()*3});
+      if(g.t<=0){g.ph='erupt';g.t=2.6;playSoundAt('splash',g.x,g.y,g.z,0.5,1);playSoundAt('explode',g.x,g.y,g.z,1.6,0.5)}}
+    else{ // erupting: a column of water and a strong upward push
+      if(particles.length<1700){const n=Math.min(9,floor(dt*420+Math.random()));for(let i=0;i<n;i++)spawnParticles('geyser',cx+(Math.random()-0.5)*0.7,g.y+1.1,cz+(Math.random()-0.5)*0.7,1,{v:15+Math.random()*9})}
+      if(Math.random()<dt*14)spawnParticles('steam',cx,g.y+7+Math.random()*5,cz,1);
+      const push=(e,isP)=>{const hx=e.x-cx,hz=e.z-cz;if(hx*hx+hz*hz>1.45*1.45)return;if(e.y<g.y+0.8||e.y>g.y+9)return;e.vy=Math.min(17,Math.max(e.vy,0)+90*dt);e.onGround=false;if(isP){H.noFall=7;p.fallDist=0}};
+      if(!p.dead&&!p.riding&&!p.flying)push(p,true);
+      for(const e of entities){if(e.dead||!(e instanceof Mob||e instanceof ItemEntity))continue;push(e,false)}
+      if(g.t<=0){g.ph='idle';g.t=7+Math.random()*9}}}}
+// ---- the per-frame tick (weather cycle, particles, cold, ice, geysers, fog, overlay, wind) ----
+function hzTick(dt){
+  if(!world||!player||game.state!=='playing')return;
+  const H=hzState(),p=player,over=world.dimKey==='over';
+  if(over){if(H.type==='clear'){if(game.mods&&game.mods.hazards&&!(game.wx&&game.wx.storm)&&!(MP.active&&!MP.host)){H.t-=dt;if(H.t<=0)hzAuto()}}
+    else{H.dur-=dt;if(H.dur<=0)hzStop()}}
+  H.I+=(((H.type!=='clear'&&over)?1:0)-H.I)*Math.min(1,dt*0.4);if(H.I<0.005&&H.type==='clear')H.I=0;
+  H.openT-=dt;if(H.openT<=0){H.openT=0.25;H.open=over&&!p.dead&&hzOpenSky(floor(p.x),floor(p.y+1.7),floor(p.z))}H.exposed=H.open;
+  H.fog+=((H.I*(H.exposed?1:0.3))-H.fog)*Math.min(1,dt*2);if(H.fog<0.003)H.fog=0;
+  const bl=H.kind==='blizzard';
+  // snow or sand in the air, capped
+  if(H.I>0.05&&particles.length<1300){H.acc+=(bl?650:220)*H.I*dt;let n=Math.min(24,floor(H.acc));H.acc-=n;if(H.acc>24)H.acc=0;
+    const wv=bl?8:13,wx=Math.cos(H.wa)*wv,wz=Math.sin(H.wa)*wv;
+    for(let i=0;i<n;i++){const x=p.x+(Math.random()-0.5)*22,z=p.z+(Math.random()-0.5)*22,y=p.y+0.3+Math.random()*7;if((x-p.x)*(x-p.x)+(z-p.z)*(z-p.z)<4||world.getSky(floor(x),floor(y),floor(z))<11)continue;spawnParticles(bl?'blizz':'sandp',x,y,z,1,{wx,wz})}}
+  // cold: only in a blizzard, only under open sky, and warmth stops it
+  const creative=p.mode==='creative';
+  H.warmT-=dt;if(H.warmT<=0){H.warmT=0.4;H.warm=hzNearWarm(p,H)}
+  if(!creative&&!p.dead&&bl&&H.I>0.3&&H.exposed){if(H.warm)H.cold=Math.max(0,H.cold-dt/3);else H.cold=Math.min(1,H.cold+dt/(p.armor[1]&&ITEMS[p.armor[1].id].mat==='leather'?26:15))}else H.cold=Math.max(0,H.cold-dt/6);
+  if(H.cold>0)p.coldT=Math.max(p.coldT||0,H.cold);
+  if(H.cold>=1&&!creative&&!p.dead){H.coldDmg-=dt;if(H.coldDmg<=0){H.coldDmg=4;if(p.hp>3)damageEntity(p,1,{type:'freeze'})}}else if(H.cold<0.9)H.coldDmg=Math.min(H.coldDmg+dt,4);
+  if(H.cold>0.55&&game.time>H.tip){H.tip=game.time+25;showMessage(H.cold>=1?'You are freezing! Stand near a torch, a fire or a furnace!':'Brrr... it is getting cold. A torch, a fire or a furnace will warm you up.')}
+  hzTickIce(H,p,dt);
+  H.scanT-=dt;if(H.scanT<=0){H.scanT=2;hzScanGeysers(H,p)}
+  if(H.gey.size)hzTickGeysers(H,p,dt);
+  // screen overlay: whiteout or dust, plus a frosty edge when you are cold
+  const ov=$('hzov');if(ov){const a=H.fog*(bl?0.55:0.5),c=H.cold*0.7;const key=H.kind[0]+Math.round(a*30)+'_'+Math.round(c*30);
+    if(key!==H.ovKey){H.ovKey=key;if(a<0.01&&c<0.01){ov.style.display='none'}else{ov.style.display='block';const rgb=bl?'225,236,250':'205,160,90';ov.style.background='radial-gradient(ellipse at center,rgba('+rgb+',0) 20%,rgba('+rgb+','+a.toFixed(2)+') 100%)';ov.style.boxShadow=c>0.01?'inset 0 0 '+Math.round(60+c*90)+'px rgba(110,190,255,'+(c*0.8).toFixed(2)+')':'none'}}}
+  // wind
+  if(AU.ctx){if(!H.windL&&H.I>0.05)H.windL=weatherLoop(bl?520:380);if(H.windL){const t=AU.ctx.currentTime;H.windL.g.gain.setTargetAtTime(opts.volume===0?0:0.22*H.fog,t,0.4);H.windL.f.frequency.setTargetAtTime((bl?420:300)+Math.sin(game.time*0.7)*120,t,0.5)}}
+}
+function hzFog(sc){const H=game.hz,k=H.fog,bl=H.kind==='blizzard';const g=Math.max(sc.day,0.2);const col=bl?[0.82*g,0.87*g,0.94*g]:[0.8*g,0.63*g,0.38*g];
+  R.fogColor=[lerp(R.fogColor[0],col[0],k*0.95),lerp(R.fogColor[1],col[1],k*0.95),lerp(R.fogColor[2],col[2],k*0.95)];
+  R.fogStart=lerp(R.fogStart,1,k*0.95);R.fogEnd=lerp(R.fogEnd,bl?17:15,k*0.97);R.day*=1-0.25*k}
+// ---- building the test spots (the Fun Mods buttons and the commands use these) ----
+function hzSurface(x,z){const top=Math.min(CH-1,floor(player.y)+14);for(let y=top;y>0;y--){const id=world.getBlock(x,y,z);if(id===0)continue;if(id===8)return -1;const d=BLOCKS[id];if(d.leaves||d.log||(!d.solid&&id!==HZ_QS))continue;return y+1}return floor(player.y)}
+function hzSpot(dist,ang){const p=player,a=p.yaw+(ang||0);const x=floor(p.x-Math.sin(a)*dist),z=floor(p.z-Math.cos(a)*dist);if(!world.hasChunk(x,z))return null;const y=hzSurface(x,z);return y<0?null:{x,z,y}}
+function hzClearAbove(x,y,z){for(let k=0;k<3;k++){const b=world.getBlock(x,y+k,z);if(b!==0&&!BLOCKS[b].solid&&b!==HZ_QS)world.setBlock(x,y+k,z,0,0,{silent:true})}}
+function hzBuild(kind,s){const set=(x,y,z,id,m)=>world.setBlock(x,y,z,id,m||0,{silent:true});const gy=s.y;
+  const disc=(R,f)=>{for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++){const d=Math.hypot(dx,dz);if(d<=R)f(s.x+dx,s.z+dz,d)}};
+  if(kind==='quicksand'){disc(4.3,(x,z,d)=>{hzClearAbove(x,gy,z);if(d<=3.2){const depth=d<1.7?3:d<2.6?2:1;for(let k=0;k<depth;k++)set(x,gy-1-k,z,HZ_QS);const f=world.getBlock(x,gy-1-depth,z);if(!BLOCKS[f].solid)set(x,gy-1-depth,z,19)}else set(x,gy-1,z,10)})}
+  else if(kind==='ice'){disc(5.4,(x,z,d)=>{hzClearAbove(x,gy,z);if(d<=4.3){set(x,gy-1,z,HZ_ICE);set(x,gy-2,z,8);set(x,gy-3,z,8);const f=world.getBlock(x,gy-4,z);if(!BLOCKS[f].solid)set(x,gy-4,z,1)}else set(x,gy-1,z,80)})}
+  else if(kind==='mud'){disc(3.3,(x,z)=>{hzClearAbove(x,gy,z);set(x,gy-1,z,HZ_MUD)})}
+  else if(kind==='geyser'){disc(2.4,(x,z,d)=>{hzClearAbove(x,gy,z);set(x,gy-1,z,d<0.6?HZ_GEY:4)});const H=hzState();H.gey.set(s.x+','+(gy-1)+','+s.z,{x:s.x,y:gy-1,z:s.z,ph:'warn',t:1.2})}}
+function hzGiveBlocks(){const n=8;for(const id of [HZ_QS,HZ_MUD,HZ_ICE,HZ_GEY])giveItems(id,n)}
+function hzTrigger(name,say){say=say||showMessage;if(!world||game.state!=='playing'){say('Start or open a world first');return false}
+  if(MP.active&&!MP.host){say('Only the host can change the weather');return false}
+  const kinds=['quicksand','ice','mud','geyser'];
+  switch(name){
+    case 'blizzard':case 'sandstorm':if(world.dimKey!=='over'){say('Weather only happens in the Overworld');return false}hzStart(name);return true;
+    case 'clear':{hzStop(true);const H=hzState();H.t=120+Math.random()*120;if(game.wx){game.wx.storm=false;game.wx.t=Math.max(game.wx.t,120)}say('Weather cleared');return true}
+    case 'thunder':if(world.dimKey!=='over'){say('Weather only happens in the Overworld');return false}return startDisaster('storm',null,say);
+    case 'tornado':if(world.dimKey!=='over'){say('Weather only happens in the Overworld');return false}return startDisaster('tornado',null,say);
+    case 'field':{let i=0,n=0;for(const k of kinds){const s=hzSpot(14,[-1.2,-0.4,0.4,1.2][i]);i++;if(s){hzBuild(k,s);n++}}if(!n){say('That is water. Turn toward dry land and try again.');return false}if(player.mode!=='creative')hzGiveBlocks();say('Hazard field built in front of you: quicksand, a thin-ice pond, mud and a geyser. You also got some of each block.');return true}
+    default:if(kinds.includes(name)){const s=hzSpot(7,0);if(!s){say('That spot is water or not loaded yet. Turn toward dry land and try again.');return false}hzBuild(name,s);say(({quicksand:'A quicksand pit',ice:'A thin-ice pond',mud:'A mud patch',geyser:'A geyser'})[name]+' appeared in front of you.');return true}}
+  return false}
+function hzCommand(cmd,args,say){
+  const map={blizzard:'blizzard',sandstorm:'sandstorm',clearweather:'clear',quicksand:'quicksand',thinice:'ice',mud:'mud',geyser:'geyser',hazardfield:'field'};
+  if(cmd==='hazards'){const a=(args[0]||'').toLowerCase();if(a==='give'){hzGiveBlocks();say('Gave you quicksand, mud, thin ice and a geyser');return}
+    say('Hazards: /blizzard, /sandstorm, /clearweather, /quicksand, /thinice, /mud, /geyser, /hazardfield, /hazards give. Thunderstorms and tornadoes: /disaster storm, /tornado.');return}
+  if(cmd==='blizzard'||cmd==='sandstorm'){if(hzTrigger(cmd,say)&&args[0]){const d=parseFloat(args[0]);if(d>0)hzState().dur=Math.min(600,Math.max(10,d))}return}
+  hzTrigger(map[cmd],say)}
+// ---- worldgen: natural quicksand, mud, thin ice and geysers (writes only inside the chunk; its own random stream so the rest of the terrain is unchanged) ----
+function hzDecorate(w,c,infos){
+  if(w.nether||w.end||w.sift||w.war2)return;
+  const wx=c.cx*16,wz=c.cz*16;if(Math.abs(wx)<48&&Math.abs(wz)<48)return; // keep the spawn area safe
+  const r=mulberry32(hashInt(c.cx,c.cz,1717,w.seed)),bl=c.blocks,hts=c.heights;const bi=infos[8*16+8].biome;
+  const disc=(px,pz,R,f)=>{for(let x=Math.max(0,floor(px-R-1));x<=Math.min(15,Math.ceil(px+R+1));x++)for(let z=Math.max(0,floor(pz-R-1));z<=Math.min(15,Math.ceil(pz+R+1));z++){const d=Math.hypot(x-px,z-pz)+(r()-0.5)*0.9;if(d<=R)f(x,z,d,hts[x*16+z],R)}};
+  // quicksand: deserts (a few on beaches). Deep in the middle (3 blocks), shallow at the edge (1), so you can always walk out of the rim.
+  const qn=bi===BI.desert?(r()<0.5?1:0)+(r()<0.15?1:0):(bi===BI.beach&&r()<0.12?1:0);
+  for(let n=0;n<qn;n++){const px=4+r()*8,pz=4+r()*8,R=2.3+r()*1.6;
+    disc(px,pz,R,(x,z,d,h,R)=>{if(h+1>=CH||bl[cidx(x,h,z)]!==10||bl[cidx(x,h+1,z)]!==0)return;const depth=d<R*0.45?3:d<R*0.78?2:1;for(let k=0;k<depth;k++){if(bl[cidx(x,h-k,z)]!==10)break;bl[cidx(x,h-k,z)]=HZ_QS}})}
+  // mud: swamps, and the odd patch near the water in other green biomes
+  const green=bi===BI.plains||bi===BI.forest||bi===BI.birch_forest||bi===BI.jungle||bi===BI.taiga;
+  let mudAt=null;if(bi===BI.swamp&&r()<0.8)mudAt=[3+r()*10,3+r()*10,2+r()*1.8];
+  else if(green&&r()<0.12){for(let t=0;t<8&&!mudAt;t++){const x=floor(r()*16),z=floor(r()*16),h=hts[x*16+z];if(h>=SEA+1&&h<=SEA+2)mudAt=[x,z,1.8+r()*1.2]}}
+  if(mudAt)disc(mudAt[0],mudAt[1],mudAt[2],(x,z,d,h)=>{const id=bl[cidx(x,h,z)];if((id===2||id===3)&&h+1<CH&&bl[cidx(x,h+1,z)]===0)bl[cidx(x,h,z)]=HZ_MUD});
+  // thin ice: lakes that are frozen over get patches of thin ice, and cold biomes get the odd frozen pond
+  if(bi===BI.snowy_taiga||bi===BI.mountains||bi===BI.taiga)for(let x=0;x<16;x++)for(let z=0;z<16;z++){if(bl[cidx(x,SEA,z)]===41&&w.nVar.n2((wx+x)/6+40,(wz+z)/6-20)>0.1)bl[cidx(x,SEA,z)]=HZ_ICE}
+  if(bi===BI.snowy_taiga&&r()<0.18){const px=5+r()*6,pz=5+r()*6,R=2.6+r()*1.5,h0=hts[floor(px)*16+floor(pz)];let ok=h0>SEA+2&&h0<110;const cells=[];
+    for(let x=0;x<16&&ok;x++)for(let z=0;z<16;z++){const d=Math.hypot(x-px,z-pz);if(d>R+1.5)continue;const hh=hts[x*16+z];if(Math.abs(hh-h0)>1||bl[cidx(x,hh,z)]===8){ok=false;break}if(d<=R)cells.push([x,z,hh])}
+    if(ok)for(const [x,z] of cells){const h=h0;bl[cidx(x,h,z)]=HZ_ICE;bl[cidx(x,h-1,z)]=8;bl[cidx(x,h-2,z)]=8;if(bl[cidx(x,h-3,z)]===0)bl[cidx(x,h-3,z)]=1;for(let y=h+1;y<h+3;y++){const a=bl[cidx(x,y,z)];if(a===40||(a!==0&&!BLOCKS[a].solid))bl[cidx(x,y,z)]=0}}}
+  // geysers: rare, on open ground in plains, forests, taiga and low hills
+  if((green||bi===BI.snowy_taiga||bi===BI.mountains)&&r()<0.1){const px=3+floor(r()*10),pz=3+floor(r()*10),h=hts[px*16+pz];const top=bl[cidx(px,h,pz)];
+    if(h>SEA+2&&h<115&&(top===2||top===3||top===1)){const ring=[];
+      for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){const d=Math.hypot(dx,dz);if(d>2.3)continue;const x=px+dx,z=pz+dz;if(x<0||x>15||z<0||z>15)continue;const hh=hts[x*16+z];if(Math.abs(hh-h)>1)continue;const g=bl[cidx(x,hh,z)];if(g!==1&&g!==2&&g!==3)continue;const a=bl[cidx(x,hh+1,z)];if(a!==0&&a!==40)continue;ring.push([x,z,hh,d])}
+      if(ring.some(q=>q[3]<0.6)){for(const [x,z,hh,d] of ring){bl[cidx(x,hh,z)]=d<0.6?HZ_GEY:4;if(bl[cidx(x,hh+1,z)]===40)bl[cidx(x,hh+1,z)]=0}}}}
+}
+function hzWireUI(){const t=$('hzTools');if(!t)return;const a=$('btnFun'),b=$('btnModsP');const oa=a.onclick,ob=b.onclick;
+  a.onclick=function(){t.style.display='none';return oa.apply(this,arguments)};
+  b.onclick=function(){const r=ob.apply(this,arguments);t.style.display=(game.state==='playing'&&$('funMenu').classList.contains('show'))?'block':'none';return r};
+  for(const btn of t.querySelectorAll('button[data-hz]'))btn.onclick=()=>{const k=btn.dataset.hz;$('btnFunDone').click();if(game.state==='playing'&&game.paused){hzTrigger(k);resumeGame()}}}
+
 /* ---- Disasters: /disaster <type>. Each one is a small state machine ticked from the main loop ---- */
 class Meteor extends Entity{constructor(x,y,z,vx,vy,vz,power,bid){super(x,y,z);this.w=0.9;this.h=0.9;this.vx=vx;this.vy=vy;this.vz=vz;this.power=power;this.bid=bid||83;this.age=0}
   update(dt){this.age+=dt;this.vy-=12*dt;this.x+=this.vx*dt;this.y+=this.vy*dt;this.z+=this.vz*dt;if(Math.random()<dt*40)spawnParticles(Math.random()<0.6?'fire':'smoke',this.x+(Math.random()-0.5),this.y+(Math.random()-0.5),this.z+(Math.random()-0.5),1);
@@ -12041,7 +12234,7 @@ function startDisaster(name,arg,say){say=say||showMessage;const p=player;let n=(
       for(let dy=0;dy<9;dy++)world.setBlock(D.cx,D.cy+dy,D.cz,dy<6?83:9,0,{silent:true});for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]])world.setBlock(D.cx+dx,D.cy+8,D.cz+dz,83,0,{silent:true});say('A VOLCANO has burst out of the ground '+Math.round(Math.hypot(D.cx-p.x,D.cz-p.z))+' blocks away');playSound('rumble',1,0.8);break}
     case 'wildfire':{let n=0;for(let t=0;t<1200&&n<150;t++){const bx=floor(p.x+(Math.random()-0.5)*44),bz=floor(p.z+(Math.random()-0.5)*44);if(!world.hasChunk(bx,bz))continue;const gy=findGround(bx,bz);let lit=false;for(let y=gy;y<gy+12&&!lit;y++){const below=world.getBlock(bx,y-1,bz);if(world.getBlock(bx,y,bz)===0&&FLAMMABLE[below]&&Math.random()<0.6){world.setBlock(bx,y,bz,81,0);n++;lit=true}}
       if(!lit){const g=world.getBlock(bx,gy-1,bz);if((g===2||g===3||g===23)&&world.getBlock(bx,gy,bz)===0&&Math.random()<0.25){world.setBlock(bx,gy,bz,81,0);n++}}}say('WILDFIRE! '+n+' fires are spreading through the trees and grass');playSound('fizz',1,0.6);break}
-    case 'blizzard':{D.dur=Math.min(180,Math.max(15,parseFloat(arg)||60));D.cold=0;say('BLIZZARD! Get under a roof and near a fire before you freeze');break}
+    case 'blizzard':{if(world.dimKey!=='over'){say('Weather only happens in the Overworld');return false}hzStart('blizzard',Math.min(180,Math.max(15,parseFloat(arg)||60)));return true} // the Hazards blizzard (fog, cold, slow walking) replaces the old command-only one
     case 'sinkhole':{const d=eyeDir();D.cx=floor(p.x+d[0]*3);D.cz=floor(p.z+d[2]*3);D.gy=findGround(D.cx,D.cz);D.r=0;D.next=0;say('The ground is giving way!');playSound('rumble',1,1.2);break}
   }
   game.disasters.push(D);if(window.trackEvent)trackEvent('disaster',{game:'Ironcraft',type:n});return true}
@@ -12674,7 +12867,7 @@ function buildStructureAt(key,x,y,z,say,p){ensureChunks(x,z,4);world.lastBuildIn
   if(p){const bx=floor(p.x),bz=floor(p.z);const bad=yy=>{const b=world.getBlock(bx,yy,bz);return b!==0&&(BLOCKS[b].solid||b===8||b===9)};let fy=floor(p.y),n=0;if(bad(fy)||bad(fy+1)){while(n<80&&(bad(fy)||bad(fy+1)))fy++,n++;p.y=fy+0.1;p.vy=0;p.fallDist=0}}
   const mobs=entities.length-before;if(p)playSound('place_stone',1,0.6);const bi=world.lastBuildInfo;say('Built '+(/^[AEIOU]/.test(SPAWN_STRUCT[key][0])?'an ':'a ')+SPAWN_STRUCT[key][0]+' where you were looking'+(mobs>0?' ('+mobs+' residents)':'')+(bi&&key==='stronghold'?': '+bi.pieces+' rooms and halls, '+bi.w+' x '+bi.l+' blocks, down the ladder shaft':'')+(bi&&key==='trial_chamber'?': '+bi.pieces+' pieces ('+((bi.count.chamber|0)+(bi.count.arena|0))+' trial rooms, '+(bi.count.vault|0)+' vault rooms), '+bi.w+' x '+bi.l+' blocks, down the ladder shaft':''));if(key==='base_bunker')say('Somewhere inside is a secret room. Not every bookshelf is what it seems...');return true}
 // cheats are off on public servers, for guests and the host alike: items, kits, /build, teleports, time, game mode, disaster spawning, healing and xp (/spawn <mob|structure> is allowed with limits, see PUB_SPAWN)
-const PUBLIC_BLOCKED=new Set(['modcapture','give','kit','build','place','structure','tp','time','gamemode','gm','spawn','summon','portal','disaster','disasters','tornado','heal','xp','kill']);
+const PUBLIC_BLOCKED=new Set(['modcapture','give','kit','build','place','structure','tp','time','gamemode','gm','spawn','summon','portal','disaster','disasters','tornado','heal','xp','kill','blizzard','sandstorm','clearweather','quicksand','thinice','mud','geyser','hazardfield']);
 /* ---- guests spawning on a private server: the guest sends {t:'gspawn',k:'struct'|'landmark'|'mob'|'portal',name,x,y,z,g,yaw,n,f}; the host checks it and builds at the guest's spot, then answers {t:'gspawnr',k,ok,msg} ---- */
 const GSPAWN_RANGE=96,GSPAWN_GAP=2000,GSPAWN_MOBS=20,GSPAWN_MOBCAP=300;
 function gspawnAim(dist){const p=player,t=p.target;if(t&&t.block)return {x:t.bx,y:t.by,z:t.bz,g:0};const d=eyeDir();return {x:floor(p.x+d[0]*dist),y:floor(p.y),z:floor(p.z+d[2]*dist),g:1}} // g: no block aimed at, the host finds the ground itself
@@ -12798,6 +12991,7 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'mods':case 'mod':{if(MP.active&&!MP.host){say('Only the host can change fun mods');return}const keys=Object.keys(MODN);if(!args.length){say('Fun mods: '+keys.map(k=>MODN[k]+' '+(game.mods[k]?'ON':'OFF')).join(', '));say('Usage: /mods <weather|horror|random|hardcore|structures|apocalypse|guns|hearts|nightvision|reallife|uncrafting> <on|off>');return}const k=keys.find(k=>k.startsWith(args[0].toLowerCase()))||(/^(storm|tornado)/i.test(args[0])?'weather':/^zombie|^wave/i.test(args[0])?'apocalypse':null);if(!k){say('Unknown mod. Mods: '+keys.join(', '));return}const on=args[1]?/^(on|1|true|yes)$/i.test(args[1]):!game.mods[k];const m=Object.assign({},game.mods);m[k]=on;applyModsLive(m);return}
     case 'disaster':case 'disasters':{if(!args.length){say('Disasters: '+DISASTER_NAMES.join(', ')+'.  e.g. /disaster earthquake, /disaster meteor 20, /disaster flood 6, /disaster tornado 5, /disaster random');return}startDisaster(args[0],args[1],say);return}
     case 'tornado':{if(!game.wx){say('Tornadoes need the Weather fun mod on this world');return}if(MP.active&&!MP.host){say('Only the host can call a tornado');return}const ef=Math.min(5,Math.max(1,parseInt(args[0])||rollEF()));const W=game.wx;W.storm=true;W.I=Math.max(W.I,0.6);W.t=Math.max(W.t,60);const a=Math.random()*PI*2;W.tornado={x:p.x+Math.sin(a)*45,z:p.z+Math.cos(a)*45,y:p.y,dir:a+PI+(Math.random()-0.5)*0.4,life:(50+Math.random()*50)*EF[ef].life,spin:0,t:0,brk:0,ef};say(EF[ef].say);playSound('thunder',1,0.55-ef*0.05);return}
+    case 'blizzard':case 'sandstorm':case 'clearweather':case 'quicksand':case 'thinice':case 'mud':case 'geyser':case 'hazardfield':case 'hazards':hzCommand(cmd,args,say);return;
     case 'heal':p.hp=p.maxHp;p.hunger=20;p.sat=5;p.fireT=0;p.air=300;p.effects={};say('Healed');return;
     case 'xp':{const n=parseInt(args[0])||10;p.level=Math.max(0,p.level+n);p.xpFrac=0;say('Level '+p.level);updateHUD&&updateHUD();return}
     case 'squad':case 'soldiers':case 'soldier':case 'order':case 'orders':case 'troops':case 'men':{squadCmd(args,say);return}
@@ -12819,7 +13013,7 @@ function loop(now){
     updateChunks(6);
     edgeLook(dt);keyLook(dt);updatePlayer(dt);if(typeof lifeTick==='function')lifeTick(dt);if(!player.dead)tickSuffocation(player,dt);
     for(let i=entities.length-1;i>=0;i--){const e=entities[i];const dx=e.x-player.x,dz=e.z-player.z;if(dx*dx+dz*dz<96*96||e instanceof RemotePlayer||(MP.active&&MP.host&&e instanceof Mob&&mpNearRemote(e.x,e.z,96))||e instanceof FallingBlock||e instanceof NukeMissile||((e instanceof Mob||e instanceof ItemEntity)&&!e.onGround&&!e.inWater&&world.hasChunk(floor(e.x),floor(e.z)))){e.update(dt);if(e instanceof Mob)tickSuffocation(e,dt)}if(e.dead){entities[i]=entities[entities.length-1];entities.pop()}}
-    updateParticles(dt);if(game.nuke)tickNuke(dt);fusionTick(dt);if(game.wx)tickWeather(dt);if(game.hx)tickHorror(dt);if(game.ax)tickApocalypse(dt);if(game.disasters&&game.disasters.length)tickDisasters(dt);
+    updateParticles(dt);if(game.nuke)tickNuke(dt);fusionTick(dt);if(game.wx)tickWeather(dt);hzTick(dt);if(game.hx)tickHorror(dt);if(game.ax)tickApocalypse(dt);if(game.disasters&&game.disasters.length)tickDisasters(dt);
     // fixed 20 tps
     game.tickAcc+=dt;let n=0;while(game.tickAcc>=0.05&&n<4){game.tickAcc-=0.05;n++;game.tick++;modAdvanceTime();
       world.runScheduledTicks();
