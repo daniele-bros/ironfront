@@ -1122,7 +1122,9 @@ function shellDamage(sh,a,spaced){
   return {dmg:0,res:'nopen',eff};
 }
 function shootShell(t,ox){const s=t.s;const sh=playerShell(t);const o=m4apply(t.Mg,[ox||0,0,t.i.glen]);let d=gunDir(t);
-  if(ox){const side=vnorm(m4dir(t.Mg,[ox>0?1:-1,0,0]));d=vnorm(vadd(d,vmul(side,.012)))}
+  // Twin barrels: aim each shell from its own muzzle at the point the centre of the gun points at,
+  // so both shells meet on the crosshair instead of flying parallel and straddling the target.
+  if(ox){const c=muzzle(t),hit=raycast(c,d,900,t);const aim=vadd(c,vmul(d,max(hit.t,5)));const to=vsub(aim,o);if(vlen(to)>1e-3)d=vnorm(to)}
   const sig=s.disp/100*t.bloom*.5,a=random()*2*PI,r=sig*sqrt(random());const rt=vnorm(vcross(d,[0,1,0])),up=vcross(rt,d);d=vnorm(vadd(d,vadd(vmul(rt,cos(a)*r),vmul(up,sin(a)*r))));
   const col=sh.kind==='apcr'?[.65,.85,1]:sh.kind==='heat'?[1,.45,.15]:sh.kind==='he'?[.55,1,.4]:[1,.85,.4];
   G.shells.push({p:o,v:vmul(d,sh.vel),o:t,life:3,pen:sh.pen,dmg:sh.dmg,he:sh.he,heat:sh.heat,norm:sh.norm,kind:sh.kind,cal:sh.cal,rgb:col,prev:o});
