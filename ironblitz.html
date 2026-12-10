@@ -108,6 +108,7 @@ button:disabled{opacity:.45}
 #codemsg{min-height:24px;font-size:17px;margin-top:10px;color:var(--dim)}#codemsg.bad{color:#ff7a5c}#codemsg.good{color:#8fe08a}
 #codetoast{position:absolute;bottom:22px;left:50%;transform:translate(-50%,180%);z-index:90;pointer-events:none;max-width:min(92vw,640px);width:max-content;padding:14px 26px;background:var(--panel);border:2px solid var(--gold);border-radius:6px;color:var(--gold);font-family:'Oswald',sans-serif;font-size:24px;letter-spacing:2px;text-align:center;box-shadow:0 6px 30px rgba(0,0,0,.6);transition:transform .35s ease}
 #codetoast.show{transform:translate(-50%,0)}
+#tiergap{display:none;position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:48;max-width:min(92vw,680px);background:rgba(20,18,10,.95);border:2px solid #ffb03a;color:#ffb03a;padding:12px 18px;font-size:18px;text-align:center;pointer-events:none}
 .legend .lg.buy{border-color:#7ec8ff}.legend .lg.open{border-style:dashed}.legend .lg.lock{opacity:.45}
 .btn{display:inline-block;font-family:'Oswald',sans-serif;letter-spacing:3px;font-size:15px;padding:10px 22px;margin:4px;border:1px solid var(--gold);color:var(--gold);background:transparent;cursor:pointer}.btn:hover{background:var(--gold);color:#000}.btn.big{font-size:22px;width:100%;margin:10px 0 4px;background:var(--gold);color:#000}
 select{background:#1a1810;color:var(--cream);border:1px solid var(--border);font-family:inherit;padding:5px;width:100%;margin-top:8px}
@@ -133,6 +134,7 @@ select{background:#1a1810;color:var(--cream);border:1px solid var(--border);font
 <div class="scr" id="garage">
   <a class="back" href="index.html" style="pointer-events:auto">◀ IRON GAMES</a>
   <div id="garbar"><div id="wallet"></div><select id="mapsel"></select><button class="btn" id="platobtn" type="button">PLATOON</button><button class="btn big" id="battle" type="button">BATTLE!</button></div>
+  <div id="tiergap"></div>
   <nav id="gartabs">
     <button type="button" data-sec="tanks" class="on">TANK</button>
     <button type="button" data-sec="modules">MODULES</button>
@@ -1177,11 +1179,28 @@ function aiThink(t,dt){const ai=t.ai;ai.t-=dt;
   else{const h=[t.x+sin(t.yaw)*50,t.y+2,t.z+cos(t.yaw)*50];aimTank(t,h,dt)}}
 function obstacleAt(x,z,r){for(const b of W.obs){const c=cos(b.yaw),s=sin(b.yaw);const px=x-b.x,pz=z-b.z;const lx=-c*px+s*pz,lz=s*px+c*pz;if(abs(lx)<b.hw+r&&abs(lz)<b.hd+r)return true}for(const o of W.rocks)if(hypot(x-o.x,z-o.z)<o.r*.8+r)return true;return false}
 /* ---- matchmaking + battle start ---- */
-function pickPool(tier){let pool=TANKS.filter(t=>abs(t.t-tier)<=1);if(pool.length<6)pool=TANKS.filter(t=>abs(t.t-tier)<=2);return pool}
-function startBattle(mapId){const me=TANK[save.sel]||TANKS[0];const pool=pickPool(me.t);const pick=()=>pool[floor(random()*pool.length)];
+function tierSpread(tier){
+  tier=clamp(tier|0,1,10);
+  if(tier<=1)return [1,2];
+  if(tier>=10)return [9,10];
+  return random()<.5?[tier-1,tier]:[tier,tier+1];
+}
+function platoonSpread(a,b){
+  a=clamp(a|0,1,10);b=clamp(b|0,1,10);
+  if(abs(a-b)>1)return null;
+  if(a===b)return tierSpread(a);
+  return [min(a,b),max(a,b)];
+}
+function pickPool(lo,hi){
+  if(hi==null){const s=tierSpread(lo);lo=s[0];hi=s[1]}
+  const pool=TANKS.filter(t=>t.t>=lo&&t.t<=hi);
+  return pool.length?pool:TANKS.filter(t=>t.t===clamp(lo|0,1,10));
+}
+function startBattle(mapId){const me=TANK[save.sel]||TANKS[0];const spread=tierSpread(me.t);const pool=pickPool(spread[0],spread[1]);const pick=()=>pool[floor(random()*pool.length)];
   const M=mapId&&mapId!=='random'?MAPS.find(m=>m.id===mapId):MAPS[floor(random()*MAPS.length)];buildWorld(M);
   const names=BOTNAMES.slice().sort(()=>random()-.5);G.tanks=[];G.shells=[];G.parts=[];G.nums=[];G.feed=[];G.msgs=[];G.cap=[0,0];G.time=0;G.result=null;G.now=0;G.spotT=0;G.hitDir=null;
   const ally=[me],enemy=[];for(let i=0;i<6;i++)ally.push(pick());for(const a of ally){const same=pool.filter(p=>p.t===a.t&&p.c===a.c);const same2=pool.filter(p=>p.t===a.t);const c=same.length&&random()<.6?same:same2.length?same2:pool;enemy.push(c[floor(random()*c.length)])}
+  G.spread=spread.slice();
   ally.forEach((s,k)=>{const t=makeTank(s.id,0,k===0?'You':names.pop(),k===0);G.tanks.push(t)});enemy.forEach(s=>G.tanks.push(makeTank(s.id,1,names.pop(),false)));
   for(const team of [0,1]){const list=G.tanks.filter(t=>t.team===team);const b=W.bases[team],dir=team===0?1:-1;list.forEach((t,k)=>{t.x=b[0]+(k-3)*17+(random()-.5)*4;t.z=b[1]+dir*(30+(k%2)*14);t.yaw=team===0?0:PI;if(t.ai){t.ai.lane=k%3;if(t.s.c==='HT'&&random()<.5)t.ai.lane=1}collide(t);updateMatrices(t)})}
   G.player=G.tanks[0];cam.yaw=0;cam.pitch=-.12;cam.dist=14;cam.sniper=0;G.mapName=M.n;G.state='battle';G.paused=false;buildMinimap();showScreen(null);hud.style.display='block';G.countdown=3;sound('start')}
@@ -1428,7 +1447,7 @@ function garageUI(){const hero=TANK[save.sel]||TANKS[0];
   wireActs($('stats'));
   $('lockmsg').textContent=lockNote;
   $('rec').textContent=`Battles ${save.battles} · Victories ${save.wins}${save.battles?' ('+Math.round(save.wins/save.battles*100)+'%)':''} · Damage ${save.dmg} · Kills ${save.kills}`;
-  const ms=$('mapsel');if(!ms.options.length){ms.add(new Option('Random map','random'));for(const m of MAPS)ms.add(new Option(m.n,m.id))}ms.value=save.map;netAnnounceTank();friendsUI()}
+  const ms=$('mapsel');if(!ms.options.length){ms.add(new Option('Random map','random'));for(const m of MAPS)ms.add(new Option(m.n,m.id))}ms.value=save.map;netAnnounceTank();friendsUI();tierGapUI()}
 function clearOverlay(){ctx.setTransform(DPR||1,0,0,DPR||1,0,0);ctx.globalAlpha=1;ctx.clearRect(0,0,VW,VH);ctx.setTransform(1,0,0,1,0,0)}
 function toGarage(){clearTimeout(resultTimer);G.netRole=null;G.state='garage';G.paused=false;hud.style.display='none';if(document.pointerLockElement)document.exitPointerLock();clearOverlay();garageUI();showScreen('garage')}
 function showResults(){if(document.pointerLockElement)document.exitPointerLock();G.state='results';const r=G.result;$('rtitle').textContent=r.win===1?'VICTORY':r.win===0?'DEFEAT':'DRAW';$('rtitle').style.color=r.win===1?'#ffd24a':r.win===0?'#ff6a5a':'#ddd';
@@ -1487,8 +1506,8 @@ function openTree(){if(!NATIONS[garNat])garNat=(TANK[save.sel]||TANKS[0]).nat;co
   if(board){if(treeScroll){board.scrollLeft=treeScroll.x;board.scrollTop=treeScroll.y}const on=board.querySelector('.tnode.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'})}
   treeScroll=null;
   showScreen('tree')}
-function goBattle(){if(!owned(save.sel)){lockNote='Buy a tank before you battle.';garageUI();return}if(platoon.role==='guest'&&platoon.friend){platSay('Wait for the platoon leader to press BATTLE.');openPlatoon();return}save.map=$('mapsel').value;saveNow();audioInit();if(platoon.role==='host'){startPlatoonBattle();return}startBattle(save.map)}
-$('battle').onclick=goBattle;$('again').onclick=()=>{if(!owned(save.sel)){toGarage();return}audioInit();if(platoon.role==='guest'&&platoon.friend){platSay('Wait for the platoon leader to press BATTLE.');openPlatoon();return}if(platoon.role==='host'){startPlatoonBattle();return}startBattle(save.map)};$('togar').onclick=toGarage;
+function goBattle(){if(!owned(save.sel)){lockNote='Buy a tank before you battle.';garageUI();return}if(platoon.friend&&platoonTierMsg()){tierGapUI();platSay(platoonTierMsg());openPlatoon();return}if(platoon.role==='guest'&&platoon.friend){platSay('Wait for the platoon leader to press BATTLE.');openPlatoon();return}save.map=$('mapsel').value;saveNow();audioInit();if(platoon.role==='host'){startPlatoonBattle();return}startBattle(save.map)}
+$('battle').onclick=goBattle;$('again').onclick=()=>{if(!owned(save.sel)){toGarage();return}audioInit();if(platoon.friend&&platoonTierMsg()){tierGapUI();platSay(platoonTierMsg());openPlatoon();return}if(platoon.role==='guest'&&platoon.friend){platSay('Wait for the platoon leader to press BATTLE.');openPlatoon();return}if(platoon.role==='host'){startPlatoonBattle();return}startBattle(save.map)};$('togar').onclick=toGarage;
 function openTreeFromGarage(){garNat=(TANK[save.sel]||TANKS[0]).nat;save.view=save.sel;lockNote='';treeScroll=null;openTree()}
 $('treebtn').onclick=openTreeFromGarage;$('treeopen').onclick=openTreeFromGarage;
 $('sellbtn').onclick=()=>askSell(save.sel);$('sellyes').onclick=confirmSell;$('sellno').onclick=closeSell;
@@ -1839,7 +1858,19 @@ function platRefresh(){
     else wait.textContent='';
   }
   const pb=$('platbattle');if(pb)pb.style.display=platoon.role==='host'&&platoon.friend?'inline-block':'none';
-  platMates();
+  platMates();tierGapUI();
+}
+function platoonTierMsg(){
+  if(!platoon.friend||!TANK[platoon.friend.tank])return '';
+  const mine=(TANK[save.sel]||TANKS[0]).t, theirs=TANK[platoon.friend.tank].t;
+  if(abs(mine-theirs)<=1)return '';
+  return 'Platoon tanks must be within 1 tier (you: T'+mine+', friend: T'+theirs+')';
+}
+function tierGapUI(){
+  const msg=platoon.friend?platoonTierMsg():'';
+  const el=$('tiergap');if(el){el.textContent=msg;el.style.display=msg?'block':'none'}
+  const pb=$('platbattle');if(pb)pb.disabled=!!msg;
+  if(msg){const wait=$('platwait');if(wait)wait.textContent=msg}
 }
 function createPlatoon(){
   if(!net.ready){platSay('Still reaching the platoon helper. You can press BATTLE and play alone.');openPlatoon();return}
@@ -1995,11 +2026,16 @@ function startPlatoonBattle(){
   const fr=platoon.friend;
   if(!fr||!platoon.conn||!platoon.conn.open){platSay('Wait for a friend to join. Or press LEAVE to battle alone.');openPlatoon();return}
   if(!owned(save.sel)){platSay('Buy a tank before you battle.');return}
-  const me=TANK[save.sel]||TANKS[0];const pool=pickPool(me.t);const pick=()=>pool[floor(random()*pool.length)];
+  const gap=platoonTierMsg();
+  if(gap){tierGapUI();platSay(gap);openPlatoon();return}
+  const me=TANK[save.sel]||TANKS[0];
+  const theirs=(TANK[knownTank(fr.tank)]||me).t;
+  const spread=platoonSpread(me.t,theirs)||[me.t,me.t];
+  const pool=pickPool(spread[0],spread[1]);const pick=()=>pool[floor(random()*pool.length)];
   const mapId=save.map;const M=mapId&&mapId!=='random'?MAPS.find(m=>m.id===mapId)||MAPS[0]:MAPS[floor(random()*MAPS.length)];
   buildWorld(M);
   const names=BOTNAMES.slice().sort(()=>random()-.5);
-  G.tanks=[];G.shells=[];G.parts=[];G.nums=[];G.feed=[];G.msgs=[];G.cap=[0,0];G.time=0;G.result=null;G.now=0;G.spotT=0;G.hitDir=null;
+  G.tanks=[];G.shells=[];G.parts=[];G.nums=[];G.feed=[];G.msgs=[];G.cap=[0,0];G.time=0;G.result=null;G.now=0;G.spotT=0;G.hitDir=null;G.spread=spread.slice();
   platoon.sid=1;platoon.ev=[];platoon.snapAcc=1;platoon.inn=null;platoon.kitSeen=0;
   const guestId=knownTank(fr.tank);const bots=[];for(let i=0;i<5;i++)bots.push(pick());
   const seeds=[me,TANK[guestId]].concat(bots);const enemy=[];
@@ -2043,7 +2079,7 @@ setInterval(()=>{presenceTick();if($('flist'))friendsUI()},1000);
 startPresence();
 
 garageUI();showScreen('garage');requestAnimationFrame(frame);
-window.IB={G,W,cam,TANKS,TANK,NATIONS,LINE,LINKS,SHELL,startBattle,endBattle,fire,get save(){return save},keys,model,toGarage,stepBattle,renderBattle,armourAt,spotted,neUnlocked,grantNext,researchAll,specOf,gunIdx,openTree,garageUI,showGarageSection,pickTank,researchMod,buyMod,mountMod,researchTank,buyTank,sellTank,sellValue,buyBoost,tankState,treeProblems,owned,shellDamage,playerShell,switchShell,useKit,battleReward,tankXp,hudBoxes,platoon,get net(){return net},sendFriendReq,acceptFreq,declineFreq,sendQuick,inviteFriend,blockFriend,createPlatoon,joinPlatoon,leavePlatoon,rudeName,safeName,normCode};
+window.IB={G,W,cam,TANKS,TANK,NATIONS,LINE,LINKS,SHELL,startBattle,endBattle,fire,get save(){return save},keys,model,toGarage,stepBattle,renderBattle,armourAt,spotted,neUnlocked,grantNext,researchAll,specOf,gunIdx,openTree,garageUI,showGarageSection,pickTank,researchMod,buyMod,mountMod,researchTank,buyTank,sellTank,sellValue,buyBoost,tankState,treeProblems,owned,shellDamage,playerShell,switchShell,useKit,battleReward,tankXp,hudBoxes,platoon,get net(){return net},sendFriendReq,acceptFreq,declineFreq,sendQuick,inviteFriend,blockFriend,createPlatoon,joinPlatoon,leavePlatoon,rudeName,safeName,normCode,tierSpread,platoonSpread,platoonTierMsg};
 })();
 </script>
 </body>
