@@ -742,7 +742,8 @@ function battleReward(p,win){
   return {base,tier,kills,dmg,killXp,killCr,dmgXp,dmgCr,bonusXp,bonusCr,killXpRaw:kills*1000,killCrRaw:kills*2000,dmgXpRaw:dmg,dmgCrRaw:dmg*2,bonusXpRaw:base,bonusCrRaw:base*(5+tier),win:win===1,xp,fxp,cr,boost:b.name||'no booster'};
 }
 
-const BOTNAMES=['Ace_Jack','Rommel99','Wittmann','Kolobanov','Fadin','Pool','Barkmann','Carius','Lafayette','Knispel','Tiger_Tom','Steel_Rain','Panzerfaust','IronSide','Kv_Kat','Molotov','Blitzkrieg','Hammer','Kraken','Viper','Sabaton','Ural','Tundra','Grizzly','Falcon','Raptor','Nomad','Ghost','Bishop','Moose','Badger','Odin','Thor','Kaiser','Bulldog','Sniper_Sam','Dozer','Rustbucket','Krupp','Skoda_Steve','Viking','Samurai','Dragon','Caesar','Husar','Orzel'];
+const BOTNAMES=['Ace_Jack','Rommel99','Wittmann','Kolobanov','Fadin','Pool','Barkmann','Carius','Lafayette','Knispel','Tiger_Tom','Steel_Rain','Panzerfaust','IronSide','Kv_Kat','Molotov','Blitzkrieg','Hammer','Kraken','Viper','Sabaton','Ural','Tundra','Grizzly','Falcon','Raptor','Nomad','Ghost','Bishop','Moose','Badger','Odin','Thor','Kaiser','Bulldog','Sniper_Sam','Dozer','Rustbucket','Krupp','Skoda_Steve','Viking','Samurai','Dragon','Caesar','Husar','Orzel','Bandit','Comet','Dagger','Echo','Frost','Grit','Havoc','Jinx','Lynx','Maverick','Nimbus','Outlaw','Puma','Rogue','Sable'];
+function takeCall(bag){const n=bag&&bag.length?bag.pop():'';if(n)return n;return BOTNAMES[floor(random()*BOTNAMES.length)]}
 const MAPS=[
  {id:'mines',n:'Mines',sky:[.55,.72,.9],fog:[.68,.78,.88],ground:[[.36,.5,.22],[.46,.54,.28],[.52,.48,.36]],rock:[.48,.46,.42],seed:3,hill:22,trees:110,rocks:46,bushes:150,houses:8,desc:'Green hills around a rocky central rise and a small mining village'},
  {id:'sands',n:'Desert Sands',theme:'sand',sky:[.72,.78,.86],fog:[.86,.8,.68],ground:[[.82,.7,.48],[.74,.62,.42],[.66,.56,.4]],rock:[.68,.56,.42],seed:11,hill:14,trees:16,rocks:60,bushes:70,houses:26,desc:'Sand dunes, a walled desert town and stony ridges'},
@@ -1220,7 +1221,7 @@ function startBattle(mapId){const me=TANK[save.sel]||TANKS[0];const spread=tierS
   const names=BOTNAMES.slice().sort(()=>random()-.5);G.tanks=[];G.shells=[];G.parts=[];G.nums=[];G.feed=[];G.msgs=[];G.cap=[0,0];G.time=0;G.result=null;G.now=0;G.spotT=0;G.hitDir=null;
   const ally=[me],enemy=[];for(let i=0;i<6;i++)ally.push(pick());for(const a of ally){const same=pool.filter(p=>p.t===a.t&&p.c===a.c);const same2=pool.filter(p=>p.t===a.t);const c=same.length&&random()<.6?same:same2.length?same2:pool;enemy.push(c[floor(random()*c.length)])}
   G.spread=spread.slice();
-  ally.forEach((s,k)=>{const t=makeTank(s.id,0,k===0?'You':names.pop(),k===0);G.tanks.push(t)});enemy.forEach(s=>G.tanks.push(makeTank(s.id,1,names.pop(),false)));
+  ally.forEach((s,k)=>{const t=makeTank(s.id,0,k===0?'You':takeCall(names),k===0);G.tanks.push(t)});enemy.forEach(s=>G.tanks.push(makeTank(s.id,1,takeCall(names),false)));
   for(const team of [0,1]){const list=G.tanks.filter(t=>t.team===team);const b=W.bases[team],dir=team===0?1:-1;list.forEach((t,k)=>{t.x=b[0]+(k-3)*17+(random()-.5)*4;t.z=b[1]+dir*(30+(k%2)*14);t.yaw=team===0?0:PI;if(t.ai){t.ai.lane=k%3;if(t.s.c==='HT'&&random()<.5)t.ai.lane=1}collide(t);updateMatrices(t)})}
   G.player=G.tanks[0];cam.yaw=0;cam.pitch=-.12;cam.dist=14;cam.sniper=0;G.mapName=M.n;G.state='battle';G.paused=false;buildMinimap();showScreen(null);hud.style.display='block';G.countdown=3;sound('start')}
 let resultTimer=0;
@@ -1296,6 +1297,31 @@ function proj(p){const m=cam.VP;const x=m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],y=m[
 const hud=document.getElementById('hud');
 function txt(s,x,y,c,sz,al,bold){ctx.font=(bold?'700 ':'')+(sz||13)+'px Oswald,Arial,sans-serif';ctx.textAlign=al||'center';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';ctx.strokeText(s,x,y);ctx.fillStyle=c||'#fff';ctx.fillText(s,x,y)}
 function bar(x,y,w,h,f,c){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(x-1,y-1,w+2,h+2);ctx.fillStyle=c;ctx.fillRect(x,y,w*clamp(f,0,1),h)}
+function plateScale(d){return clamp(1.22-d/900,.82,1.28)}
+function tankPlate(t){
+  if(!t||!t.alive||(t.hp|0)<=0||!t.s)return null;
+  const who=t===G.player?'You':(t.name||BOTNAMES[(Math.max(0,G.tanks.indexOf(t))+BOTNAMES.length)%BOTNAMES.length]);
+  const tier=t.s.t|0;
+  return {who,tier,tank:t.s.n||'Tank',line:'T'+tier+' · '+(t.s.n||'Tank'),color:t.team===0?'#7dff7a':'#ff6a5a'};
+}
+function drawTankPlate(t,sx,sy,d){
+  const plate=tankPlate(t);if(!plate)return;
+  const sc=plateScale(d),nameSz=Math.round(16*sc),subSz=Math.round(13*sc);
+  const yName=sy-Math.round(nameSz+subSz+6*sc),ySub=sy-Math.round(8*sc);
+  txt(plate.who,sx,yName,plate.color,nameSz,'center',true);
+  const badge='T'+plate.tier;
+  ctx.font='700 '+subSz+'px Oswald,Arial,sans-serif';
+  const pad=Math.round(6*sc),bw=ctx.measureText(badge).width+pad*2,bh=Math.round(subSz+5*sc);
+  const tw=ctx.measureText(plate.tank).width,gap=Math.round(6*sc),total=bw+gap+tw;
+  const x=sx-total/2,by=ySub-bh+Math.round(3*sc);
+  ctx.fillStyle='rgba(0,0,0,.62)';ctx.fillRect(x,by,bw,bh);
+  ctx.strokeStyle=plate.color;ctx.lineWidth=Math.max(1,sc);ctx.strokeRect(x+.5,by+.5,bw-1,bh-1);
+  txt(badge,x+bw/2,ySub,plate.color,subSz,'center',true);
+  txt(plate.tank,x+bw+gap,ySub,'#f4ecc8',subSz,'left');
+  const barW=Math.round(72*sc),barH=Math.max(4,Math.round(5*sc));
+  bar(sx-barW/2,sy+2,barW,barH,t.hp/t.maxhp,plate.color);
+  if(t.team===1&&cam.sniper)txt(String(t.hp|0),sx,sy+barH+14,'#fff',Math.round(11*sc));
+}
 function predict(r){if(!r||r.kind!=='tank'||!r.tank.alive||r.tank.team===0)return null;const a=armourAt(r.tank,r.hit,cam.dir);const sh=playerShell(G.player);if(sh.he)return ['#ffb03a',a];const eff=a.a/max(cos(max(0,a.ang-sh.norm)*PI/180),.05);a.eff=eff;if(a.ang>(sh.heat?85:(a.ba==null?70:a.ba))&&sh.cal<a.a*3)return ['#ff4a3a',a];return [sh.pen>=eff*1.15?'#4cff5a':sh.pen>=eff*.85?'#ffd84a':'#ff4a3a',a]}
 function hudBoxes(touch){if(touch==null)touch=isTouch;const m=12;
   const mm=touch?118:clamp(Math.round(Math.min(VW,VH)*0.2),128,190);
@@ -1314,9 +1340,8 @@ function hudBoxes(touch){if(touch==null)touch=isTouch;const m=12;
   const adren={x:rx-rr,y:ry-rr,w:rr*2,h:rr*2+16},speed={x:fx-rr,y:fy-rr,w:rr*2,h:rr*2+16};
   return {mm,mmX,mmY,rr,rx,ry,fx,fy,shellW,shellGap,shellH,shellX,shellY,cardX,cardY,cardW,cardH,tank:{x:cardX,y:cardY,w:cardW,h:cardH},shells,adren,speed,map:{x:mmX,y:mmY,w:mm,h:mm}}}
 function drawHUD(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,VW,VH);if(G.state!=='battle')return;const p=G.player;
-  // labels over tanks
-  for(const t of G.tanks){if(t===p||!t.alive)continue;if(t.team===1&&!spotted(t,0))continue;const d=hypot(t.x-cam.eye[0],t.z-cam.eye[2]);if(d>600)continue;const s=proj([t.x,t.y+t.i.H+t.i.th+2.2,t.z]);if(!s)continue;
-    const c=t.team===0?'#7dff7a':'#ff6a5a';bar(s[0]-30,s[1],60,5,t.hp/t.maxhp,c);txt(t.s.n+(d<350?'':''),s[0],s[1]-5,c,11);if(t.team===1&&cam.sniper)txt(t.hp+'',s[0],s[1]+16,'#fff',10)}
+  // name and tier above each living tank. Destroyed tanks stay unlabeled.
+  for(const t of G.tanks){if(!t.alive||(t.hp|0)<=0)continue;if(t.team===1&&!spotted(t,0))continue;if(t===p&&cam.sniper)continue;const d=hypot(t.x-cam.eye[0],t.z-cam.eye[2]);if(d>720)continue;const s=proj([t.x,t.y+t.i.H+t.i.th+2.8,t.z]);if(!s||s[0]<-120||s[0]>VW+120||s[1]<-90||s[1]>VH+50)continue;drawTankPlate(t,s[0],s[1],d)}
   for(const n of G.nums){const s=proj(vadd(n.p,[0,n.t*2.5,0]));if(!s)continue;ctx.globalAlpha=clamp(1.6-n.t,0,1);txt(n.txt,s[0],s[1],n.col,n.big?22:14,'center',true);ctx.globalAlpha=1}
   const cx=VW/2,cy=VH/2;
   if(cam.sniper&&p.alive){const R=min(VW,VH)*.46;ctx.fillStyle='rgba(0,0,0,.82)';ctx.beginPath();ctx.rect(0,0,VW,VH);ctx.arc(cx,cy,R,0,PI*2,true);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx-14,cy);ctx.moveTo(cx+14,cy);ctx.lineTo(cx+R,cy);ctx.moveTo(cx,cy+14);ctx.lineTo(cx,cy+R);ctx.stroke();txt((cam.sniper===2?'x8':'x4'),cx+R*.7,cy+R*.75,'#ffd24a',16)}
@@ -2067,8 +2092,8 @@ function startPlatoonBattle(){
   for(const a of seeds){const same=pool.filter(p=>p.t===a.t&&p.c===a.c);const same2=pool.filter(p=>p.t===a.t);const c=same.length&&random()<.6?same:same2.length?same2:pool;enemy.push(c[floor(random()*c.length)])}
   G.tanks.push(makeTank(me.id,0,safeName(save.nm),true));
   G.tanks.push(makeTank(guestId,0,fr.name,false,{human:1,mounts:cleanMounts(fr.mounts),gun:fr.gun|0}));
-  for(const b of bots)G.tanks.push(makeTank(b.id,0,names.pop(),false));
-  for(const e of enemy)G.tanks.push(makeTank(e.id,1,names.pop(),false));
+  for(const b of bots)G.tanks.push(makeTank(b.id,0,takeCall(names),false));
+  for(const e of enemy)G.tanks.push(makeTank(e.id,1,takeCall(names),false));
   G.tanks.forEach((t,i)=>t.netSlot=i);
   for(const team of [0,1]){const list=G.tanks.filter(t=>t.team===team);const b=W.bases[team],dir=team===0?1:-1;list.forEach((t,k)=>{t.x=b[0]+(k-3)*17+(random()-.5)*4;t.z=b[1]+dir*(30+(k%2)*14);t.yaw=team===0?0:PI;if(t.ai){t.ai.lane=k%3;if(t.s.c==='HT'&&random()<.5)t.ai.lane=1}collide(t);updateMatrices(t)})}
   G.player=G.tanks[0];cam.yaw=0;cam.pitch=-.12;cam.dist=14;cam.sniper=0;G.mapName=M.n;G.netRole='host';G.state='battle';G.paused=false;G.countdown=3;
@@ -2104,7 +2129,7 @@ setInterval(()=>{presenceTick();if($('flist'))friendsUI()},1000);
 startPresence();
 
 garageUI();showScreen('garage');requestAnimationFrame(frame);
-window.IB={G,W,cam,TANKS,TANK,NATIONS,LINE,LINKS,SHELL,startBattle,endBattle,fire,get save(){return save},keys,model,toGarage,stepBattle,renderBattle,armourAt,spotted,neUnlocked,grantNext,researchAll,specOf,gunIdx,openTree,garageUI,showGarageSection,pickTank,researchMod,buyMod,mountMod,researchTank,buyTank,sellTank,sellValue,buyBoost,tankState,treeProblems,owned,shellDamage,playerShell,switchShell,useKit,battleReward,tankXp,hudBoxes,platoon,get net(){return net},sendFriendReq,acceptFreq,declineFreq,sendQuick,inviteFriend,blockFriend,createPlatoon,joinPlatoon,leavePlatoon,rudeName,safeName,normCode,tierSpread,platoonSpread,platoonTierMsg,resetProgress};
+window.IB={G,W,cam,TANKS,TANK,NATIONS,LINE,LINKS,SHELL,startBattle,endBattle,fire,get save(){return save},keys,model,toGarage,stepBattle,renderBattle,armourAt,spotted,neUnlocked,grantNext,researchAll,specOf,gunIdx,openTree,garageUI,showGarageSection,pickTank,researchMod,buyMod,mountMod,researchTank,buyTank,sellTank,sellValue,buyBoost,tankState,treeProblems,owned,shellDamage,playerShell,switchShell,useKit,battleReward,tankXp,hudBoxes,platoon,get net(){return net},sendFriendReq,acceptFreq,declineFreq,sendQuick,inviteFriend,blockFriend,createPlatoon,joinPlatoon,leavePlatoon,rudeName,safeName,normCode,tierSpread,platoonSpread,platoonTierMsg,resetProgress,tankPlate,plateScale,startPlatoonBattle,netBeginGuest};
 })();
 </script>
 </body>
