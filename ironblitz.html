@@ -510,6 +510,14 @@ function ensureMods(id){
   return m;
 }
 function ownFree(id){save.tankR[id]=1;save.own[id]=1;ensureMods(id)}
+/* ===== free NE tanks for every player. To make NE paid again later, set FREE_NE_TANKS to false. ===== */
+const FREE_NE_TANKS=true;
+function grantFreeNE(){
+  if(!FREE_NE_TANKS)return;
+  let added=false;
+  for(const t of TANKS)if(t.nat==='ne'&&!owned(t.id)){ownFree(t.id);added=true}
+  if(added)saveNow();
+}
 function ownAlong(id){const seen={};function walk(i){if(!i||seen[i]||!TANK[i])return;seen[i]=1;const ps=PARENTS[i]||[];if(ps.length)walk(ps[0]);ownFree(i)}walk(id)}
 function firstOwned(){const t=TANKS.find(x=>owned(x.id)&&x.t===1)||TANKS.find(x=>owned(x.id));return t?t.id:TANKS[0].id}
 function bootSave(){
@@ -571,11 +579,13 @@ function bootSave(){
   save.blocked=save.blocked.map(normCode).filter((x,i,a)=>x.length===6&&a.indexOf(x)===i);
   for(const id in save.own)if(owned(id))ensureMods(id);
   try{localStorage.setItem('iblitz_v1',JSON.stringify(save))}catch(e){}
+  grantFreeNE(); // every player gets all NE tanks, on new and existing saves
 }
 function resetProgress(){
   const keep={nm:save.nm,fid:save.fid,sens:save.sens||1,friends:save.friends||[],outReq:save.outReq||[],inReq:save.inReq||[],blocked:save.blocked||[],recent:save.recent||[],hist:save.hist||{}};
   save={sel:'m2',view:'m2',map:'random',battles:0,wins:0,dmg:0,kills:0,sens:keep.sens,xp:0,cr:0,fxp:0,own:{},tankR:{},mods:{},gun:{},txp:{},bag:{xp2:4,xp3:1,cr2:3,fxp3:1},kit:{adren:3,nitro:3},on:{xp:'xp2',cr:'cr2',fxp:null},starter:1,day:new Date().toISOString().slice(0,10),v:5,nm:keep.nm,fid:keep.fid,friends:keep.friends,outReq:keep.outReq,inReq:keep.inReq,blocked:keep.blocked,recent:keep.recent,hist:keep.hist};
   for(const t of TANKS)if(!(PARENTS[t.id]||[]).length&&!t.prem)ownFree(t.id);
+  grantFreeNE();
   if(!owned(save.sel))save.sel=firstOwned();
   save.view=save.sel;
   garNat=(TANK[save.sel]||TANKS[0]).nat;
@@ -1516,7 +1526,7 @@ function openTree(){if(!NATIONS[garNat])garNat=(TANK[save.sel]||TANKS[0]).nat;co
   const pos=t=>[labelW+(t.t-1)*(cellW+gapX)+8, (t.row||0)*(cellH+gapY)+10];
   let lines='';
   for(const t of nodes)for(const c of LINKS[t.id]||[]){if(!TANK[c]||TANK[c].nat!==nat||TANK[c].prem)continue;const a=pos(t),b=pos(TANK[c]);const x1=a[0]+cellW,y1=a[1]+cellH/2,x2=b[0],y2=b[1]+cellH/2;const mid=(x1+x2)/2;lines+=`<path d="M${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}" />`}
-  const note=nat==='ne'?'Ryan\'s line, Spark to Ryder. The starters are free. Research the top gun, turret, and tracks to open the next tank, then buy that tank with credits. Each tank also has an engine and hull you can upgrade.':'Gold is owned. Blue is researched and ready to buy. A dashed box can be researched. Grey is still locked. Lines split into medium, heavy, light and destroyer paths.';
+  const note=nat==='ne'?(FREE_NE_TANKS?'Ryan\'s line, Spark to Ryder. Every NE tank is free for everyone. Each tank also has a turret, tracks, engine and hull you can upgrade.':'Ryan\'s line, Spark to Ryder. The starters are free. Research the top gun, turret, and tracks to open the next tank, then buy that tank with credits. Each tank also has an engine and hull you can upgrade.'):'Gold is owned. Blue is researched and ready to buy. A dashed box can be researched. Grey is still locked. Lines split into medium, heavy, light and destroyer paths.';
   const rowName={};for(const t of nodes)if(rowName[t.row]==null)rowName[t.row]=t.branch||CLS[t.c];
   if(!TANK[save.view]||TANK[save.view].nat!==nat){const keep=TANK[save.sel]&&TANK[save.sel].nat===nat?save.sel:null;const ownedOne=TANKS.find(t=>t.nat===nat&&owned(t.id));const first=TANKS.find(t=>t.nat===nat);save.view=keep||(ownedOne&&ownedOne.id)||(first&&first.id)}
   let natBtns='<div id="treenats">';for(const k in NATIONS)natBtns+=`<button type="button" class="nat${k===nat?' on':''}" data-nat="${k}">${NATIONS[k].flag} ${NATIONS[k].n}</button>`;natBtns+='</div>';
