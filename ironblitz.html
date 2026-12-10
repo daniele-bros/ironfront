@@ -755,6 +755,10 @@ function nextNames(id){return (LINKS[id]||[]).map(n=>TANK[n].n).join(', ')}
 function battleTankId(){if(!owned(save.sel))save.sel=firstOwned();return save.sel}
 function walletText(){const id=battleTankId();const nm=TANK[id]?TANK[id].n:'Tank';return nm+' XP '+tankXp(id).toLocaleString()+'   ·   FREE XP '+(save.fxp|0).toLocaleString()+'   ·   CR '+(save.cr|0).toLocaleString()}
 function tierWinReward(tier){const t=clamp(tier|0,1,TIER_MAX);return 100*Math.pow(50,(t-1)/9)}
+function lowTierBonus(tier,kills,dmg){
+  if((tier|0)<1||(tier|0)>4)return {kill:0,dmg:0};
+  return {kill:(kills|0)*100,dmg:Math.floor((dmg|0)/100)*100};
+}
 function rewardParts(tier,kills,dmg,win,alive){
   const play=12+tier*4+Math.round(dmg/24)+kills*12;
   const winPart=win?16+tier*3:0, alivePart=alive?6:0, base=play+winPart+alivePart;
@@ -773,10 +777,12 @@ function battleReward(p,win){
   const kc=split(score.killCr,score.killCr+score.dmgCr+score.bonusCr,crExact), dc=split(score.dmgCr,score.killCr+score.dmgCr+score.bonusCr,crExact);
   const killXp=kx.part, dmgXp=dx.part, bonusXp=kx.pre-killXp-dmgXp;
   const killCr=kc.part, dmgCr=dc.part, bonusCr=kc.pre-killCr-dmgCr;
+  const low=lowTierBonus(tier,kills,dmg);
+  const xpPre=kx.pre+low.kill+low.dmg, crPre=kc.pre+low.kill+low.dmg;
   const CAP=tier>10?Math.round(curve):5000;// tier I to X stay capped at 5,000. Tier XI is paid its own curve.
-  const xp=min(CAP,max(0,kx.pre)), cr=min(CAP,max(0,kc.pre));
+  const xp=min(CAP,max(0,xpPre)), cr=min(CAP,max(0,crPre));
   const fxp=Math.round(xp*.08*b.fxp/b.xp);
-  return {base:score.base,tier,kills,dmg,curve:Math.round(curve),killXp,killCr,dmgXp,dmgCr,bonusXp,bonusCr,killXpRaw:killXp,killCrRaw:killCr,dmgXpRaw:dmgXp,dmgCrRaw:dmgCr,bonusXpRaw:bonusXp,bonusCrRaw:bonusCr,win:won,xp,fxp,cr,xpCap:kx.pre>CAP,crCap:kc.pre>CAP,boost:b.name||'no booster'};
+  return {base:score.base,tier,kills,dmg,curve:Math.round(curve),killXp,killCr,dmgXp,dmgCr,bonusXp,bonusCr,lowTier:tier<=4,lowKill:low.kill,lowDmg:low.dmg,killXpRaw:killXp,killCrRaw:killCr,dmgXpRaw:dmgXp,dmgCrRaw:dmgCr,bonusXpRaw:bonusXp,bonusCrRaw:bonusCr,win:won,xp,fxp,cr,xpCap:xpPre>CAP,crCap:crPre>CAP,boost:b.name||'no booster'};
 }
 
 const BOTNAMES=['Ace_Jack','Rommel99','Wittmann','Kolobanov','Fadin','Pool','Barkmann','Carius','Lafayette','Knispel','Tiger_Tom','Steel_Rain','Panzerfaust','IronSide','Kv_Kat','Molotov','Blitzkrieg','Hammer','Kraken','Viper','Sabaton','Ural','Tundra','Grizzly','Falcon','Raptor','Nomad','Ghost','Bishop','Moose','Badger','Odin','Thor','Kaiser','Bulldog','Sniper_Sam','Dozer','Rustbucket','Krupp','Skoda_Steve','Viking','Samurai','Dragon','Caesar','Husar','Orzel','Bandit','Comet','Dagger','Echo','Frost','Grit','Havoc','Jinx','Lynx','Maverick','Nimbus','Outlaw','Puma','Rogue','Sable'];
@@ -1589,7 +1595,8 @@ function toGarage(){clearTimeout(resultTimer);G.netRole=null;G.state='garage';G.
 function showResults(){if(document.pointerLockElement)document.exitPointerLock();G.state='results';const r=G.result;$('rtitle').textContent=r.win===1?'VICTORY':r.win===0?'DEFEAT':'DRAW';$('rtitle').style.color=r.win===1?'#ffd24a':r.win===0?'#ff6a5a':'#ddd';
   $('rreason').textContent=r.reason+' · '+G.mapName+' · '+floor(G.time/60)+':'+String(floor(G.time%60)).padStart(2,'0');const p=G.player;const earn=G.earn||{xp:0,fxp:0,cr:0,boost:''};$('rme').textContent=`Your ${p.s.n}: ${p.dmg} damage, ${p.kills} kill${p.kills===1?'':'s'}${p.alive?', survived':''}${earn.drop?' · found booster: '+earn.drop:''}`;
   const pay=(label,xp,cr)=>`<tr><td>${label}</td><td>${(xp||0).toLocaleString()} XP</td><td>${(cr||0).toLocaleString()} coins</td></tr>`;
-  $('rpay').innerHTML=`<table><tr><th></th><th>Tank XP</th><th>Coins</th></tr>${pay((earn.kills||0)+' kill'+((earn.kills||0)===1?'':'s'),earn.killXp,earn.killCr)}${pay((earn.dmg||0)+' damage',earn.dmgXp,earn.dmgCr)}${pay(earn.win?'Battle bonus + win':'Battle bonus',earn.bonusXp,earn.bonusCr)}${earn.boost&&earn.boost!=='no booster'?`<tr><td colspan="3">Then boosters: ${earn.boost}</td></tr>`:''}<tr><td colspan="3">Tier ${ROMAN[earn.tier]||earn.tier||'I'} normal win is about ${(earn.curve||0).toLocaleString()} XP and the same in coins.</td></tr>${earn.xpCap||earn.crCap?'<tr><td colspan="3">Capped at 5,000.</td></tr>':''}<tr class="tot"><td>Total</td><td>${(earn.xp||0).toLocaleString()} XP</td><td>${(earn.cr||0).toLocaleString()} coins</td></tr><tr><td>Free XP</td><td colspan="2">${(earn.fxp||0).toLocaleString()}</td></tr></table>`;
+  const lowRows=earn.lowTier?pay('Kills '+(earn.kills||0)+' × 100',earn.lowKill,earn.lowKill)+pay('Damage '+(earn.dmg||0)+' → +'+(earn.lowDmg||0),earn.lowDmg,earn.lowDmg):'';
+  $('rpay').innerHTML=`<table><tr><th></th><th>Tank XP</th><th>Coins</th></tr>${pay((earn.kills||0)+' kill'+((earn.kills||0)===1?'':'s'),earn.killXp,earn.killCr)}${pay((earn.dmg||0)+' damage',earn.dmgXp,earn.dmgCr)}${lowRows}${pay(earn.win?'Battle bonus + win':'Battle bonus',earn.bonusXp,earn.bonusCr)}${earn.boost&&earn.boost!=='no booster'?`<tr><td colspan="3">Then boosters: ${earn.boost}</td></tr>`:''}<tr><td colspan="3">Tier ${ROMAN[earn.tier]||earn.tier||'I'} normal win is about ${(earn.curve||0).toLocaleString()} XP and the same in coins.</td></tr>${earn.xpCap||earn.crCap?'<tr><td colspan="3">Capped at 5,000.</td></tr>':''}<tr class="tot"><td>Total</td><td>${(earn.xp||0).toLocaleString()} XP</td><td>${(earn.cr||0).toLocaleString()} coins</td></tr><tr><td>Free XP</td><td colspan="2">${(earn.fxp||0).toLocaleString()}</td></tr></table>`;
   const row=t=>`<tr class="${t.alive?'':'dead'}${t===p?' me':''}"><td>${t.name}</td><td>${ROMAN[t.s.t]} ${t.s.n}</td><td>${t.dmg}</td><td>${t.kills}</td></tr>`;const srt=a=>a.sort((x,y)=>y.dmg-x.dmg);
   $('rtab').innerHTML=`<div><h4 style="color:#7dff7a">Your team</h4><table><tr><th>Player</th><th>Tank</th><th>Dmg</th><th>Kills</th></tr>${srt(G.tanks.filter(t=>t.team===0)).map(row).join('')}</table></div><div><h4 style="color:#ff6a5a">Enemy team</h4><table><tr><th>Player</th><th>Tank</th><th>Dmg</th><th>Kills</th></tr>${srt(G.tanks.filter(t=>t.team===1)).map(row).join('')}</table></div>`;
   resultFriendBtn();showScreen('results');hud.style.display='none'}
