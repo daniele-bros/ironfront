@@ -82,6 +82,10 @@ body{font-family:'Share Tech Mono','Courier New',monospace;color:var(--cream);us
 .premc b{display:block;color:var(--gold);font-family:'Oswald',sans-serif;font-size:15px;letter-spacing:1px}
 .premc.on{border-color:var(--gold);background:rgba(232,200,74,.18)}
 .premc.own{border-color:#e8c84a}
+.sellbtn{display:block;width:100%;margin-top:8px;min-height:48px;font-family:'Oswald',sans-serif;font-size:18px;letter-spacing:1px;background:transparent;color:#ffb03a;border:1px solid #ffb03a;cursor:pointer;border-radius:3px}.sellbtn:disabled{opacity:.45;cursor:default}
+#selldlg{position:absolute;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.75)}
+#selldlg h2{font-family:'Oswald',sans-serif;color:var(--gold);font-size:28px;letter-spacing:1px;margin-bottom:8px}
+#sellbody{font-size:18px;line-height:1.5;margin:8px 0 14px}
 .legend .lg.buy{border-color:#7ec8ff}.legend .lg.open{border-style:dashed}.legend .lg.lock{opacity:.45}
 .btn{display:inline-block;font-family:'Oswald',sans-serif;letter-spacing:3px;font-size:15px;padding:10px 22px;margin:4px;border:1px solid var(--gold);color:var(--gold);background:transparent;cursor:pointer}.btn:hover{background:var(--gold);color:#000}.btn.big{font-size:22px;width:100%;margin:10px 0 4px;background:var(--gold);color:#000}
 select{background:#1a1810;color:var(--cream);border:1px solid var(--border);font-family:inherit;padding:5px;width:100%;margin-top:8px}
@@ -116,7 +120,7 @@ select{background:#1a1810;color:var(--cream);border:1px solid var(--border);font
     <button type="button" id="treebtn">TECH TREE</button>
   </nav>
   <section id="garpanel">
-    <div class="sec on" data-sec="tanks"><h2 id="heroname">TANK</h2><div id="herosub"></div><p id="heronote" class="blurb"></p><button class="btn big" id="treeopen" type="button">TECH TREE</button><p class="ms">This is your battle tank. Open the tech tree, click a tank you own, then press Drive.</p><div id="rec"></div></div>
+    <div class="sec on" data-sec="tanks"><h2 id="heroname">TANK</h2><div id="herosub"></div><p id="heronote" class="blurb"></p><button class="btn big" id="treeopen" type="button">TECH TREE</button><button class="sellbtn" id="sellbtn" type="button">SELL</button><p id="sellnote" class="ms"></p><p class="ms">This is your battle tank. Open the tech tree, click a tank you own, then press Drive.</p><div id="rec"></div></div>
     <div class="sec" data-sec="modules"><h2>MODULES</h2><div id="stats"></div><div id="lockmsg"></div></div>
     <div class="sec" data-sec="boosts"><h2>BOOSTERS</h2><p class="ms">Turn one of each kind on. A charge is used up after one battle. You do not get much XP or money without one.</p><div id="boostbox"></div></div>
     <div class="sec" data-sec="kits"><h2>ITEMS</h2><p class="ms">Buy these with credits. Press the key in a battle. Each use spends one.</p><div id="kitbox"></div></div>
@@ -131,6 +135,7 @@ select{background:#1a1810;color:var(--cream);border:1px solid var(--border);font
 <div class="scr mid" id="results"><div class="panel"><div id="rtitle"></div><div id="rreason"></div><div id="rme"></div><div id="rtab"></div><div style="margin-top:14px"><button class="btn" id="again">BATTLE AGAIN</button><button class="btn" id="togar">GARAGE</button></div></div></div>
 <div class="scr mid" id="tree"><div class="panel" id="treep"></div></div>
 <div class="scr mid" id="pause"><div class="panel" style="width:min(92vw,380px)"><div id="rtitle2" style="font-family:Oswald,sans-serif;letter-spacing:6px;font-size:28px;color:var(--gold)">PAUSED</div><p class="note">Click the game to lock the mouse again.</p><button class="btn" id="resume">RESUME</button><button class="btn" id="leave">LEAVE BATTLE</button></div></div>
+<div id="selldlg"><div class="panel" style="width:min(92vw,520px)"><h2 id="selltitle">Sell this tank?</h2><p id="sellbody"></p><button class="btn big" id="sellyes" type="button">SELL</button><button class="btn" id="sellno" type="button">KEEP IT</button></div></div>
 <script src="analytics.js"></script>
 <script>
 (function(){
@@ -501,6 +506,7 @@ function bootSave(){
     save.v=3;
   }
   if((save.v|0)<4)save.v=4;
+  if((save.v|0)<5)save.v=5;
   save.fxp=save.fxp|0;save.txp=save.txp||{};
   save.bag=Object.assign({xp2:0,xp3:0,cr2:0,fxp3:0}, save.bag||{});
   save.kit=Object.assign({adren:0,nitro:0}, save.kit||{});
@@ -607,6 +613,40 @@ function researchTank(id,useFree){
   const cost=tankCost(t);const err=payResearch(from,cost.xp,!!useFree);if(err)return err;
   save.tankR[id]=1;saveNow();return '';
 }
+function ownedCount(){let n=0;for(const t of TANKS)if(owned(t.id))n++;return n}
+function sellValue(id){
+  const t=TANK[id];if(!t||!owned(id))return {tank:0,mods:0,total:0};
+  const tank=tankCost(t).cr;let mods=0;const pack=save.mods&&save.mods[id];
+  if(pack)for(const kind of KINDS)for(const i of pack.b[kind]||[])if(i>0)mods+=modCost(t,kind,i).cr;
+  return {tank,mods,total:tank+mods};
+}
+function sellTank(id){
+  const t=TANK[id];if(!t||!owned(id))return 'You do not own that tank.';
+  if(ownedCount()<=1)return 'You have to keep at least one tank.';
+  const v=sellValue(id);
+  save.cr=(save.cr|0)+v.total;save.own[id]=0;
+  if(!t.prem)save.tankR[id]=1;
+  const pack=ensureMods(id);
+  for(const k of KINDS){pack.b[k]=[0];pack.m[k]=0}
+  if(save.gun)save.gun[id]=0;
+  if(!owned(save.sel)){const next=TANKS.find(x=>owned(x.id));save.sel=next.id}
+  if(!TANK[save.view]||!owned(save.view))save.view=save.sel;
+  garNat=(TANK[save.sel]||t).nat;
+  lockNote='Sold '+t.n+' for '+v.total.toLocaleString()+' credits. Research and tank XP stay.';
+  saveNow();return '';
+}
+let sellTarget=null;
+function askSell(id){
+  if(!owned(id))return;
+  if(ownedCount()<=1){lockNote='You have to keep at least one tank.';garageUI();if($('tree').style.display!=='none')openTree();return}
+  sellTarget=id;const t=TANK[id],v=sellValue(id);
+  $('selltitle').textContent='Sell '+t.n+'?';
+  $('sellbody').textContent='Tank '+v.tank.toLocaleString()+' credits + modules '+v.mods.toLocaleString()+' credits. Sell for '+v.total.toLocaleString()+' credits? Research and this tank\'s XP stay. Shells and boosters stay too, because they belong to you, not one tank.';
+  $('sellyes').textContent='SELL FOR '+v.total.toLocaleString();
+  $('selldlg').style.display='flex';
+}
+function closeSell(){$('selldlg').style.display='none';sellTarget=null}
+function confirmSell(){const id=sellTarget;closeSell();if(!id)return;sellTank(id);garageUI();if($('tree').style.display!=='none')openTree();else showGarageSection('tanks')}
 function buyTank(id){
   const t=TANK[id];if(!t)return 'Unknown tank.';if(save.own[id]){save.sel=id;save.view=id;saveNow();return ''}
   if(!t.prem&&!save.tankR[id])return 'Research it with XP first.';
@@ -1246,6 +1286,7 @@ function showGarageSection(id){
 }
 function garageUI(){const hero=TANK[save.sel]||TANKS[0];
   if($('heroname')){$('heroname').textContent=hero.n;$('herosub').textContent=NATIONS[hero.nat].flag+' '+NATIONS[hero.nat].n+'  ·  Tier '+ROMAN[hero.t]+' '+CLS[hero.c]+(hero.branch?'  ·  '+hero.branch:'');$('heronote').textContent=hero.note||'Your tank for the next battle.'}
+  const sb=$('sellbtn');if(sb){const v=sellValue(hero.id),last=ownedCount()<=1;sb.disabled=last;sb.textContent=last?'KEEP THIS TANK':'SELL FOR '+v.total.toLocaleString();const sn=$('sellnote');if(sn)sn.textContent=last?'You have to keep at least one tank.':'Tank '+v.tank.toLocaleString()+' + modules '+v.mods.toLocaleString()+'. Research and XP stay.'}
   const wal=$('wallet');if(wal)wal.textContent=walletText();
   const box=$('boostbox');
   if(box){let bh='';for(const id of ['xp2','xp3','cr2','fxp3']){const on=save.on[BOOST[id].k]===id;bh+=`<button type="button" class="chip${on?' on':''}" data-act="boost" data-id="${id}">${on?'ON · ':''}${BOOST[id].n} · ${save.bag[id]||0} left</button>`}box.innerHTML=bh;wireActs(box)}
@@ -1274,9 +1315,10 @@ function showResults(){if(document.pointerLockElement)document.exitPointerLock()
   showScreen('results');hud.style.display='none'}
 function togglePause(force){if(G.state!=='battle')return;G.paused=force===true?true:!G.paused;showScreen(G.paused?'pause':null)}
 let treeScroll=null,treeMode='tech';
+function sellChip(id){if(!owned(id))return '';if(ownedCount()<=1)return '<button class="sellbtn" type="button" disabled style="width:auto;min-width:200px">KEEP THIS TANK</button>';return `<button class="sellbtn" type="button" id="sellopen" style="width:auto;min-width:200px">SELL FOR ${sellValue(id).total.toLocaleString()}</button>`}
 function treeAction(id){const t=TANK[id];if(!t)return '';const st=tankState(id);const head=`<div class="tactname">${NATIONS[t.nat].flag} ${t.n}<span>Tier ${ROMAN[t.t]} ${CLS[t.c]}${t.branch?' · '+t.branch:''}</span></div>`;
-  if(st==='own'&&id===save.sel)return head+'<button class="btn big" type="button" disabled>THIS IS YOUR TANK</button>';
-  if(st==='own')return head+'<button class="btn big" id="drivetank" type="button">DRIVE</button>';
+  if(st==='own'&&id===save.sel)return head+'<button class="btn big" type="button" disabled>THIS IS YOUR TANK</button>'+sellChip(id);
+  if(st==='own')return head+'<button class="btn big" id="drivetank" type="button">DRIVE</button>'+sellChip(id);
   if(st==='buy'){const c=tankCost(t);return head+`<button class="btn big" id="buytree" type="button" ${save.cr<c.cr?'disabled':''}>BUY ${c.cr.toLocaleString()}</button>`}
   if(st==='open'){const c=tankCost(t);const from=researchParent(id);const have=from?tankXp(from):0;const free=save.fxp|0;return head+`<button class="btn" id="restree" type="button" ${have<c.xp?'disabled':''}>RESEARCH ${c.xp.toLocaleString()} XP</button><button class="btn" id="restreefree" type="button" ${have+free<c.xp?'disabled':''}>USE FREE XP</button>`}
   return head+`<p class="ms">${lockReason(id)}</p>`}
@@ -1311,6 +1353,7 @@ function openTree(){if(!NATIONS[garNat])garNat=(TANK[save.sel]||TANKS[0]).nat;co
   $('treep').querySelectorAll('#treemode [data-mode]').forEach(b=>b.onclick=()=>{treeMode=b.dataset.mode;if(treeMode==='prem'&&!(TANK[save.view]&&TANK[save.view].prem)){const p=TANKS.find(t=>t.nat===garNat&&t.prem);if(p)focusTreeTank(p.id)}if(treeMode==='tech'&&TANK[save.view]&&TANK[save.view].prem){const tech=TANKS.find(t=>t.nat===garNat&&!t.prem);if(tech)focusTreeTank(tech.id)}openTree()});
   $('treep').querySelectorAll('#treenats [data-nat]').forEach(b=>b.onclick=()=>{garNat=b.dataset.nat;const keep=TANK[save.sel]&&TANK[save.sel].nat===garNat?save.sel:null;const ownedOne=TANKS.find(t=>t.nat===garNat&&owned(t.id));const first=TANKS.find(t=>t.nat===garNat);focusTreeTank(keep||(ownedOne&&ownedOne.id)||first.id);treeScroll={x:0,y:0};openTree()});
   const drive=$('drivetank');if(drive)drive.onclick=()=>driveTank(save.view);
+  const sellOpen=$('sellopen');if(sellOpen)sellOpen.onclick=()=>askSell(save.view);
   const buy=$('buytree');if(buy)buy.onclick=()=>{const err=buyTank(save.view);if(err){lockNote=err;openTree();return}garageUI();showGarageSection('tanks');showScreen('garage')};
   const res=$('restree');if(res)res.onclick=()=>{const err=researchTank(save.view,false);lockNote=err||'Researched! Buy it with credits.';openTree()};
   const resf=$('restreefree');if(resf)resf.onclick=()=>{const err=researchTank(save.view,true);lockNote=err||'Researched! Buy it with credits.';openTree()};
@@ -1322,6 +1365,7 @@ function openTree(){if(!NATIONS[garNat])garNat=(TANK[save.sel]||TANKS[0]).nat;co
 $('battle').onclick=()=>{if(!owned(save.sel)){lockNote='Buy a tank before you battle.';garageUI();return}save.map=$('mapsel').value;saveNow();audioInit();startBattle(save.map)};$('again').onclick=()=>{if(!owned(save.sel)){toGarage();return}audioInit();startBattle(save.map)};$('togar').onclick=toGarage;
 function openTreeFromGarage(){garNat=(TANK[save.sel]||TANKS[0]).nat;save.view=save.sel;lockNote='';treeScroll=null;openTree()}
 $('treebtn').onclick=openTreeFromGarage;$('treeopen').onclick=openTreeFromGarage;
+$('sellbtn').onclick=()=>askSell(save.sel);$('sellyes').onclick=confirmSell;$('sellno').onclick=closeSell;
 document.querySelectorAll('#gartabs [data-sec]').forEach(b=>b.onclick=()=>showGarageSection(b.dataset.sec));
 $('resume').onclick=()=>{G.paused=false;showScreen(null);if(!isTouch&&cv.requestPointerLock)try{cv.requestPointerLock()}catch(_){}};$('leave').onclick=()=>{G.paused=false;if(!G.result)endBattle(0,'You left the battle');else showResults()};
 $('leavebtn').onclick=()=>togglePause(true);
@@ -1336,7 +1380,7 @@ let last=performance.now();function frame(now){const dt=min(.05,(now-last)/1000)
   try{if(G.state==='battle'||G.state==='results'){if(G.state==='battle'&&!G.paused)stepBattle(dt);else if(G.state==='results')stepBattle(dt);renderBattle()}else renderGarage(dt)}catch(e){console.error(e);}
   requestAnimationFrame(frame)}
 garageUI();showScreen('garage');requestAnimationFrame(frame);
-window.IB={G,W,cam,TANKS,TANK,NATIONS,LINE,LINKS,SHELL,startBattle,endBattle,fire,get save(){return save},keys,model,toGarage,stepBattle,renderBattle,armourAt,spotted,neUnlocked,grantNext,researchAll,specOf,gunIdx,openTree,garageUI,showGarageSection,pickTank,researchMod,buyMod,mountMod,researchTank,buyTank,tankState,treeProblems,owned,shellDamage,playerShell,switchShell,useKit,battleReward,tankXp,hudBoxes};
+window.IB={G,W,cam,TANKS,TANK,NATIONS,LINE,LINKS,SHELL,startBattle,endBattle,fire,get save(){return save},keys,model,toGarage,stepBattle,renderBattle,armourAt,spotted,neUnlocked,grantNext,researchAll,specOf,gunIdx,openTree,garageUI,showGarageSection,pickTank,researchMod,buyMod,mountMod,researchTank,buyTank,sellTank,sellValue,tankState,treeProblems,owned,shellDamage,playerShell,switchShell,useKit,battleReward,tankXp,hudBoxes};
 })();
 </script>
 </body>
