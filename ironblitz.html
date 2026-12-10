@@ -266,14 +266,15 @@ const TANKS=[
 const LINE={ne:['ne_spark','ne_bolt','ne_rampart','ne_wedge','ne_bastion','ne_vanguard','ne_outrider','ne_striker','ne_apex','ne_ryder']};
 const TANK=Object.fromEntries(TANKS.map(t=>[t.id,t]));
 for(const t of TANKS){if(t.vr==null)t.vr=t.c==='LT'?270:t.c==='MT'?250:t.c==='TD'?240:230}
-const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const TIER_MAX=11;// tiers I to X are the normal game. Tier XI is only for Michael's KT-2251S.
+const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
 /* ===== tech tree + modules. Research with XP, buy with credits, then mount. ===== */
 const LINKS={};
 /* Research XP and credit prices climb as a power of the tier.
    XP is about 40 × tier^3.8. Credits are about 950 × tier^3.3.
    Tier 1 starters stay free. A tier 5 tank is about ten wins. A tier 10 tank is 250,000 XP and 2,000,000 credits. */
-const TANK_XP=[0,0,550,2600,7700,18000,36000,64500,105000,170000,250000];
-const TANK_CR=[0,0,9500,36500,95500,200000,365000,610000,955000,1410000,2000000];
+const TANK_XP=[0,0,550,2600,7700,18000,36000,64500,105000,170000,250000,365000];
+const TANK_CR=[0,0,9500,36500,95500,200000,365000,610000,955000,1410000,2000000,2850000];
 const KINDS=['gun','turret','tracks','engine','hull'];
 const KIND_NAME={gun:'Gun',turret:'Turret',tracks:'Tracks',engine:'Engine',hull:'Hull'};
 function filler(id,name,nat,tier,cls,opt){
@@ -488,6 +489,16 @@ const PREMIUMS=[
  ['hy','nightm','Nightmare',7,'HT',{role:'alpha',ts:'boxy',cal:122,note:'A spooky hybrid heavy.'}]
 ];
 for(const p of PREMIUMS)prem(p[0],p[1],p[2],p[3],p[4],p[5]);
+/* ===== KT-2251S "Project Chaos": the tier XI Hybrid super-heavy Michael designed (a premium, bought with credits) =====
+   Drum autoloader: 10 shells, 1 s between shots (intra), then a 5 s drum reload (rl). Only this tank has drum:1. */
+const KT_CHAOS=prem('hy','kt2251s','KT-2251S Project Chaos',11,'HT',{ts:'chaos',cal:152,clb:60,
+  note:'Designed by Michael, age 12. A 68-ton turbine super-heavy with a long 152 mm howitzer and a 10-round drum autoloader: ten shots a second apart, then a quick 5 s drum reload.'});
+Object.assign(KT_CHAOS,{by:'Designed by Michael, age 12',role:'Drum autoloader',
+  hp:2900,dmg:120,pen:350,v:880,disp:.42,aim:3.4,
+  clip:10,intra:1,rl:5,drum:1,
+  spd:60,ht:28,tt:30,dep:-6,el:16,vr:240,
+  ar:[280,150,220,300,260,240],hs:62,tsl:28,up:{a:320,sl:70,y:.45}});
+Object.assign(KT_CHAOS.m,{L:10.4,W:3.3,H:1.9,T:.62,g:.26,tp:-.07,tl:4.6,tw:3.0,th:.95,ts:'chaos',cal:152,clb:60,mb:1,mbx:1,cu:'r',sp:1,pk:2.2,sk:1,wh:7,wr:.5,kt:1});
 for(const t of TANKS){if(t.row==null)t.row=0;if(!t.branch)t.branch=CLS[t.c]}
 const PARENTS={};
 for(const id in LINKS)for(const c of LINKS[id]){(PARENTS[c]=PARENTS[c]||[]).push(id)}
@@ -599,9 +610,9 @@ function mountOf(id){if(!owned(id))return stockMount();return Object.assign(stoc
 // Kind weights and credits-per-XP follow the T32: turret 21,400 XP / 50,500 cr, gun 18,100 / 118,000, tracks 14,500 / 38,100, top engine 23,750 / 59,000.
 const MOD_XP={gun:1,turret:1.182,engine:1.312,tracks:0.801,hull:0.9};
 const MOD_CR={gun:6.52,turret:2.36,tracks:2.63,engine:2.48,hull:2.8};
-function moduleGunXp(tier){const t=clamp(tier|0,1,10);const raw=Math.exp(2.76+1.30*t-0.05*t*t);const at8=Math.exp(2.76+1.30*8-0.05*64);return raw*(18100/at8)}
+function moduleGunXp(tier){const t=clamp(tier|0,1,TIER_MAX);const raw=Math.exp(2.76+1.30*t-0.05*t*t);const at8=Math.exp(2.76+1.30*8-0.05*64);return raw*(18100/at8)}
 function modCost(t,kind,i){if(!i)return {xp:0,cr:0};const xp=Math.max(1,Math.round(moduleGunXp(t.t||1)*(MOD_XP[kind]||1)));return {xp,cr:Math.max(1,Math.round(xp*(MOD_CR[kind]||3)))}}
-const PREM_CR=[0,8000,24000,91500,240000,500000,915000,1530000,2390000,3530000,5000000];
+const PREM_CR=[0,8000,24000,91500,240000,500000,915000,1530000,2390000,3530000,5000000,7100000];
 function tankCost(t){if(t.prem)return {xp:0,cr:PREM_CR[t.t]||5000000};return {xp:TANK_XP[t.t]||0,cr:TANK_CR[t.t]||0}}
 function hasTurretModule(t){return !!(t&&t.tt&&!(t.m&&t.m.cm))}
 function gateKinds(t){const kinds=['gun'];if(hasTurretModule(t))kinds.push('turret');kinds.push('tracks');return kinds}
@@ -620,7 +631,7 @@ function tankState(id){if(save.own[id])return 'own';if(TANK[id]&&TANK[id].prem)r
 function lockReason(id){const ps=PARENTS[id]||[];if(!ps.length)return 'This starter tank is free.';const names=ps.map(p=>TANK[p].n).join(' or ');const words=ps.map(p=>gateWords(TANK[p])).filter((w,i,a)=>a.indexOf(w)===i).join(', or ');return 'Own the '+names+' and research its '+words+'. Then spend XP to research this tank, and credits to buy it.'}
 function cloneTank(t){const o=Object.assign({},t);o.ar=t.ar.slice();o.m=Object.assign({},t.m);if(t.up)o.up=Object.assign({},t.up);return o}
 function applyUpgrade(o,kind){
-  if(kind==='gun'){o.dmg=Math.round(o.dmg*1.16);o.pen=Math.round(o.pen*1.1);o.rl=Math.round(o.rl*1.05*10)/10;o.m.cal=Math.max(o.m.cal+5,Math.round(o.m.cal*1.12));o.m.clb=Math.round(o.m.clb*1.08)}
+  if(kind==='gun'){o.dmg=Math.round(o.dmg*1.16);o.pen=Math.round(o.pen*1.1);if(!o.drum)o.rl=Math.round(o.rl*1.05*10)/10;o.m.cal=Math.max(o.m.cal+5,Math.round(o.m.cal*1.12));o.m.clb=Math.round(o.m.clb*1.08)}
   else if(kind==='turret'){o.ar[3]=Math.round(o.ar[3]*1.22);o.ar[4]=Math.round(o.ar[4]*1.16);o.ar[5]=Math.round(o.ar[5]*1.12);if(o.tt)o.tt=Math.round(o.tt*1.12);o.hp=Math.round(o.hp*1.06);o.m.tw*=1.08;o.m.th*=1.06;o.m.tl*=1.04}
   else if(kind==='tracks'){o.ht=Math.round(o.ht*1.2);o.spd=Math.round(o.spd*1.05);o.m.T*=1.18}
   else if(kind==='engine'){o.spd=Math.round(o.spd*1.12)}
@@ -743,7 +754,7 @@ function buyTank(id){
 function nextNames(id){return (LINKS[id]||[]).map(n=>TANK[n].n).join(', ')}
 function battleTankId(){if(!owned(save.sel))save.sel=firstOwned();return save.sel}
 function walletText(){const id=battleTankId();const nm=TANK[id]?TANK[id].n:'Tank';return nm+' XP '+tankXp(id).toLocaleString()+'   ·   FREE XP '+(save.fxp|0).toLocaleString()+'   ·   CR '+(save.cr|0).toLocaleString()}
-function tierWinReward(tier){const t=clamp(tier|0,1,10);return 100*Math.pow(50,(t-1)/9)}
+function tierWinReward(tier){const t=clamp(tier|0,1,TIER_MAX);return 100*Math.pow(50,(t-1)/9)}
 function rewardParts(tier,kills,dmg,win,alive){
   const play=12+tier*4+Math.round(dmg/24)+kills*12;
   const winPart=win?16+tier*3:0, alivePart=alive?6:0, base=play+winPart+alivePart;
@@ -762,7 +773,7 @@ function battleReward(p,win){
   const kc=split(score.killCr,score.killCr+score.dmgCr+score.bonusCr,crExact), dc=split(score.dmgCr,score.killCr+score.dmgCr+score.bonusCr,crExact);
   const killXp=kx.part, dmgXp=dx.part, bonusXp=kx.pre-killXp-dmgXp;
   const killCr=kc.part, dmgCr=dc.part, bonusCr=kc.pre-killCr-dmgCr;
-  const CAP=5000;
+  const CAP=tier>10?Math.round(curve):5000;// tier I to X stay capped at 5,000. Tier XI is paid its own curve.
   const xp=min(CAP,max(0,kx.pre)), cr=min(CAP,max(0,kc.pre));
   const fxp=Math.round(xp*.08*b.fxp/b.xp);
   return {base:score.base,tier,kills,dmg,curve:Math.round(curve),killXp,killCr,dmgXp,dmgCr,bonusXp,bonusCr,killXpRaw:killXp,killCrRaw:killCr,dmgXpRaw:dmgXp,dmgCrRaw:dmgCr,bonusXpRaw:bonusXp,bonusCrRaw:bonusCr,win:won,xp,fxp,cr,xpCap:kx.pre>CAP,crCap:kc.pre>CAP,boost:b.name||'no booster'};
@@ -890,8 +901,8 @@ function buildTank(t){const m=t.m,L=m.L,W=m.W,H=m.H,Tw=m.T,camo=camoFn(t.nat,t.i
     hb.hexa([[xa,.02,L/2-.75],[xb,.02,L/2-.75],[xb,.02,-L/2+.6],[xa,.02,-L/2+.6],[xa,trH,L/2-.05],[xb,trH,L/2-.05],[xb,trH,-L/2+.08],[xa,trH,-L/2+.08]],TRACK);
     const seg=Math.max(6,Math.round(L/1.15));
     for(let i=0;i<seg;i++){const z=-L/2+.7+(L-1.4)*(i/(seg-1));const ox=s>0?xb:xa;hb.box(ox-.02,trH*.08,z-.16,ox+(s>0?.045:-.045),trH*.92,z+.16,i%2?RUBBER:[.14,.14,.13])}
-    const nw=Math.max(4,Math.round((L-1.2)/(m.churchill?.55:.85))),r=m.churchill?.22:clamp(trH*.34,.18,.4);
-    for(let i=0;i<nw;i++){const z=-L/2+.7+(L-1.4)*(i/(nw-1));hb.cylX(s>0?xb-.04:xa-.08,s>0?xb+.02:xa+.02,r+.05,z,r,8,[.22,.22,.2]);if(i%2===0)hb.cylX(s>0?xb-.03:xa-.05,s>0?xb+.01:xa+.01,trH*.78,z,r*.42,6,STEEL)}
+    const nw=m.wh||Math.max(4,Math.round((L-1.2)/(m.churchill?.55:.85))),r=m.churchill?.22:(m.wr||clamp(trH*.34,.18,.4));
+    for(let i=0;i<nw;i++){const z=m.wh?-L/2+1.45+(L-2.9)*(i/(nw-1)):-L/2+.7+(L-1.4)*(i/(nw-1));hb.cylX(s>0?xb-.04:xa-.08,s>0?xb+.02:xa+.02,r+.05,z,r,8,[.22,.22,.2]);if(i%2===0&&!m.wh)hb.cylX(s>0?xb-.03:xa-.05,s>0?xb+.01:xa+.01,trH*.78,z,r*.42,6,STEEL)}
     hb.cylX(s>0?xb-.02:xa-.06,s>0?xb+.06:xa+.02,trH*.62,L/2-.32,trH*.28,8,STEEL);
     if(m.sk&&!m.churchill)hb.box(s>0?xb:xa-.05,trH*.55,-L/2+.5,s>0?xb+.05:xa,trH+.02,L/2-.6,camo);
     if(!m.sp&&!m.fe&&!m.churchill)hb.box(xa,trH,-L/2+.05,xb,trH+.06,L/2-.05,camo)}
@@ -899,7 +910,7 @@ function buildTank(t){const m=t.m,L=m.L,W=m.W,H=m.H,Tw=m.T,camo=camoFn(t.nat,t.i
   const wi=W/2-Tw-.02;hb.box(-wi,.38,-L/2+.3,wi,trH,L/2-.4,dark);
   hb.hexa([[-wi,.38,L/2-.4],[wi,.38,L/2-.4],[wi,.38,L/2-.55],[-wi,.38,L/2-.55],[-wi,trH*.95,L/2],[wi,trH*.95,L/2],[wi,trH*.95,L/2-.3],[-wi,trH*.95,L/2-.3]],camo);
   // upper hull in two halves so a pike nose can fold back
-  const wu=m.sp||m.churchill?W/2-.04:wi,yb=trH*.95,gl=m.g*L,pk=m.pk?.6:0;
+  const wu=m.sp||m.churchill?W/2-.04:wi,yb=trH*.95,gl=m.g*L,pk=m.pk?.6*m.pk:0;
   if(m.hull==='box'){// flat vertical plates, no glacis slope
     hb.box(-wu*.98,yb,-L/2+.12,wu*.98,H,L/2-.06,camo)}
   else if(m.hull==='wedge'){// narrow nose, wide tail: the wedge
@@ -919,6 +930,22 @@ function buildTank(t){const m=t.m,L=m.L,W=m.W,H=m.H,Tw=m.T,camo=camoFn(t.nat,t.i
   hb.cylY(-wu*.28,L/2-gl-.55,H-.02,H+.1,.22,.2,8,camo);hb.cylY(wu*.32,L/2-gl-.4,H-.02,H+.09,.26,.22,8,camo);
   for(const s of [-1,1])hb.cylZ(s*wu*.55,yb+.15,-L/2-.12,-L/2+.15,.1,.1,8,DARK);
   for(const s of [-1,1])hb.cylZ(s*wi*.8,yb+.05,L/2-.1,L/2+.05,.09,.1,8,[.55,.55,.45]);
+
+  // Project Chaos (KT-2251S): spaced skirts, tow frame, rear turbine and exhaust, drive sprockets
+  if(m.kt){
+    for(const s of [-1,1]){const n=5,z0=-L/2+1.1,z1=L/2-2.3,gap=.14,pw=(z1-z0-gap*(n-1))/n;
+      for(let i=0;i<n;i++){const za=z0+i*(pw+gap),xo=s>0?W/2+.09:-W/2-.15;hb.box(xo,trH*.5,za,xo+.06,trH+.5,za+pw,camo,null,0,.02)}
+      const xa=s>0?W/2-Tw-.0:-W/2,xb=s>0?W/2:-W/2+Tw;
+      hb.cylX(s>0?xb-.05:xa-.07,s>0?xb+.07:xa+.05,.52,-L/2+.55,.46,12,[.24,.24,.22]);
+      for(let k=0;k<12;k++){const a=k/12*2*PI;hb.box((s>0?xb:xa)-.06,.52+sin(a)*.5-.05,-L/2+.55+cos(a)*.5-.05,(s>0?xb:xa)+.06,.52+sin(a)*.5+.05,-L/2+.55+cos(a)*.5+.05,STEEL)}
+      hb.box(s*.75-.09,.34,L/2-.06,s*.75+.09,.78,L/2+.22,STEEL)}
+    const slab=(x0,y0,x1,y1,z,w)=>hb.hexa([[x0,y0,z+.07],[x0+w,y0,z+.07],[x1+w,y1,z+.07],[x1,y1,z+.07],[x0,y0,z],[x0+w,y0,z],[x1+w,y1,z],[x1,y1,z]],STEEL);
+    slab(-.75,.36,.75,.96,L/2+.2,.08);slab(.75,.36,-.75,.96,L/2+.2,.08);
+    hb.box(-wu*.62,H,-L/2+.15,wu*.62,H+.46,-L/2+2.7,dark,null,.22,.4);// turbine housing
+    for(let k=0;k<5;k++)hb.box(-wu*.5,H+.46,-L/2+.45+k*.42,wu*.5,H+.5,-L/2+.6+k*.42,DARK);
+    hb.cylY(0,-L/2+.95,H+.46,H+.85,.27,.32,10,DARK);
+    for(const s of [-1,1]){hb.cylZ(s*.8,H*.7,-L/2-.4,-L/2+.2,.2,.25,10,DARK);hb.cylZ(s*.8,H*.7,-L/2-.43,-L/2-.39,.13,.13,8,[.03,.03,.03])}
+  }
   // Casemate: where the fixed gun comes out. caseY/caseZ are hull-space.
   let caseY=H,caseZ=L/2-gl;
   if(m.cm){
@@ -959,7 +986,18 @@ function buildTank(t){const m=t.m,L=m.L,W=m.W,H=m.H,Tw=m.T,camo=camoFn(t.nat,t.i
     case 'notch':tb.box(-tw*.46,0,-tl*.05,tw*.46,th,tl*.48,camo,null,.04,.03);tb.box(-tw*.28,0,-tl*.58,tw*.28,th*.82,-tl*.02,camo);tb.box(-tw*.52,th*.12,tl*.12,-tw*.16,th*.7,tl*.5,camo);tb.box(tw*.16,th*.12,tl*.12,tw*.52,th*.7,tl*.5,camo);gz=tl*.48;gy=th*.48;break;
     case 'apex':{const rx=tw/2,f=tl*.5,b=tl*.55;tb.lathe(0,0,[[0,rx,f,b],[th*.5,rx*.94,f*.88,b],[th*.82,rx*.68,f*.52,b*.78],[th,rx*.38,f*.22,b*.48]],16,camo);tb.box(-tw*.36,th*.12,-.02,tw*.36,th*.8,tl*.55,camo);gz=tl*.52;gy=th*.46;break}
     case 'forehead':tb.box(-tw*.5,0,-tl*.48,tw*.5,th*.86,tl*.12,camo,null,.05,.03);tb.box(-tw*.44,th*.04,tl*.08,tw*.44,th*.98,tl*.58,camo);tb.box(-tw*.2,th*.86,-tl*.15,tw*.2,th,tl*.12,camo);gz=tl*.55;gy=th*.5;break;
+    case 'chaos':tb.hexa([[-tw*.3,0,tl*.58],[tw*.3,0,tl*.58],[tw/2,0,-tl*.3],[-tw/2,0,-tl*.3],[-tw*.2,th,tl*.3],[tw*.2,th,tl*.3],[tw*.42,th,-tl*.28],[-tw*.42,th,-tl*.28]],camo);tb.box(-tw*.4,th*.1,-tl*.64,tw*.4,th*.86,-tl*.28,camo,null,tw*.03,tl*.03);gz=tl*.4;gy=th*.42;break;
     case 'none':break;
+  }
+  if(m.kt){// Project Chaos roof kit: commander MG, whip antennas, VLS box, radar dome, twin CIWS
+    const cx=tw*.24,cz=-tl*.12,cy=th+.28;
+    tb.box(cx-.08,cy,cz-.12,cx+.08,cy+.12,cz+.12,DARK);tb.cylZ(cx,cy+.07,cz+.1,cz+.9,.028,.028,6,DARK);
+    for(const a of [[-tw*.38,-tl*.4,3.4],[tw*.38,-tl*.4,3.0],[-tw*.1,-tl*.46,2.6]]){tb.cylY(a[0],a[1],th*.8,th*.9,.06,.05,6,DARK);tb.cylY(a[0],a[1],th*.9,th+a[2],.016,.008,4,DARK)}
+    const vx=-tw*.26,vz=tl*.06;tb.box(vx-.45,th,vz-.45,vx+.45,th+.2,vz+.45,camo);
+    for(const i of [-1,1])for(const j of [-1,1])tb.box(vx+i*.22-.15,th+.2,vz+j*.22-.15,vx+i*.22+.15,th+.22,vz+j*.22+.15,[.03,.03,.03]);
+    tb.cylY(0,-tl*.2,th,th+.1,.4,.38,12,DARK);tb.sphere([0,th+.1,-tl*.2],.34,5,[.62,.64,.6],.8);
+    const kx=-tw*.3,kz=-tl*.34;tb.cylY(kx,kz,th,th+.16,.28,.26,10,DARK);tb.box(kx-.22,th+.16,kz-.2,kx+.22,th+.44,kz+.2,camo,null,.03,.03);
+    for(const s of [-1,1])tb.cylZ(kx+s*.1,th+.34,kz+.15,kz+.85,.03,.03,6,DARK)
   }
   if(m.cu&&m.cu!=='n'&&!m.cm){const cx=m.cu==='l'?-tw*.24:m.cu==='r'?tw*.24:0;const cy=m.ts==='dome'?th*.78:m.ts==='cast'?th*.9:th;const cz=m.ts==='tiger'?-tl*.2:-tl*.12;
     if(m.cu==='h')tb.cylY(cx,cz,cy-.02,cy+.06,.34,.34,10,camo);else tb.cylY(cx,cz,cy-.05,cy+.28,.3,.27,10,camo)}
@@ -972,7 +1010,8 @@ function buildTank(t){const m=t.m,L=m.L,W=m.W,H=m.H,Tw=m.T,camo=camoFn(t.nat,t.i
   else gb.cylZ(0,0,-.02,.36,r*2.6,r*1.5,8,STEEL);// mantlet so the barrel meets the plate
   for(const ox of (twin?[-twin,twin]:[0])){const br=twin?r*.9:r*1.12,trr=twin?r*.72:r*.92;
     gb.cylZ(ox,0,.2,glen,br,trr,10,camo);
-    if(m.mb||m.cal>=75)gb.cylZ(ox,0,glen-.04,glen+cal*(m.mb===2?2.6:1.8),r*(twin?1.4:1.75),r*(twin?1.35:1.7),10,DARK);
+    if((m.mb||m.cal>=75)&&!m.mbx)gb.cylZ(ox,0,glen-.04,glen+cal*(m.mb===2?2.6:1.8),r*(twin?1.4:1.75),r*(twin?1.35:1.7),10,DARK);
+    if(m.mbx){const bw=r*2.8;gb.box(ox-bw*.78,-bw*.66,glen-.62,ox+bw*.78,bw*.66,glen+.42,DARK);for(let k=0;k<5;k++){const z=glen-.55+k*.24;gb.box(ox-bw,-bw*.95,z,ox+bw,bw*.95,z+.07,STEEL)}}// big boxy multi-baffle brake
     if(m.bev)gb.cylZ(ox,0,glen*.58,glen*.58+.55,r*(twin?1.3:1.6),r*(twin?1.3:1.6),10,camo);
     gb.cylZ(ox,0,glen+(m.mb?cal*(m.mb===2?3.2:2.2):0)-.02,glen+(m.mb?cal*(m.mb===2?3.2:2.2):0)+.01,r*.55,r*.55,8,[.04,.04,.04])}
   const tz=m.tp*L;
@@ -1255,13 +1294,14 @@ function aiThink(t,dt){const ai=t.ai;ai.t-=dt;
 function obstacleAt(x,z,r){for(const b of W.obs){const c=cos(b.yaw),s=sin(b.yaw);const px=x-b.x,pz=z-b.z;const lx=-c*px+s*pz,lz=s*px+c*pz;if(abs(lx)<b.hw+r&&abs(lz)<b.hd+r)return true}for(const o of W.rocks)if(hypot(x-o.x,z-o.z)<o.r*.8+r)return true;return false}
 /* ---- matchmaking + battle start ---- */
 function tierSpread(tier){
-  tier=clamp(tier|0,1,10);
+  tier=clamp(tier|0,1,TIER_MAX);
   if(tier<=1)return [1,2];
+  if(tier>=11)return [10,11];// tier XI fights tier X and XI
   if(tier>=10)return [9,10];
   return random()<.5?[tier-1,tier]:[tier,tier+1];
 }
 function platoonSpread(a,b){
-  a=clamp(a|0,1,10);b=clamp(b|0,1,10);
+  a=clamp(a|0,1,TIER_MAX);b=clamp(b|0,1,TIER_MAX);
   if(abs(a-b)>1)return null;
   if(a===b)return tierSpread(a);
   return [min(a,b),max(a,b)];
@@ -1269,7 +1309,7 @@ function platoonSpread(a,b){
 function pickPool(lo,hi){
   if(hi==null){const s=tierSpread(lo);lo=s[0];hi=s[1]}
   const pool=TANKS.filter(t=>t.t>=lo&&t.t<=hi);
-  return pool.length?pool:TANKS.filter(t=>t.t===clamp(lo|0,1,10));
+  return pool.length?pool:TANKS.filter(t=>t.t===clamp(lo|0,1,TIER_MAX));
 }
 function startBattle(mapId){const me=TANK[save.sel]||TANKS[0];const spread=tierSpread(me.t);const pool=pickPool(spread[0],spread[1]);const pick=()=>pool[floor(random()*pool.length)];
   const M=mapId&&mapId!=='random'?MAPS.find(m=>m.id===mapId):MAPS[floor(random()*MAPS.length)];buildWorld(M);
@@ -1433,7 +1473,7 @@ function drawHUD(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,VW,VH);if
   txt(p.s.n+'  '+ROMAN[p.s.t],L.cardX+12,L.cardY+22,'#ffd24a',16,'left',true);
   bar(L.cardX+12,L.cardY+30,L.cardW-24,12,p.hp/p.maxhp,p.hp/p.maxhp>.5?'#57d957':p.hp/p.maxhp>.25?'#ffc23a':'#e84a3a');
   txt(p.hp+' / '+p.maxhp,L.cardX+L.cardW/2,L.cardY+42,'#fff',13);
-  const gtxt=p.s.dual?'Dual gun':p.s.clip>1?('Clip '+p.mag+'/'+p.s.clip):p.s.burst>1?('Burst '+(p.s.burst-p.burstLeft)+'/'+p.s.burst):'';
+  const gtxt=p.s.dual?'Dual gun':p.s.drum?('Drum '+(p.mag<=0&&p.rl>0?'reloading':(p.mag<=0?p.s.clip:p.mag)+'/'+p.s.clip)):p.s.clip>1?('Clip '+p.mag+'/'+p.s.clip):p.s.burst>1?('Burst '+(p.s.burst-p.burstLeft)+'/'+p.s.burst):'';
   txt((p.rl>0?'Reloading '+p.rl.toFixed(1)+' s':'Loaded')+(gtxt?'  '+gtxt:''),L.cardX+12,L.cardY+62,'#ddd',14,'left');
   txt(Math.round(abs(p.vel)*3.6)+' km/h    dmg '+p.dmg,L.cardX+12,L.cardY+L.cardH-8,'#ddd',13,'left');
   ctx.restore();
@@ -1474,7 +1514,7 @@ let lockNote='';
 function dpmOf(t){if(t.clip>1)return Math.round(t.dmg*t.clip*60/((t.clip-1)*(t.intra||2)+t.rl));if(t.burst>1)return Math.round(t.dmg*t.burst*60/((t.burst-1)*(t.intra||.35)+t.rl));if(t.dual)return Math.round(t.dmg*2*60/t.rl);return Math.round(t.dmg*60/t.rl)}
 function dmgText(t){if(t.dual)return t.dmg+' × 2';if(t.clip>1)return t.dmg+' × '+t.clip+' clip';if(t.burst>1)return t.dmg+' × '+t.burst+' burst';return ''+t.dmg+(t.he?' (HE)':'')}
 function reloadText(t){if(t.clip>1)return t.intra+' s between · '+t.rl+' s to refill';if(t.burst>1)return t.intra+' s between · '+t.rl+' s after the burst';if(t.dual)return t.rl+' s, both barrels';return t.rl+' s'}
-function gunKind(t){if(t.dual)return 'Dual gun';if(t.clip>1)return 'Autoloader';if(t.burst>1)return 'Burst';if(t.rl<1.3)return 'Autocannon';return 'Single shot'}
+function gunKind(t){if(t.drum)return 'Drum autoloader';if(t.dual)return 'Dual gun';if(t.clip>1)return 'Autoloader';if(t.burst>1)return 'Burst';if(t.rl<1.3)return 'Autocannon';return 'Single shot'}
 function pickTank(id){if(!TANK[id])return false;save.view=id;garNat=TANK[id].nat;if(owned(id)){save.sel=id;lockNote='';saveNow();return true}lockNote=tankState(id)==='buy'?'Researched. Buy it with credits.':tankState(id)==='open'?'You can research this tank.':lockReason(id);saveNow();return false}
 function focusTreeTank(id){const t=TANK[id];if(!t)return;save.view=id;garNat=t.nat;const st=tankState(id);lockNote=st==='own'?'':st==='buy'?'Researched. Buy it with credits.':st==='open'?'You can research this tank.':lockReason(id);saveNow()}
 function driveTank(id){if(!owned(id))return 'Own this tank before you drive it.';save.sel=id;save.view=id;garNat=TANK[id].nat;lockNote='';saveNow();garageUI();showGarageSection('tanks');showScreen('garage');return ''}
@@ -1531,7 +1571,7 @@ function garageUI(){const hero=TANK[battleTankId()]||TANKS[0];
   const shells=$('shellbox');
   if(shells){const tier=(TANK[save.view||save.sel]||TANKS[0]).t;shells.innerHTML=SHELL_ORDER.map((k,i)=>`<div class="mod"><b>${i+1} ${SHELL[k].name}</b><div class="ms">${k==='ap'?'Your normal shell.':k==='apcr'?'Faster, punches harder, a bit less damage.':k==='heat'?'Strong punch. Side skirts stop it. No slope help.':'Big boom. Still hurts a little if the armour holds.'} Costs ${shellPrice(tier,k)} credits a shot on this tank. You load ${k==='ap'?36:k==='apcr'?10:k==='heat'?8:12}.</div></div>`).join('')+`<p class="ms">Press 1, 2, 3, or 4 in battle. Switching takes a second and a half.</p>`}
   const viewId=save.sel;const base=TANK[viewId]||TANKS[0];const t=specOf(base);const a=t.ar;const dpm=dpmOf(t);
-  const rows=[`<tr><td>Gun type</td><td>${gunKind(t)}</td></tr>`,t.up?`<tr><td>Upper plate</td><td>${t.up.a} mm @ ${t.up.sl}°</td></tr>`:'',t.cheek?`<tr><td>Turret cheeks</td><td>${t.cheek} mm</td></tr>`:'',t.ba!=null?`<tr><td>Ricochets from</td><td>${t.ba}°</td></tr>`:'',t.cut?`<tr><td>Corner cutout</td><td>${t.cuta} mm @ ${t.cutsl}°</td></tr>`:''].join('');
+  const rows=[t.by?`<tr><td>Designer</td><td>${t.by}</td></tr>`:'',`<tr><td>Gun type</td><td>${gunKind(t)}</td></tr>`,t.up?`<tr><td>Upper plate</td><td>${t.up.a} mm @ ${t.up.sl}°</td></tr>`:'',t.cheek?`<tr><td>Turret cheeks</td><td>${t.cheek} mm</td></tr>`:'',t.ba!=null?`<tr><td>Ricochets from</td><td>${t.ba}°</td></tr>`:'',t.cut?`<tr><td>Corner cutout</td><td>${t.cuta} mm @ ${t.cutsl}°</td></tr>`:''].join('');
   const battleName=TANK[save.sel]?TANK[save.sel].n:'';
   $('stats').innerHTML=`<h3>${t.n}</h3><div class="sub">${NATIONS[t.nat].flag} ${NATIONS[t.nat].n} · Tier ${ROMAN[t.t]} ${CLS[t.c]} · ${t.branch||''}${save.sel!==viewId?' · battle tank: '+battleName:''}</div>${t.note?`<div class="blurb">${t.note}</div>`:''}${modulesHTML(base.id)}<table>
   <tr><td>Hit points</td><td>${t.hp}</td></tr><tr><td>Damage</td><td>${dmgText(t)}</td></tr><tr><td>Penetration</td><td>${t.pen} mm</td></tr><tr><td>Reload</td><td>${reloadText(t)}</td></tr><tr><td>Damage per minute</td><td>${dpm}</td></tr>
@@ -1566,7 +1606,7 @@ function openTree(){if(!NATIONS[garNat])garNat=(TANK[save.sel]||TANKS[0]).nat;co
   const nodes=TANKS.filter(t=>t.nat===nat&&!t.prem);
   const cellW=124,cellH=132,gapX=36,gapY=14,labelW=96;
   const maxR=nodes.length?Math.max(0,...nodes.map(t=>t.row||0)):0;
-  const width=labelW+10*(cellW+gapX), height=(maxR+1)*(cellH+gapY)+16;
+  const width=labelW+Math.max(10,...nodes.map(t=>t.t))*(cellW+gapX), height=(maxR+1)*(cellH+gapY)+16;
   const pos=t=>[labelW+(t.t-1)*(cellW+gapX)+8, (t.row||0)*(cellH+gapY)+10];
   let lines='';
   for(const t of nodes)for(const c of LINKS[t.id]||[]){if(!TANK[c]||TANK[c].nat!==nat||TANK[c].prem)continue;const a=pos(t),b=pos(TANK[c]);const x1=a[0]+cellW,y1=a[1]+cellH/2,x2=b[0],y2=b[1]+cellH/2;const mid=(x1+x2)/2;lines+=`<path d="M${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}" />`}
