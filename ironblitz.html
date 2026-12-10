@@ -155,7 +155,7 @@ select{background:#1a1810;color:var(--cream);border:1px solid var(--border);font
     <div class="sec" data-sec="help"><h2>HOW TO PLAY</h2>
       <p class="note" style="font-size:16px">WASD or arrows drive. Mouse aims. Click locks the mouse. Space or left click fires. Right click or Shift is the sniper scope.</p>
       <p class="note" style="font-size:16px">1 AP, 2 APCR, 3 HEAT, 4 HE. R is adrenaline (faster reload). F is a speed boost.</p>
-      <p class="note" style="font-size:16px">Win battles for tank XP, a little free XP, and credits. Research a part, buy it, then mount it. The top gun opens the next tank. Land the green reticle on weak armour. Capture the enemy base or destroy every enemy tank.</p>
+      <p class="note" style="font-size:16px">Win battles for tank XP, a little free XP, and credits. Research a part, buy it, then mount it. The top gun, turret, and tracks open the next tank. A tank with no turret needs the gun and tracks. Land the green reticle on weak armour. Capture the enemy base or destroy every enemy tank.</p>
       <p class="note" style="font-size:16px">FRIENDS shows your code. Copy it, or enter a friend's code and send a request. You are friends after they accept. Talk uses ready-made lines only. PLATOON puts you on the same team. There are no games with strangers. If the helper is down, BATTLE still starts a game against bots.</p>
     </div>
     <div class="sec" data-sec="settings"><h2>SETTINGS</h2><p class="ms">Your name, friend code, and friends stay. This only clears the garage.</p><button class="danger" id="resetbtn" type="button">RESET PROGRESS</button></div>
@@ -594,19 +594,29 @@ function resetProgress(){
 }
 function owned(id){return !!(save.own&&save.own[id])}
 function mountOf(id){if(!owned(id))return stockMount();return Object.assign(stockMount(),ensureMods(id).m)}
-function modCost(t,kind,i){if(!i)return {xp:0,cr:0};const mul={gun:1.35,turret:1.1,tracks:.65,engine:.7,hull:1}[kind]||1;const tier=t.t||1;const xp=Math.round((48+tier*tier*14)*mul);return {xp,cr:Math.round(xp*(12+tier*1.5))}}
+// WoT Blitz module research, fit as ln(xp)=2.76+1.30*tier-0.05*tier*tier, then scaled so a tier 8 gun is 18,100 XP (the T32 105 mm).
+// Kind weights and credits-per-XP follow the T32: turret 21,400 XP / 50,500 cr, gun 18,100 / 118,000, tracks 14,500 / 38,100, top engine 23,750 / 59,000.
+const MOD_XP={gun:1,turret:1.182,engine:1.312,tracks:0.801,hull:0.9};
+const MOD_CR={gun:6.52,turret:2.36,tracks:2.63,engine:2.48,hull:2.8};
+function moduleGunXp(tier){const t=clamp(tier|0,1,10);const raw=Math.exp(2.76+1.30*t-0.05*t*t);const at8=Math.exp(2.76+1.30*8-0.05*64);return raw*(18100/at8)}
+function modCost(t,kind,i){if(!i)return {xp:0,cr:0};const xp=Math.max(1,Math.round(moduleGunXp(t.t||1)*(MOD_XP[kind]||1)));return {xp,cr:Math.max(1,Math.round(xp*(MOD_CR[kind]||3)))}}
 const PREM_CR=[0,8000,24000,91500,240000,500000,915000,1530000,2390000,3530000,5000000];
 function tankCost(t){if(t.prem)return {xp:0,cr:PREM_CR[t.t]||5000000};return {xp:TANK_XP[t.t]||0,cr:TANK_CR[t.t]||0}}
-function topGunResearched(id){return ensureMods(id).r.gun.indexOf(1)>=0}
+function hasTurretModule(t){return !!(t&&t.tt&&!(t.m&&t.m.cm))}
+function gateKinds(t){const kinds=['gun'];if(hasTurretModule(t))kinds.push('turret');kinds.push('tracks');return kinds}
+function modResearched(id,kind){return ensureMods(id).r[kind].indexOf(1)>=0}
+function lineReady(id){const t=TANK[id];return !!t&&gateKinds(t).every(k=>modResearched(id,k))}
+function gateWords(t){const name={gun:'top gun',turret:'turret',tracks:'tracks'};const parts=gateKinds(t).map(k=>name[k]);return parts.length<2?parts[0]:parts.slice(0,-1).join(', ')+(parts.length>2?', and ':' and ')+parts[parts.length-1]}
+function missingGates(id){const t=TANK[id];if(!t)return [];const name={gun:'top gun',turret:'turret',tracks:'tracks'};return gateKinds(t).filter(k=>!modResearched(id,k)).map(k=>name[k])}
 function canResearchTank(id){
-  // A tank opens when you own a tank before it and you have researched that tank's top gun.
+  // Already owned or researched stays open. A new tank needs the previous tank's top gun, turret (if it has one), and tracks.
   if(TANK[id]&&TANK[id].prem)return false;if(save.own[id]||save.tankR[id])return false;
   const ps=PARENTS[id]||[];
   if(!ps.length)return !save.own[id];
-  return ps.some(p=>owned(p)&&topGunResearched(p));
+  return ps.some(p=>owned(p)&&lineReady(p));
 }
 function tankState(id){if(save.own[id])return 'own';if(TANK[id]&&TANK[id].prem)return 'buy';if(save.tankR[id])return 'buy';if(canResearchTank(id))return 'open';return 'lock'}
-function lockReason(id){const ps=PARENTS[id]||[];if(!ps.length)return 'This starter tank is free.';const names=ps.map(p=>TANK[p].n).join(' or ');return 'Own the '+names+' and research its top gun. Then spend XP to research this tank, and credits to buy it.'}
+function lockReason(id){const ps=PARENTS[id]||[];if(!ps.length)return 'This starter tank is free.';const names=ps.map(p=>TANK[p].n).join(' or ');const words=ps.map(p=>gateWords(TANK[p])).filter((w,i,a)=>a.indexOf(w)===i).join(', or ');return 'Own the '+names+' and research its '+words+'. Then spend XP to research this tank, and credits to buy it.'}
 function cloneTank(t){const o=Object.assign({},t);o.ar=t.ar.slice();o.m=Object.assign({},t.m);if(t.up)o.up=Object.assign({},t.up);return o}
 function applyUpgrade(o,kind){
   if(kind==='gun'){o.dmg=Math.round(o.dmg*1.16);o.pen=Math.round(o.pen*1.1);o.rl=Math.round(o.rl*1.05*10)/10;o.m.cal=Math.max(o.m.cal+5,Math.round(o.m.cal*1.12));o.m.clb=Math.round(o.m.clb*1.08)}
@@ -653,7 +663,7 @@ function payResearch(fromId,cost,useFree){
   const take=min(have,cost);addTankXp(fromId,-take);save.fxp=free-(cost-take);return '';
 }
 function researchParent(id){
-  const ps=(PARENTS[id]||[]).filter(p=>owned(p)&&topGunResearched(p));
+  const ps=(PARENTS[id]||[]).filter(p=>owned(p)&&lineReady(p));
   if(save.view&&ps.indexOf(save.view)>=0)return save.view;
   ps.sort((a,b)=>tankXp(b)-tankXp(a));return ps[0]||null;
 }
@@ -1429,11 +1439,13 @@ function stateTag(id){const s=tankState(id);return s==='own'?'':s==='buy'?' · b
 function modulesHTML(id){
   const t=TANK[id], st=tankState(id), pack=owned(id)?ensureMods(id):null;
   const guns=gunChoices(t);const opens=nextNames(id);
+  const missing=owned(id)?missingGates(id):[];
   let html='';
+  if(owned(id)&&opens){const words=gateWords(t);html+=`<div class="mod"><div class="ms">${missing.length?'Research the '+words+' to open '+opens+'. Still needed: '+missing.join(', ')+'.':'The '+words+' are researched. '+opens+' can be researched.'}</div></div>`}
   if(st==='open'){const c=tankCost(t);const from=researchParent(id);const have=from?tankXp(from):0;const free=save.fxp|0;html+=`<div class="mod"><div class="mh"><span>Research the ${t.n}</span><span><button type="button" data-act="rtank" ${have<c.xp?'disabled':''}>Tank XP ${c.xp.toLocaleString()}</button><button type="button" data-act="rtank" data-free="1" ${have+free<c.xp?'disabled':''}>Use Free XP</button></span></div><div class="ms">${from?TANK[from].n+' has '+have+' XP. ':' '}Free XP ${free}. Then buy it for ${c.cr.toLocaleString()} credits.</div></div>`}
   else if(st==='buy'){const c=tankCost(t);html+=`<div class="mod"><div class="mh"><span>Researched</span><button type="button" data-act="btank" ${save.cr<c.cr?'disabled':''}>Buy ${c.cr.toLocaleString()}</button></div></div>`}
   else if(st==='lock')html+=`<div class="mod"><div class="ms">${lockReason(id)}</div></div>`;
-  const hint={gun:'More damage and penetration. The top gun opens the next tank.',turret:'A thicker turret, a bit more HP, and it turns faster.',tracks:'The hull turns faster, and you gain a little speed.',engine:'A faster top speed.',hull:'More hit points and thicker hull armour.'};
+  const hint={gun:'More damage and penetration.',turret:'A thicker turret, a bit more HP, and it turns faster.',tracks:'The hull turns faster, and you gain a little speed.',engine:'A faster top speed. The engine is not required to open the next tank.',hull:'More hit points and thicker hull armour.'};
   for(const kind of KINDS){
     const choices=kind==='gun'?guns:[{i:0,name:'Stock '+kind},{i:1,name:kind==='turret'?'Upgraded turret':kind==='tracks'?'Reinforced tracks':kind==='engine'?'Boosted engine':'Reinforced hull'}];
     html+=`<div class="mod"><b>${KIND_NAME[kind].toUpperCase()}</b>`;
@@ -1445,7 +1457,7 @@ function modulesHTML(id){
       else if(bought)btn=`<button type="button" data-act="mount" data-kind="${kind}" data-i="${ch.i}">Mount</button>`;
       else if(researched)btn=`<button type="button" data-act="bmod" data-kind="${kind}" ${save.cr<cost.cr?'disabled':''}>Buy ${cost.cr.toLocaleString()}</button>`;
       else{const have=tankXp(id),free=save.fxp|0;btn=`<button type="button" data-act="rmod" data-kind="${kind}" ${have<cost.xp?'disabled':''}>Tank XP ${cost.xp.toLocaleString()}</button><button type="button" data-act="rmod" data-kind="${kind}" data-free="1" ${have+free<cost.xp?'disabled':''}>Free XP</button>`}
-      const extra=kind==='gun'&&ch.i===1&&opens?' Opens '+opens+'.':'';
+      const needed=ch.i===1&&opens&&gateKinds(t).indexOf(kind)>=0;const extra=needed?(missing.indexOf({gun:'top gun',turret:'turret',tracks:'tracks'}[kind])>=0?' Still needed to open '+opens+'.':' Researched for '+opens+'.'):'';
       html+=`<div class="mh"><span>${ch.name}${mounted?' <i class="ms">mounted</i>':''}</span>${btn}</div>`;
       if(ch.i===1)html+=`<div class="ms">${hint[kind]}${extra}</div>`;
     }
@@ -1514,7 +1526,7 @@ function openTree(){if(!NATIONS[garNat])garNat=(TANK[save.sel]||TANKS[0]).nat;co
   const pos=t=>[labelW+(t.t-1)*(cellW+gapX)+8, (t.row||0)*(cellH+gapY)+10];
   let lines='';
   for(const t of nodes)for(const c of LINKS[t.id]||[]){if(!TANK[c]||TANK[c].nat!==nat||TANK[c].prem)continue;const a=pos(t),b=pos(TANK[c]);const x1=a[0]+cellW,y1=a[1]+cellH/2,x2=b[0],y2=b[1]+cellH/2;const mid=(x1+x2)/2;lines+=`<path d="M${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}" />`}
-  const note=nat==='ne'?(FREE_NE_TANKS?'Ryan\'s line, Spark to Ryder. Every NE tank is free for everyone. Each tank also has a turret, tracks, engine and hull you can upgrade.':'Ryan\'s line, Spark to Ryder. The starters are free. Research the top gun with XP to open the next tank, then buy that tank with credits. Each tank also has a turret, tracks, engine and hull you can upgrade.'):'Gold is owned. Blue is researched and ready to buy. A dashed box can be researched. Grey is still locked. Lines split into medium, heavy, light and destroyer paths.';
+  const note=nat==='ne'?(FREE_NE_TANKS?'Ryan\'s line, Spark to Ryder. Every NE tank is free for everyone. Each tank also has a turret, tracks, engine and hull you can upgrade.':'Ryan\'s line, Spark to Ryder. The starters are free. Research the top gun, turret, and tracks to open the next tank, then buy that tank with credits. Each tank also has an engine and hull you can upgrade.'):'Gold is owned. Blue is researched and ready to buy. A dashed box can be researched. Grey is still locked. Lines split into medium, heavy, light and destroyer paths.';
   const rowName={};for(const t of nodes)if(rowName[t.row]==null)rowName[t.row]=t.branch||CLS[t.c];
   if(!TANK[save.view]||TANK[save.view].nat!==nat){const keep=TANK[save.sel]&&TANK[save.sel].nat===nat?save.sel:null;const ownedOne=TANKS.find(t=>t.nat===nat&&owned(t.id));const first=TANKS.find(t=>t.nat===nat);save.view=keep||(ownedOne&&ownedOne.id)||(first&&first.id)}
   let natBtns='<div id="treenats">';for(const k in NATIONS)natBtns+=`<button type="button" class="nat${k===nat?' on':''}" data-nat="${k}">${NATIONS[k].flag} ${NATIONS[k].n}</button>`;natBtns+='</div>';
