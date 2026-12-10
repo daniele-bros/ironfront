@@ -66,7 +66,7 @@ body{font-family:'Share Tech Mono','Courier New',monospace;color:var(--cream);us
 .treeboard{position:relative;overflow:auto;border:1px solid var(--border);background:rgba(0,0,0,.28);min-height:180px;max-height:min(46vh,480px)}
 .treeinner{position:relative}
 .rowlab{position:absolute;left:6px;width:88px;font-family:'Oswald',sans-serif;font-size:13px;letter-spacing:1px;color:var(--gold)}
-.treeboard .tnode{position:absolute;width:112px;min-width:0;max-width:none;height:88px;overflow:hidden}
+.treeboard .tnode{position:absolute;width:112px;min-width:0;max-width:none;height:116px;overflow:hidden}
 .tnode.own{border-color:var(--gold);opacity:1}.tnode.buy{border-color:#7ec8ff;opacity:1}.tnode.open{border-style:dashed;opacity:.9}.tnode.lock{opacity:.42}
 .treelines{position:absolute;left:0;top:0;pointer-events:none}.treelines path{fill:none;stroke:#e8c84a;stroke-width:2;opacity:.7}
 .legend{font-size:15px;color:var(--dim);margin-bottom:6px}.legend .lg{display:inline-block;width:10px;height:10px;border:1px solid var(--gold);margin:0 4px 0 10px;vertical-align:middle}
@@ -279,8 +279,11 @@ for(const t of TANKS){if(t.vr==null)t.vr=t.c==='LT'?270:t.c==='MT'?250:t.c==='TD
 const ROMAN=['','I','II','III','IV','V','VI','VII','VIII','IX','X'];
 /* ===== tech tree + modules. Research with XP, buy with credits, then mount. ===== */
 const LINKS={};
-const TANK_XP=[0,0,160,420,900,1600,2600,4000,5800,8000,11000];
-const TANK_CR=[0,0,1500,4000,9000,18000,32000,52000,78000,110000,150000];
+/* Research XP and credit prices climb as a power of the tier.
+   XP is about 40 × tier^3.8. Credits are about 950 × tier^3.3.
+   Tier 1 starters stay free. A tier 5 tank is about ten wins. A tier 10 tank is 250,000 XP and 2,000,000 credits. */
+const TANK_XP=[0,0,550,2600,7700,18000,36000,64500,105000,170000,250000];
+const TANK_CR=[0,0,9500,36500,95500,200000,365000,610000,955000,1410000,2000000];
 const KINDS=['gun','turret','tracks','engine','hull'];
 const KIND_NAME={gun:'Gun',turret:'Turret',tracks:'Tracks',engine:'Engine',hull:'Hull'};
 function filler(id,name,nat,tier,cls,opt){
@@ -591,9 +594,9 @@ function resetProgress(){
 }
 function owned(id){return !!(save.own&&save.own[id])}
 function mountOf(id){if(!owned(id))return stockMount();return Object.assign(stockMount(),ensureMods(id).m)}
-function modCost(t,kind,i){if(!i)return {xp:0,cr:0};const mul={gun:1.35,turret:1.1,tracks:.65,engine:.7,hull:1}[kind]||1;const xp=Math.round((28+t.t*t.t*7)*mul);return {xp,cr:Math.round(xp*(8+t.t))}}
-const PREM_CR=[0,5000,9000,16000,28000,50000,90000,150000,260000,400000,600000];
-function tankCost(t){if(t.prem)return {xp:0,cr:PREM_CR[t.t]||600000};return {xp:TANK_XP[t.t]||0,cr:TANK_CR[t.t]||0}}
+function modCost(t,kind,i){if(!i)return {xp:0,cr:0};const mul={gun:1.35,turret:1.1,tracks:.65,engine:.7,hull:1}[kind]||1;const tier=t.t||1;const xp=Math.round((48+tier*tier*14)*mul);return {xp,cr:Math.round(xp*(12+tier*1.5))}}
+const PREM_CR=[0,8000,24000,91500,240000,500000,915000,1530000,2390000,3530000,5000000];
+function tankCost(t){if(t.prem)return {xp:0,cr:PREM_CR[t.t]||5000000};return {xp:TANK_XP[t.t]||0,cr:TANK_CR[t.t]||0}}
 function topGunResearched(id){return ensureMods(id).r.gun.indexOf(1)>=0}
 function canResearchTank(id){
   // A tank opens when you own a tank before it and you have researched that tank's top gun.
@@ -1483,13 +1486,13 @@ function treeAction(id){const t=TANK[id];if(!t)return '';const st=tankState(id);
   if(st==='own'&&id===save.sel)return head+'<button class="btn big" type="button" disabled>THIS IS YOUR TANK</button>'+sellChip(id);
   if(st==='own')return head+'<button class="btn big" id="drivetank" type="button">DRIVE</button>'+sellChip(id);
   if(st==='buy'){const c=tankCost(t);return head+`<button class="btn big" id="buytree" type="button" ${save.cr<c.cr?'disabled':''}>BUY ${c.cr.toLocaleString()}</button>`}
-  if(st==='open'){const c=tankCost(t);const from=researchParent(id);const have=from?tankXp(from):0;const free=save.fxp|0;return head+`<button class="btn" id="restree" type="button" ${have<c.xp?'disabled':''}>RESEARCH ${c.xp.toLocaleString()} XP</button><button class="btn" id="restreefree" type="button" ${have+free<c.xp?'disabled':''}>USE FREE XP</button>`}
-  return head+`<p class="ms">${lockReason(id)}</p>`}
+  if(st==='open'){const c=tankCost(t);const from=researchParent(id);const have=from?tankXp(from):0;const free=save.fxp|0;return head+`<button class="btn" id="restree" type="button" ${have<c.xp?'disabled':''}>RESEARCH ${c.xp.toLocaleString()} XP</button><button class="btn" id="restreefree" type="button" ${have+free<c.xp?'disabled':''}>USE FREE XP</button><p class="ms">Then buy it for ${c.cr.toLocaleString()} credits.</p>`}
+  const locked=tankCost(t);const price=locked.xp||locked.cr?(locked.xp?locked.xp.toLocaleString()+' XP, then '+locked.cr.toLocaleString()+' credits.':locked.cr.toLocaleString()+' credits.'):'';return head+`<p class="ms">${lockReason(id)}${price?' It costs '+price:''}</p>`}
 function openTree(){if(!NATIONS[garNat])garNat=(TANK[save.sel]||TANKS[0]).nat;const nat=garNat,N=NATIONS[nat];
   const board0=document.querySelector('#treep .treeboard');
   if(treeScroll==null&&board0&&$('tree').style.display!=='none')treeScroll={x:board0.scrollLeft,y:board0.scrollTop};
   const nodes=TANKS.filter(t=>t.nat===nat&&!t.prem);
-  const cellW=124,cellH=100,gapX=36,gapY=14,labelW=96;
+  const cellW=124,cellH=132,gapX=36,gapY=14,labelW=96;
   const maxR=nodes.length?Math.max(0,...nodes.map(t=>t.row||0)):0;
   const width=labelW+10*(cellW+gapX), height=(maxR+1)*(cellH+gapY)+16;
   const pos=t=>[labelW+(t.t-1)*(cellW+gapX)+8, (t.row||0)*(cellH+gapY)+10];
@@ -1502,7 +1505,7 @@ function openTree(){if(!NATIONS[garNat])garNat=(TANK[save.sel]||TANKS[0]).nat;co
   const modeBtns=`<div id="treemode"><button type="button" class="nat${treeMode==='tech'?' on':''}" data-mode="tech">TECH TREE</button><button type="button" class="nat${treeMode==='prem'?' on':''}" data-mode="prem">PREMIUM</button></div>`;
   let html=natBtns+modeBtns+`<h2 style="font-family:Oswald,sans-serif;letter-spacing:3px;color:var(--gold);font-size:26px">${N.flag} ${N.n}</h2><div class="wallet">${walletText()}</div><div id="treetech" style="display:${treeMode==='tech'?'block':'none'}"><p id="treenote">${nodes.length?lockNote||note:'This nation is special tanks only. Buy them with credits.'}</p><div class="legend"><i class="lg own"></i>owned<i class="lg buy"></i>researched<i class="lg open"></i>can research<i class="lg lock"></i>locked</div>${nodes.length?`<div class="treeboard" style="height:${Math.min(height,520)}px"><div class="treeinner" style="width:${width}px;height:${height}px"><svg class="treelines" width="${width}" height="${height}">${lines}</svg>`:''}`;
   if(nodes.length){for(const r in rowName){const y=(+r)*(cellH+gapY)+10;html+=`<div class="rowlab" style="top:${y+22}px">${rowName[r]}</div>`}
-    for(const t of nodes){const st=tankState(t.id),xy=pos(t);const cost=tankCost(t);const sub=st==='own'?(t.id===save.sel?'your tank':'owned'):st==='buy'?cost.cr.toLocaleString()+' cr':st==='open'?cost.xp.toLocaleString()+' XP':'locked';
+    for(const t of nodes){const st=tankState(t.id),xy=pos(t);const cost=tankCost(t);const sub=st==='own'?(t.id===save.sel?'your tank':'owned'):st==='buy'?cost.cr.toLocaleString()+' cr':(cost.xp?cost.xp.toLocaleString()+' XP':'free');
       html+=`<div class="tnode ${st}${t.id===save.view?' on':''}" style="left:${xy[0]}px;top:${xy[1]}px" data-id="${t.id}"><b>${ROMAN[t.t]} ${t.c}</b><div class="rn">${t.n}</div><div class="rr">${t.branch||CLS[t.c]}</div><div class="rr">${sub}</div></div>`}
     html+='</div></div>'}
   html+='</div>';
@@ -2104,7 +2107,7 @@ setInterval(()=>{presenceTick();if($('flist'))friendsUI()},1000);
 startPresence();
 
 garageUI();showScreen('garage');requestAnimationFrame(frame);
-window.IB={G,W,cam,TANKS,TANK,NATIONS,LINE,LINKS,SHELL,startBattle,endBattle,fire,get save(){return save},keys,model,toGarage,stepBattle,renderBattle,armourAt,spotted,neUnlocked,grantNext,researchAll,specOf,gunIdx,openTree,garageUI,showGarageSection,pickTank,researchMod,buyMod,mountMod,researchTank,buyTank,sellTank,sellValue,buyBoost,tankState,treeProblems,owned,shellDamage,playerShell,switchShell,useKit,battleReward,tankXp,hudBoxes,platoon,get net(){return net},sendFriendReq,acceptFreq,declineFreq,sendQuick,inviteFriend,blockFriend,createPlatoon,joinPlatoon,leavePlatoon,rudeName,safeName,normCode,tierSpread,platoonSpread,platoonTierMsg,resetProgress};
+window.IB={G,W,cam,TANKS,TANK,NATIONS,LINE,LINKS,SHELL,startBattle,endBattle,fire,get save(){return save},keys,model,toGarage,stepBattle,renderBattle,armourAt,spotted,neUnlocked,grantNext,researchAll,specOf,gunIdx,openTree,garageUI,showGarageSection,pickTank,researchMod,buyMod,mountMod,researchTank,buyTank,sellTank,sellValue,buyBoost,tankState,treeProblems,owned,shellDamage,playerShell,switchShell,useKit,battleReward,tankXp,hudBoxes,platoon,get net(){return net},sendFriendReq,acceptFreq,declineFreq,sendQuick,inviteFriend,blockFriend,createPlatoon,joinPlatoon,leavePlatoon,rudeName,safeName,normCode,tierSpread,platoonSpread,platoonTierMsg,resetProgress,tankCost,modCost};
 })();
 </script>
 </body>
