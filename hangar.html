@@ -325,20 +325,19 @@ function makeCamo(pal,pat,seed){
 function shade(fn,k){return p=>{const c=fn(p);return [c[0]*k,c[1]*k,c[2]*k]}}
 
 function addWheel(mb,x,y,z,r,hw,tire,hub){
-  mb.cylX(x-hw,x+hw,y,z,r,12,tire||TIRE);
-  mb.cylX(x-hw*.35,x+hw*1.08,y,z,r*.58,10,hub||HUB);
-  mb.cylX(x+hw*.55,x+hw*1.15,y,z,r*.2,8,STEEL);
-  // rim lip
-  mb.cylX(x-hw,x-hw*.7,y,z,r*.92,12,RIM);
+  mb.cylX(x-hw*.82,x+hw*.82,y,z,r*.9,12,tire||TIRE);
+  mb.cylX(x-hw*.28,x+hw*.5,y,z,r*.48,10,hub||HUB);
+  mb.cylX(x+hw*.32,x+hw*.62,y,z,r*.15,8,STEEL);
+  mb.cylX(x-hw*.82,x-hw*.55,y,z,r*.8,12,RIM);
 }
 function addSprocket(mb,x,y,z,r,hw){
-  mb.cylX(x-hw,x+hw,y,z,r*.72,12,STEEL);
-  mb.cylX(x-hw*.5,x+hw*.5,y,z,r*.28,8,HUB);
+  mb.cylX(x-hw*.75,x+hw*.75,y,z,r*.6,12,STEEL);
+  mb.cylX(x-hw*.35,x+hw*.35,y,z,r*.2,8,HUB);
   const teeth=12;
   for(let i=0;i<teeth;i++){
     const a=i/teeth*PI*2,ca=cos(a),sa=sin(a);
-    const py=y+sa*r*.82,pz=z+ca*r*.82;
-    mb.box(x-hw*.7,py-.07,pz-.06,x+hw*.7,py+.07,pz+.06,STEEL);
+    const py=y+sa*r*.58,pz=z+ca*r*.58;
+    mb.box(x-hw*.5,py-.04,pz-.035,x+hw*.5,py+.04,pz+.035,STEEL);
   }
 }
 function addTrackLoop(mb,x0,x1,zF,zR,y0,y1,rF,rR,col){
@@ -355,12 +354,6 @@ function addTrackLoop(mb,x0,x1,zF,zR,y0,y1,rF,rR,col){
     const b0=[xa,y0+rR+sin(a0)*rR,cR-cos(a0)*rR],b1=[xb,y0+rR+sin(a0)*rR,cR-cos(a0)*rR];
     const b2=[xb,y0+rR+sin(a1)*rR,cR-cos(a1)*rR],b3=[xa,y0+rR+sin(a1)*rR,cR-cos(a1)*rR];
     mb.quad(b0,b1,b2,b3,col);
-  }
-  // outer chevron links along the bottom
-  const span=zF-zR-rF-rR,n=max(8,floor(span/.32+0.5));
-  for(let i=0;i<n;i++){
-    const z=zR+rR+.1+(span-0.2)*i/n,zw=.1;
-    mb.box(xa-.01,y0+.01,z,xb+.01,y0+.08,z+zw,[.13,.13,.12]);
   }
 }
 function addRunningGear(mb,s,camo){
@@ -1094,7 +1087,7 @@ function buildFromSpec(s,pal,pat,seed,opts){
     const r=buildPanther(hb,tb,gb,s,camo,dark,opts);
     return {
       hull:upload(hb),turret:upload(tb),gun:upload(gb),
-      info:{L:s.L,W:s.W,H:s.H,trH:s.trH,tz:r.tz,ty:r.ty,gp:r.gp,glen:s.glen,tl:s.tl,tw:s.tw,th:s.th,cm:false,fixed:false},
+      info:{L:s.L,W:s.W,H:s.H,trH:s.trH,tz:r.tz,ty:r.ty,gp:r.gp,glen:s.glen,tl:s.tl,tw:s.tw,th:s.th,cm:false,fixed:false,trk:{L:s.L,W:s.W,T:s.T||.55,trH:s.trH||1}},
       kind:s.key,tris:(hb.a.length+tb.a.length+gb.a.length)/27
     };
   }
@@ -1117,7 +1110,7 @@ function buildFromSpec(s,pal,pat,seed,opts){
   }
   return {
     hull:upload(hb),turret:upload(tb),gun:upload(gb),
-    info:{L:s.L,W:s.W,H:s.H,trH:s.trH,tz,ty,gp,glen:s.glen,tl:s.tl,tw:s.tw,th:s.th,cm:!!s.casemate,fixed},
+    info:{L:s.L,W:s.W,H:s.H,trH:s.trH,tz,ty,gp,glen:s.glen,tl:s.tl,tw:s.tw,th:s.th,cm:!!s.casemate,fixed,trk:{L:s.L,W:s.W,T:s.T||.7,trH:s.trH||1}},
     kind:s.key,tris:(hb.a.length+tb.a.length+gb.a.length)/27
   };
 }
@@ -1208,7 +1201,7 @@ function sprocketV3(mb,x,y,z,R,hw,ox,paint,teeth){
   for(const s of [-1,1]){const xc=x+s*hw*.62;
     for(let i=0;i<teeth;i++){const a=i/teeth*2*PI;
       mb.box(xc-.024,y+R*.76,z-.05,xc+.024,y+R*.92,z+.05,paint,rotXM(a,y,z));         // rim segment
-      mb.box(xc-.024,y+R*.9,z-.03,xc+.024,y+R*1.04,z+.03,STEELD,rotXM(a+PI/teeth,y,z),.0,.012)} // tooth
+      mb.box(xc-.024,y+R*.78,z-.025,xc+.024,y+R*.9,z+.025,STEELD,rotXM(a+PI/teeth,y,z),.0,.012)} // tooth, kept inside the belt
   }
   mb.cylX(x-hw*.62,x+hw*.62,y,z,R*.2,12,paint);
   const xo=x+ox*hw*.62;
@@ -1704,6 +1697,28 @@ function onPointer(e,type){
   }
 }
 
+const _HT=new Float32Array(16),_HL=new Float32Array(16);
+let _hangCleat=null;
+function _hangLocal(x,y,z,ang,sx,sy,sz){const c=Math.cos(ang),s=Math.sin(ang);
+  _HL[0]=sx;_HL[1]=0;_HL[2]=0;_HL[3]=0;_HL[4]=0;_HL[5]=c*sy;_HL[6]=s*sy;_HL[7]=0;_HL[8]=0;_HL[9]=-s*sz;_HL[10]=c*sz;_HL[11]=0;_HL[12]=x;_HL[13]=y;_HL[14]=z;_HL[15]=1}
+function _hangDraw(mesh,world){const a=world,b=_HL,o=_HT;for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}drawMesh(mesh,o)}
+function drawHangarTracks(world,info,phase){
+  const tr=info&&info.trk;if(!tr||!world)return;
+  if(!_hangCleat){const mb=new MB();mb.box(-.5,-.5,-.5,.5,.5,.5,[.15,.14,.12]);_hangCleat=upload(mb)}
+  const L=tr.L,W=tr.W,T=tr.T||.6,trH=tr.trH||1,yLo=.08,yHi=Math.max(yLo+.3,trH-.08),rad=(yHi-yLo)*.5,yc=(yLo+yHi)*.5;
+  const zcF=L/2-.2-rad,zcR=-L/2+.2+rad,straight=zcF-zcR,arc=Math.PI*rad,len=straight*2+arc*2;
+  const n=Math.max(12,Math.min(22,Math.round(L/.34))),step=len/n;
+  const at=d=>{d=((d%len)+len)%len;
+    if(d<straight)return [yLo,zcF-d,0];
+    d-=straight;if(d<arc){const a=d/arc*Math.PI;return [yc-Math.cos(a)*rad,zcF+Math.sin(a)*rad,a]}
+    d-=arc;if(d<straight)return [yHi,zcR+d,Math.PI];
+    d-=straight;const a=d/arc*Math.PI;return [yc+Math.cos(a)*rad,zcR-Math.sin(a)*rad,Math.PI+a]};
+  for(const side of [-1,1]){
+    const xEdge=side*(W/2)-side*(T*.35);
+    const ph=phase;
+    for(let i=0;i<n;i++){const p=at(ph+i*step);_hangLocal(xEdge,p[0],p[1],p[2],T*.55,.05,.09);_hangDraw(_hangCleat,world)}
+  }
+}
 function frame(t){
   requestAnimationFrame(frame);
   const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);
@@ -1741,6 +1756,7 @@ function frame(t){
     const Mt=m4mul(M,m4yp(-ty,0,[0,info.ty,info.tz]));
     const Mg=m4mul(Mt,m4yp(0,gp,info.gp));
     drawMesh(mesh.hull,M);
+    drawHangarTracks(M,mesh.info,now*0.0014);
     drawMesh(mesh.turret,Mt);
     drawMesh(mesh.gun,Mg,[1,1,1],[0,0,0]);
   }
