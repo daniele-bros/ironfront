@@ -626,6 +626,8 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">Adds the Fusion Table (crafting table + diamond + redstone, and you start with one). Put any two items or blocks in it, like a mace and an axe, a nuke and a sword, or stone and a sword, and press Fuse. You get ONE new item with a mixed icon and the powers of both: it works as every tool it was made from, takes the better damage and durability, and adds explosions, fire, healing, knockback or poison from what you put in. Mace + Axe, Nuke + Sword and Stone + Sword have special powers. You can fuse a fused item again, up to 3 times. Fusions are saved with your world.</div>
   <button class="btn modbtn" data-mod="hazards">Hazards: ON</button>
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">Blizzards and sandstorms roll in by themselves now and then (blizzards in the cold, sandstorms in the desert, with fog and slower walking; in a blizzard stand near a torch, fire or furnace or you freeze). Worlds also get quicksand in deserts, mud in swamps, thin ice on frozen lakes and rare geysers. Turn this off to stop the automatic weather. The blocks are in the creative list, and the test buttons are below.</div>
+  <button class="btn modbtn" data-mod="nomobs">No Mobs: OFF</button>
+  <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">Nothing living appears: no monsters, animals, snakes, fish, birds or ambient creatures, and no spawner, wave or spawn egg can add one. Turning it on removes every mob already in the world, including snakes. Turning it off lets them spawn again.</div>
   <div id="hzTools" style="display:none;width:min(92vw,400px);margin:6px 0">
     <div class="hint" style="color:#ff6;margin:0 0 4px">Weather and hazard tests. Pressing one closes this menu and starts it right away.</div>
     <div class="btnrow" style="flex-wrap:wrap"><button class="btn half" data-hz="blizzard">Blizzard</button><button class="btn half" data-hz="sandstorm">Sandstorm</button>
@@ -2242,16 +2244,8 @@ class World{
     if(c.generated)return c;
     if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.sift)return this.generateSiftChunk(c);
     const bl=c.blocks,mt=c.meta;const wx=cx*16,wz=cz*16;const rng=mulberry32(hashInt(cx,cz,0,this.seed));
-    // cave noise on a coarse grid (5x33x5) then trilinear interpolation
-    const g2=this.gen>=2,GHO=g2?GEN2_H:GH;const pre=[];let hmax=0; // gen 2: columns first, so the cave grid only spans the terrain that exists
-    if(g2)for(let x=0;x<16;x++)for(let z=0;z<16;z++){const inf=this.columnInfo(wx+x,wz+z);pre[x*16+z]=inf;if(inf.height>hmax)hmax=inf.height}
-    const G=4,GX=5,GY=g2?Math.min(GHO/G+1,(hmax>>2)+3):GH/G+1;const cv1=new Float32Array(GX*GY*GX),cv2=new Float32Array(GX*GY*GX),cv3=new Float32Array(GX*GY*GX),cv4=new Float32Array(GX*GY*GX),cv5=new Float32Array(GX*GY*GX);
-    for(let gx=0;gx<GX;gx++)for(let gz=0;gz<GX;gz++)for(let gy=0;gy<GY;gy++){const X=wx+gx*G,Y=gy*G,Z=wz+gz*G;const i=(gx*GX+gz)*GY+gy;
-      cv1[i]=this.nC1.n3(X/38,Y/22,Z/38);cv2[i]=this.nC2.n3(X/38+7,Y/22,Z/38+3);cv3[i]=this.nC3.n3(X/90,Y/45,Z/90);cv4[i]=this.nC4.n3(X/75,Y/40,Z/75);cv5[i]=this.nC5.n3(X/75+11,Y/40,Z/75+5)}
-    const samp=(arr,x,y,z)=>{const fx=x/G,fy=y/G,fz=z/G;const x0=fx|0,y0=fy|0,z0=fz|0;const tx=fx-x0,ty=fy-y0,tz=fz-z0;const x1=Math.min(x0+1,GX-1),z1=Math.min(z0+1,GX-1),y1=Math.min(y0+1,GY-1);
-      const c00=arr[(x0*GX+z0)*GY+y0]*(1-tx)+arr[(x1*GX+z0)*GY+y0]*tx,c10=arr[(x0*GX+z1)*GY+y0]*(1-tx)+arr[(x1*GX+z1)*GY+y0]*tx;
-      const c01=arr[(x0*GX+z0)*GY+y1]*(1-tx)+arr[(x1*GX+z0)*GY+y1]*tx,c11=arr[(x0*GX+z1)*GY+y1]*(1-tx)+arr[(x1*GX+z1)*GY+y1]*tx;
-      return (c00*(1-tz)+c10*tz)*(1-ty)+(c01*(1-tz)+c11*tz)*ty};
+    const g2=this.gen>=2,GHO=g2?GEN2_H:GH;const pre=[];
+    if(g2)for(let x=0;x<16;x++)for(let z=0;z<16;z++)pre[x*16+z]=this.columnInfo(wx+x,wz+z);
     const infos=[];
     for(let x=0;x<16;x++)for(let z=0;z<16;z++){
       const info=pre[x*16+z]||this.columnInfo(wx+x,wz+z);infos[x*16+z]=info;const h=info.height,bi=info.biome;c.heights[x*16+z]=h;c.biomes[x*16+z]=bi;
@@ -2269,13 +2263,9 @@ class World{
             else id=3;
             if(id===2&&cold)mt[i]=1;
           } else id=1;
-          // caves
-          if(id!==7&&y>3){const alt=g2&&y>70?Math.min(1,(y-70)/80):0;const n1=samp(cv1,x,y,z),n2=samp(cv2,x,y,z);const depth=h-y;const deep=clamp((depth-1)/6,0,1);const wid=(0.09+deep*(0.05+Math.max(0,1-y/60)*0.04))*(1-alt*0.85);let cave=(abs(n1)<wid&&abs(n2)<wid);
-            if(!cave&&depth>3){const n4=samp(cv4,x,y,z),n5=samp(cv5,x,y,z);if(abs(n4)<0.16*(1-alt*0.85)&&abs(n5)<0.16*(1-alt*0.85))cave=true}
-            if(!cave&&depth>5){const n3=samp(cv3,x,y,z);if(n3>0.40-Math.max(0,1-y/50)*0.1+alt*0.5)cave=true}
-            if(cave&&(h>=SEA+2||y<h-8)){id=y<=10?9:0}}
+          // Cave carving is off in every world type. Ores and the surface stay; no cave, ravine or lava pocket is hollowed out.
         }
-        else if(y<=SEA){id=8;if(y===SEA&&freeze)id=41}
+        else if(y<=SEA){const dryDesert=typeof lifePlace==='function'&&lifePlace()==='desert';if(!dryDesert){id=8;if(y===SEA&&freeze)id=41}}
         bl[i]=id;
       }
       if(cold&&h>SEA+1&&bl[cidx(x,h,z)]===2)bl[cidx(x,h+1,z)]=40; else if(bi===BI.mountains&&h>(g2?GEN2_SNOW:104)&&bl[cidx(x,h,z)]!==0)bl[cidx(x,h+1,z)]=40;
@@ -2361,6 +2351,7 @@ class World{
           case BI.plains:treeP=0.0015;grassP=0.25;flowerP=0.025;break;case BI.taiga:treeP=0.03;grassP=0.06;type=2;break;case BI.snowy_taiga:treeP=0.025;type=2;break;
           case BI.swamp:treeP=0.012;grassP=0.15;flowerP=0.005;break;case BI.jungle:treeP=0.045;grassP=0.3;flowerP=0.01;type=rng()<0.7?3:0;break;case BI.mountains:treeP=0.004;grassP=0.04;type=2;break;}
         if(typeof lifeDecorateTune==='function'){const tun=lifeDecorateTune(bi,h);if(tun){if(tun.treeP!=null)treeP=tun.treeP;if(tun.type!=null)type=tun.type;if(tun.grassP!=null)grassP=tun.grassP}}
+        if(bi===BI.desert||(typeof lifePlace==='function'&&lifePlace()==='desert')){treeP=0;grassP=0;flowerP=0}
         if(r<treeP){this.placeTree(X,h+1,Z,type,rng);if(typeof lifeAfterTree==='function')lifeAfterTree(this,X,h,Z,type,rng)}
         else if(r<treeP+grassP&&(bi!==BI.snowy_taiga)){this.setGen(X,h+1,Z,23)}
         else if(r<treeP+grassP+flowerP){this.setGen(X,h+1,Z,rng()<0.5?21:22)}
@@ -2368,7 +2359,7 @@ class World{
         else if(r<treeP+grassP+flowerP+0.002&&(bi===BI.forest||bi===BI.swamp)){this.setGen(X,h+1,Z,rng()<0.5?64:65)}
         else if(h===SEA&&r<treeP+grassP+flowerP+0.06&&[[1,0],[-1,0],[0,1],[0,-1]].some(d=>this.columnInfo(X+d[0],Z+d[1]).height<SEA)){const n=2+floor(rng()*2);for(let k=0;k<n;k++)this.setGen(X,h+1+k,Z,94)}
       } else if(top===10&&h===SEA&&rng()<0.08&&[[1,0],[-1,0],[0,1],[0,-1]].some(d=>this.columnInfo(X+d[0],Z+d[1]).height<SEA)){const n=2+floor(rng()*2);for(let k=0;k<n;k++)this.setGen(X,h+1+k,Z,94)}
-      else if(top===10&&bi===BI.desert){const r=rng();const lifeD=typeof lifePlace==='function'&&lifePlace()==='desert';const cP=lifeD?0.03:0.004,dP=lifeD?0.04:0.012;if(r<cP){const n=1+floor(rng()*(lifeD?4:3));for(let k=0;k<n;k++)this.setGen(X,h+1+k,Z,42)}else if(r<cP+dP)this.setGen(X,h+1,Z,63);if(typeof lifeOasisTry==='function')lifeOasisTry(this,X,h,Z,rng)}
+      else if(top===10&&bi===BI.desert){const r=rng();const lifeD=typeof lifePlace==='function'&&lifePlace()==='desert';const cP=lifeD?0.03:0.004,dP=lifeD?0.04:0.012;if(r<cP){const n=1+floor(rng()*(lifeD?4:3));for(let k=0;k<n;k++)this.setGen(X,h+1+k,Z,42)}else if(r<cP+dP)this.setGen(X,h+1,Z,63)}
       if(typeof lifeIslandDecorate==='function')lifeIslandDecorate(this,X,h,Z,rng,bi,top);
     }
   }
@@ -2920,7 +2911,7 @@ function renderFrame(dt){
   gl.bindVertexArray(null);
   // ---- entities ----
   EB.clear();EBI.clear();
-  {const rd2=(rd+24)*(rd+24),P=R.planes;for(const e of entities){if(e.x!==undefined&&!e.noCull){const ddx=e.x-ex,ddz=e.z-ez;if(ddx*ddx+ddz*ddz>rd2)continue;const m=Math.max(e.w||1,e.h||1,2)+1.5;if(P&&!aabbInFrustum(P,e.x-m,e.y-m,e.z-m,e.x+m,e.y+(e.h||1)+m,e.z+m))continue}e.render(EB,EBI,dt)}} // only entities within render distance and in view are tessellated
+  {const rd2=(rd+24)*(rd+24),P=R.planes;for(const e of entities){if(e.dead)continue;if(e.x!==undefined&&!e.noCull){const ddx=e.x-ex,ddz=e.z-ez;if(ddx*ddx+ddz*ddz>rd2)continue;const m=Math.max(e.w||1,e.h||1,2)+1.5;if(P&&!aabbInFrustum(P,e.x-m,e.y-m,e.z-m,e.x+m,e.y+(e.h||1)+m,e.z+m))continue}e.render(EB,EBI,dt)}} // only entities within render distance and in view are tessellated
   if(world.war2)war2Wall(EB);
   if(vehChaseOn()||(game.cam&&!(player.riding&&player.riding.def&&player.riding.def.vehicle)))renderAvatar(EB,EBI,dt);
   renderParticles(EB);
@@ -4112,6 +4103,7 @@ class Mob extends Entity{
     if(type==='slime'){this.setSize(Math.random()<0.4?3:Math.random()<0.5?2:1);this.hopT=Math.random()*2}
     this.tpT=2+Math.random()*4;this.drinkT=0;this.stareT=0;this.drinking=0;this.screamT=0;this.tamed=false;this.sitting=false;this.prey=null;this.shakeT=0;
     if(type==='horse'){this.color=floor(Math.random()*7);this.hp=this.maxHp=15+floor(Math.random()*16);this.hspeed=7+Math.random()*6;this.hjump=7.5+Math.random()*4;this.temper=0;this.temperMax=floor(Math.random()*100);this.saddled=false;this.rider=null;this.buckT=0;this.jumpCd=0;this.gallopT=0}
+    if(typeof noMobsOn==='function'&&noMobsOn())this.dead=true;
   }
   setSize(n){this.size=n;this.w=0.51*n;this.h=0.51*n;this.hp=this.maxHp=n*n;this.dmgOverride=n===1?0:n}
   mount(){const p=player;if(p.riding||this.rider||this.baby)return false;if(this.def.vehicle==='sub'&&!this.subBoard())return false;p.riding=this;this.rider=p;this.moveDir=null;this.panicT=0;p.sneaking=false;p.h=1.8;p.eyeHeight=1.62;
@@ -5165,7 +5157,7 @@ function squadMenuOpen(m){SQ.used=true;openGui('squad');const n=squadList(100).l
   for(const b of $('squadGui').querySelectorAll('[data-o]'))b.onclick=()=>{const k=b.dataset.o,only=$('sqOnly').checked?m:null;closeGui();
     if(k==='mark'){if(!SQ.mark){showMessage('Soldiers: look at a spot first');return}squadOrder('go',{pos:SQ.mark.slice(),only})}else squadOrder(k,{only})};
   $('sqClose').onclick=()=>closeGui()}
-function soldierUseHook(st,hd,t){if(!hd||!hd.soldierEgg||!t||!t.block)return false;const n=FACE_DIR[t.face];const m=new Mob('soldier',t.bx+n[0]+0.5,t.by+(n[1]<0?-2:n[1]),t.bz+n[2]+0.5);m.soldierSetup(hd.soldierEgg,'rifle',{});m.yaw=player.yaw+PI;entities.push(m);consumeHeld();playSoundAt('pop',m.x,m.y,m.z);player.swing=0;return true}
+function soldierUseHook(st,hd,t){if(!hd||!hd.soldierEgg||!t||!t.block)return false;if(typeof noMobsOn==='function'&&noMobsOn()){showMessage('No Mobs is on, so nothing can spawn');return true}const n=FACE_DIR[t.face];const m=new Mob('soldier',t.bx+n[0]+0.5,t.by+(n[1]<0?-2:n[1]),t.bz+n[2]+0.5);m.soldierSetup(hd.soldierEgg,'rifle',{});m.yaw=player.yaw+PI;entities.push(m);consumeHeld();playSoundAt('pop',m.x,m.y,m.z);player.swing=0;return true}
 // multiplayer: the guest gets team/nation/kind/gun and the aim pose with every mob packet
 function soldierPack(e,o){o.tm=e.team==='player'?1:0;if(e.nation&&e.nation!==e.team)o.nt=e.nation;o.kd=e.kind==='heavy'?'h':e.kind==='sniper'?'s':'r';o.gn=e.gunId;if(e.elite)o.el=1;if(e.aimOn)o.sa=1;if(e.aimE)o.ae=+e.aimE.toFixed(2);if(e.shotT>0)o.sh=1;if(e.coverT>0)o.cv=1}
 function soldierUnpack(e,o){e.team=o.tm?'player':'enemy';e.nation=o.nt||e.team;e.kind=o.kd==='h'?'heavy':o.kd==='s'?'sniper':'rifle';e.gunId=o.gn||461;e.elite=!!o.el;e.aimOn=!!o.sa;e.aimE=o.ae||0;if(o.sh)e.shotT=0.14;e.coverT=o.cv?0.3:0}
@@ -5902,7 +5894,7 @@ function useItem(){
   if(hd&&hd.id===300&&t&&t.block&&t.id===122){const lf=Math.round(((p.yaw%(PI*2))+PI*2)%(PI*2)/(PI/2))&3;world.setBlock(t.bx,t.by,t.bz,123,(lf+2)&3);damageItem(st,1);playSoundAt('shear',t.bx,t.by,t.bz);spawnParticles('block',t.bx+0.5,t.by+0.5,t.bz+0.5,6,122);p.swing=0;updateHotbar();return}
   if(hd&&hd.id===123&&t&&t.block&&t.face===2&&t.id===25){const bx=t.bx,by=t.by,bz=t.bz;const iron=(x,y,z)=>world.getBlock(x,y,z)===25;
     for(const [ax,az] of [[1,0],[0,1]]){if(iron(bx+ax,by,bz+az)&&iron(bx-ax,by,bz-az)&&iron(bx,by-1,bz)&&world.getBlock(bx,by+1,bz)===0){for(const [x,y,z] of [[bx,by,bz],[bx+ax,by,bz+az],[bx-ax,by,bz-az],[bx,by-1,bz]])world.setBlock(x,y,z,0,0);consumeHeld();const g=new Mob('iron_golem',bx+0.5,by-1,bz+0.5);entities.push(g);spawnParticles('happy',bx+0.5,by+1,bz+0.5,14);playSound('golem',1,0.7);showMessage('An Iron Man rises to protect you');p.swing=0;return}}}
-  if(hd.spawnMob&&t&&t.block){const n=FACE_DIR[t.face];const m=new Mob(hd.spawnMob,t.bx+n[0]+0.5,t.by+(n[1]<0?-2:n[1]),t.bz+n[2]+0.5);entities.push(m);consumeHeld();playSoundAt('pop',m.x,m.y,m.z);p.swing=0;return}
+  if(hd.spawnMob&&t&&t.block){if(typeof noMobsOn==='function'&&noMobsOn()){showMessage('No Mobs is on, so nothing can spawn');p.swing=0;return}const n=FACE_DIR[t.face];const m=new Mob(hd.spawnMob,t.bx+n[0]+0.5,t.by+(n[1]<0?-2:n[1]),t.bz+n[2]+0.5);entities.push(m);consumeHeld();playSoundAt('pop',m.x,m.y,m.z);p.swing=0;return}
   if(hd.id===265&&t&&t.block){if(placeDust(t)){consumeHeld();p.swing=0}return}
   if(hd.isBlock&&t&&t.block){placeHeldBlock(hd,st,t)}
 }
@@ -6233,30 +6225,15 @@ Object.assign(World.prototype,{
     }
     this._cabinSpot=best?{x:best.x,z:best.z}:null;return this._cabinSpot},
   placeStructures(c,infos,rng){
-    const cx=c.cx,cz=c.cz;const mid=infos[8*16+8];const wx=cx*16,wz=cz*16;
+    const cx=c.cx,cz=c.cz;const wx=cx*16,wz=cz*16;
     let r;
-    const spp=this.spawnPortalSpot();if(spp&&(spp.x>>4)===cx&&(spp.z>>4)===cz)this.placeRuinedPortal(spp.x,spp.z,mulberry32(hashInt(spp.x,spp.z,109,this.seed)));
-    // Structure Chaos mod: one random structure in every 6x6-chunk region (about every hundred blocks), biome be damned
-    if(game.mods&&game.mods.structures&&(r=this.regionOrigin(cx,cz,6,150))&&mid.height>SEA+1&&mid.biome!==BI.ocean&&mid.biome!==BI.deep_ocean){const k=floor(r()*9);
-      if(k===0)this.placeVillage(wx+8,wz+8,mid,r);else if(k===1)this.placeDesertTemple(wx+8,wz+8,r);else if(k===2)this.placeIgloo(wx+8,wz+8,r);else if(k===3)this.placeSwampHut(wx+8,wz+8,r);else if(k===4)this.placeRuinedPortal(wx+8,wz+8,r);else if(k===5)this.placeMansion(wx+8,wz+8,mid,r);else if(k===6)this.placeJungleTemple(wx+8,wz+8,r);else if(k===7)this.placeOutpost(wx+8,wz+8,mid,r);else this.placeDungeon(wx+6,Math.max(8,mid.height-8),wz+6,r)}
-    if((r=this.regionOrigin(cx,cz,20,101))&&[BI.plains,BI.forest,BI.taiga,BI.snowy_taiga,BI.desert].includes(mid.biome)&&mid.height>SEA+2)this.placeVillage(wx+8,wz+8,mid,r);
-    if((r=this.regionOrigin(cx,cz,18,102))&&mid.biome===BI.desert)this.placeDesertTemple(wx+8,wz+8,r);
-    if((r=this.regionOrigin(cx,cz,14,103))&&mid.biome===BI.snowy_taiga)this.placeIgloo(wx+8,wz+8,r);
-    const cs=this.cabinSpot();if(cs&&(cs.x>>4)===cx&&(cs.z>>4)===cz)this.placeCabin(cs.x,cs.z,mulberry32(hashInt(cs.x,cs.z,119,this.seed)));
-    if((r=this.regionOrigin(cx,cz,12,104))&&mid.biome===BI.swamp)this.placeSwampHut(wx+8,wz+8,r);
-    if((r=this.regionOrigin(cx,cz,14,105))&&mid.height>SEA+1&&r()<0.6)this.placeRuinedPortal(wx+8,wz+8,r);
-    if((r=this.regionOrigin(cx,cz,24,110))&&[BI.forest,BI.birch_forest,BI.taiga].includes(mid.biome)&&mid.height>SEA+3)this.placeMansion(wx+8,wz+8,mid,r);
-    if((r=this.regionOrigin(cx,cz,16,111))&&mid.biome===BI.deep_ocean)this.placeMonument(wx+8,wz+8,mid,r);
-    if((r=this.regionOrigin(cx,cz,8,112))&&(mid.biome===BI.ocean||mid.biome===BI.deep_ocean)&&r()<0.5)this.placeShipwreck(wx+8,wz+8,mid,r);
-    if((r=this.regionOrigin(cx,cz,12,113))&&mid.biome===BI.jungle&&mid.height>SEA+2)this.placeJungleTemple(wx+8,wz+8,r);
-    if((r=this.regionOrigin(cx,cz,40,115)))this.placeStronghold(wx+8,wz+8,r);
-    if((r=this.regionOrigin(cx,cz,28,117))&&mid.height>SEA)this.placeTrialChamber(wx+8,wz+8,r);
-    if((r=this.regionOrigin(cx,cz,36,118))&&mid.height>SEA+4)this.placeAncientCity(wx+8,wz+8,r);
-    if((r=this.regionOrigin(cx,cz,34,131))&&mid.height>SEA+2&&mid.biome!==BI.ocean&&mid.biome!==BI.deep_ocean)this.placeSiftTemple(wx+8,wz+8,r);
+    // Mineshafts still generate in every overworld world type. Villages, temples, towers, dungeons,
+    // ruins, igloos, portals, mansions, monuments, shipwrecks, huts, outposts, strongholds, trial
+    // chambers, ancient cities and sift temples are not placed, so skipping them cannot throw.
     if((r=this.regionOrigin(cx,cz,9,106))&&r()<0.55)this.placeMineshaft(wx+8,wz+8,r);
-    if(rng()<0.12)this.placeDungeon(wx+2+floor(rng()*12),8+floor(rng()*42),wz+2+floor(rng()*12),rng);
+    if(typeof lifePlace==='function'&&lifePlace()==='alaska'){const cs=this.cabinSpot();if(cs&&(cs.x>>4)===cx&&(cs.z>>4)===cz)this.placeCabin(cs.x,cs.z,mulberry32(hashInt(cs.x,cs.z,119,this.seed)))}
   },
-  placeNetherStructures(c,rng){const r=this.regionOrigin(c.cx,c.cz,14,107);if(r)this.placeFortress(c.cx*16+8,c.cz*16+8,r);const rb=this.regionOrigin(c.cx,c.cz,16,140);if(rb)this.placeBastion(c.cx*16+8,c.cz*16+8,rb)},
+  placeNetherStructures(c,rng){void c;void rng},
   // Bastion remnant: a blackstone keep three floors high around a treasure pit full of gold, held by piglins and their brutes
   placeBastion(x,z,rng,yAt){const y=yAt!==undefined?yAt:40+floor(rng()*20);const B=140,P=141,G=142,HW=10,FH=5,FL=3;const key='bs:'+(x>>4)+','+(z>>4);const spawnMobs=typeof Mob!=='undefined'&&(!this.populated.has(key)||this.forceMobs);this.populated.add(key);
     const top=y+FL*FH;const wall=()=>rng()<0.12?G:rng()<0.3?B:P;
@@ -6841,8 +6818,7 @@ Object.assign(World.prototype,{
     for(let x=0;x<16;x++)for(let z=0;z<16;z++){const inf=infos[x*16+z];const h=inf.height;if(h<=ICHOR||inf.carapace||h+2>=GH||bl[cidx(x,h,z)]!==127)continue;const r=rng();if(r<0.55){bl[cidx(x,h+1,z)]=129;if(r<0.22)bl[cidx(x,h+2,z)]=129}}
     const mid=infos[8*16+8];
     if(mid.forest&&rng()<0.7){const n=1+floor(rng()*2);for(let t=0;t<n;t++){const x=wx+2+floor(rng()*12),z=wz+2+floor(rng()*12);const inf=this.siftInfo(x,z);if(!inf.forest||inf.height<=ICHOR)continue;this.placePaleTree(x,inf.height+1,z,rng)}}
-    if(mid.carapace&&mid.height>ICHOR){const r=this.regionOrigin(cx,cz,3,134);if(r)this.placeFossil(wx+8,mid.height+1,wz+8,r)}
-    {const r=this.regionOrigin(cx,cz,10,133);if(r&&mid.height>ICHOR+1)this.placeSiftTemple(wx+8,wz+8,r,mid.height)}
+    // fossils and sift temples no longer generate
     const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0&&!BLOCKS[bl[i]].leaves&&bl[i]!==129)continue;bl[i]=id;c.meta[i]=meta}}
     if(this.savedMods){const sm=this.savedMods[cx+','+cz];if(sm){for(const [i,v] of sm){bl[i]=v&255;c.meta[i]=v>>8;c.mods.set(i,v)}}const sb=this.savedBents&&this.savedBents[cx+','+cz];if(sb)for(const [i,be] of sb)c.bents.set(+i,be)}
     this.applyPendingLoot(c);this.registerSpawners(c);this.lightChunk(c);this.relightDirty();return c},
@@ -6916,7 +6892,7 @@ Object.assign(World.prototype,{
   },
 });
 /* ---- trial spawners: wake when you come close, spawn a trial, pay out a key when it is beaten ---- */
-function tickTrials(dt){const p=player;for(const [k,s] of world.trials){if(world.getBlock(s.x,s.y,s.z)!==111){world.trials.delete(k);continue}const dx=s.x+0.5-p.x,dy=s.y+0.5-p.y,dz=s.z+0.5-p.z;const d2=dx*dx+dy*dy+dz*dz;
+function tickTrials(dt){if(typeof noMobsOn==='function'&&noMobsOn())return;const p=player;for(const [k,s] of world.trials){if(world.getBlock(s.x,s.y,s.z)!==111){world.trials.delete(k);continue}const dx=s.x+0.5-p.x,dy=s.y+0.5-p.y,dz=s.z+0.5-p.z;const d2=dx*dx+dy*dy+dz*dz;
     if(s.state==='cooldown'){s.cd-=dt;if(s.cd<=0)s.state='idle';continue}
     if(s.state==='idle'){if(d2<7*7&&!p.dead&&game.difficulty>0&&!blockedLOS(s.x+0.5,s.y+0.8,s.z+0.5,p.x,p.y+1,p.z)){s.state='active';s.total=6+floor(Math.random()*3);s.spawned=0;s.mobs=[];s.t=0;playSound('horn',0.5,1.4);showMessage('The trial spawner awakens! Defeat every mob it summons to earn a Trial Key');spawnParticles('fire',s.x+0.5,s.y+1.2,s.z+0.5,12)}continue}
     if(s.state==='active'){s.mobs=s.mobs.filter(m=>!m.dead&&!m.dying);if(Math.random()<dt*4)spawnParticles('fire',s.x+0.5,s.y+1.1,s.z+0.5,1);s.t-=dt;
@@ -6930,13 +6906,13 @@ function tickShriekers(dt){const p=player;const w=world;if(w.warning>0){w.warnin
   if(w.shriekCd>0)w.shriekCd-=dt;for(const [k,s] of w.shriekers){if(w.getBlock(s.x,s.y,s.z)!==119){w.shriekers.delete(k);continue}if(s.cd>0){s.cd-=dt;continue}if(w.shriekCd>0)continue;const dx=s.x+0.5-p.x,dy=s.y-p.y,dz=s.z+0.5-p.z;if(dx*dx+dz*dz>7*7||abs(dy)>5||!moving)continue;
     s.cd=12;w.shriekCd=1.5;w.warning=Math.min(4,w.warning+1);w.warningT=90;playSoundAt('shriek',s.x,s.y,s.z,1,0.9+Math.random()*0.3);spawnParticles('smoke',s.x+0.5,s.y+1,s.z+0.5,10);game.wardenNear=Math.max(game.wardenNear||0,0.5);
     if(w.warning<4){showMessage('The gloom shrieks... ('+w.warning+'/4) Sneak and stay still, or something will come')}
-    else if(!entities.some(e=>e instanceof Mob&&e.type==='warden'&&!e.dead)){w.warning=0;let spot=null;for(let t=0;t<30&&!spot;t++){const a=Math.random()*PI*2,r=6+Math.random()*6;const bx=floor(p.x+Math.sin(a)*r),bz=floor(p.z+Math.cos(a)*r);const yy=isStandable(bx,bz);if(yy!==null&&abs(yy-p.y)<6&&w.getBlock(bx,yy+2,bz)===0)spot=[bx+0.5,yy,bz+0.5]}if(!spot)spot=[p.x+4,p.y,p.z];
+    else if((typeof noMobsOn!=='function'||!noMobsOn())&&!entities.some(e=>e instanceof Mob&&e.type==='warden'&&!e.dead)){w.warning=0;let spot=null;for(let t=0;t<30&&!spot;t++){const a=Math.random()*PI*2,r=6+Math.random()*6;const bx=floor(p.x+Math.sin(a)*r),bz=floor(p.z+Math.cos(a)*r);const yy=isStandable(bx,bz);if(yy!==null&&abs(yy-p.y)<6&&w.getBlock(bx,yy+2,bz)===0)spot=[bx+0.5,yy,bz+0.5]}if(!spot)spot=[p.x+4,p.y,p.z];
       const m=new Mob('warden',spot[0],spot[1],spot[2]);entities.push(m);playSound('warden',1,0.7);showMessage('THE DREADWARDEN EMERGES. Run, quietly.')}}}
 function openVault(bx,by,bz){const p=player;const st=heldStack();const meta=world.getMeta(bx,by,bz);if(!st||st.id!==470){showMessage('Locked. It takes a Trial Key: beat a trial spawner to earn one');playSound('hit_stone',0.6,0.4);return}
   consumeHeld();const rng=Math.random;let items=rollLoot(LOOT[meta?'vault_ominous':'vault'],rng,meta?5:4).filter(Boolean);let cores=0;items=items.filter(i=>i.id!==469||cores++===0);if(meta&&!cores)items.push({id:469,count:1});if(meta&&rng()<0.5)items.push({id:379,count:1,ench:{wind_burst:1+floor(rng()*3)}});
   for(const it of items)spawnItem(bx+0.5,by+1.1,bz+0.5,it,[(rng()-0.5)*3,4,(rng()-0.5)*3]);world.setBlock(bx,by,bz,113,0);playSound('levelup',1,0.8);spawnParticles('happy',bx+0.5,by+1.2,bz+0.5,12);showMessage(meta?'The ominous vault opens: a Heavy Core! Put it over a Gale Rod to forge a Mace':'The vault opens')}
 /* ---- spawner blocks ---- */
-function tickSpawners(dt){if(mpMobsFromHost())return;const p=player;for(const [k,s] of world.spawners){const dx=s.x+0.5-p.x,dy=s.y+0.5-p.y,dz=s.z+0.5-p.z;if(dx*dx+dy*dy+dz*dz>16*16)continue;s.t-=dt;if(s.t>0)continue;s.t=10+Math.random()*30;
+function tickSpawners(dt){if((typeof noMobsOn==='function'&&noMobsOn())||mpMobsFromHost())return;const p=player;for(const [k,s] of world.spawners){const dx=s.x+0.5-p.x,dy=s.y+0.5-p.y,dz=s.z+0.5-p.z;if(dx*dx+dy*dy+dz*dz>16*16)continue;s.t-=dt;if(s.t>0)continue;s.t=10+Math.random()*30;
   if(world.getBlock(s.x,s.y,s.z)!==86){world.spawners.delete(k);continue}let type=['zombie','skeleton','spider','blaze','silverfish'][s.type]||'zombie';if(s.type===2){if(s.web===undefined){s.web=false;for(let ox=-2;ox<=2&&!s.web;ox++)for(let oz=-2;oz<=2&&!s.web;oz++)for(let oy=-1;oy<=2;oy++)if(world.getBlock(s.x+ox,s.y+oy,s.z+oz)===87){s.web=true;break}}if(s.web)type='cave_spider'}let near=0;for(const e of entities)if(e instanceof Mob&&e.type===type&&abs(e.x-s.x)<9&&abs(e.y-s.y)<9&&abs(e.z-s.z)<9)near++;if(near>=6||game.difficulty===0)continue;
   const n=1+floor(Math.random()*4);for(let i=0;i<n;i++){const ox=s.x+floor(Math.random()*9)-4,oz=s.z+floor(Math.random()*9)-4,oy=s.y+floor(Math.random()*3)-1;if(world.getBlock(ox,oy,oz)!==0||world.getBlock(ox,oy+1,oz)!==0||!BLOCKS[world.getBlock(ox,oy-1,oz)].solid)continue;if(Math.max(world.getSky(ox,oy,oz)*R.day,world.getLight(ox,oy,oz))>=8)continue;entities.push(new Mob(type,ox+0.5,oy,oz+0.5));spawnParticles('fire',ox+0.5,oy+0.5,oz+0.5,3)}
   if(Math.random()<0.5)spawnParticles('smoke',s.x+0.5,s.y+0.5,s.z+0.5,2)}}
@@ -6960,8 +6936,7 @@ Object.assign(World.prototype,{
       if(m===3&&(abs(X)===3&&abs(Z)===3))bl[cidx(x,62,z)]=32;
       // arrival platform at x 100
       if(X>=98&&X<=102&&Z>=-2&&Z<=2){bl[cidx(x,48,z)]=31;for(let y=49;y<53;y++)bl[cidx(x,y,z)]=0}}
-    // end cities on the outer islands
-    {const r=this.regionOrigin(cx,cz,3,116);if(r&&sqrt((wx+8)*(wx+8)+(wz+8)*(wz+8))>=170){const c0=this.endIsland(wx+8,wz+8);if(c0&&[[6,0],[-6,0],[0,6],[0,-6],[5,5],[-5,-5]].every(o=>{const s=this.endIsland(wx+8+o[0],wz+8+o[1]);return s&&abs(s[0]-c0[0])<=3}))this.placeEndCity(wx+8,c0[0]+1,wz+8,r)}}
+    // end cities no longer generate (player /spawn end city still builds one)
     c.generated=true;
     const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0)continue;bl[i]=id;c.meta[i]=meta}}
     this.applyPendingLoot(c);
@@ -7267,7 +7242,7 @@ function breathCloudAt(x,y,z,r,t){ // settle the cloud on the ground under (x,y,
   for(const e of entities){if(e instanceof BreathCloud&&!e.dead&&Math.hypot(e.x-x,e.z-z)<r*0.8&&abs(e.y-gy)<2){e.t=Math.max(e.t,t);return e}}
   const c=new BreathCloud(x,gy,z,r,t);entities.push(c);return c}
 class Dragon extends Entity{
-  constructor(x,y,z){super(x,y,z);this.w=4;this.h=3;this.hp=200;this.maxHp=200;this.hittable=true;this.def={sound:'dragon',undead:false,dmg:10};this.state='circle';this.stateT=8;this.ang=0;this.speed=9;this.wing=0;this.yaw=0;this.pitch=0;this.deathT=0;this.hitCd=0;this.healT=0;this.solidBody=false;this.invT=0;this.lastDmg=0;this.breathT=0;this.spraying=0}
+  constructor(x,y,z){super(x,y,z);this.w=4;this.h=3;this.hp=200;this.maxHp=200;this.hittable=true;this.def={sound:'dragon',undead:false,dmg:10};this.state='circle';this.stateT=8;this.ang=0;this.speed=9;this.wing=0;this.yaw=0;this.pitch=0;this.deathT=0;this.hitCd=0;this.healT=0;this.solidBody=false;this.invT=0;this.lastDmg=0;this.breathT=0;this.spraying=0;if(typeof noMobsOn==='function'&&noMobsOn())this.dead=true}
   update(dt){this.age+=dt;this.wing+=dt*(this.state==='perch'?1.5:4);const p=player;if(this.hitCd>0)this.hitCd-=dt;if(this.invT>0)this.invT-=dt;if(this.hurtT>0)this.hurtT-=dt;
     if(this.dying){this.deathT+=dt;this.y+=dt*1.5;this.yaw+=dt*0.3;if(Math.random()<dt*25)spawnParticles('explosion',this.x+(Math.random()-0.5)*8,this.y+(Math.random()-0.5)*4,this.z+(Math.random()-0.5)*8,2);if(this.deathT>7){this.dead=true;dragonDefeated(this)}return}
     // crystals heal
@@ -7337,12 +7312,12 @@ function dragonDefeated(d){world.dragonDead=true;showMessage('You defeated the V
   showMessage('The exit portal is open. Step in to go home; the dragon egg is yours.')}
 /* ===================== THE WITHER ===================== */
 // Built from 4 soul sand in a T with 3 wither skeleton skulls on top (either axis)
-function checkWitherBuild(x,y,z){for(const [dx,dz] of [[1,0],[0,1]]){for(const off of [-1,0,1]){const cx=x-dx*off,cz=z-dz*off; // candidate centre skull
+function checkWitherBuild(x,y,z){if(typeof noMobsOn==='function'&&noMobsOn())return false;for(const [dx,dz] of [[1,0],[0,1]]){for(const off of [-1,0,1]){const cx=x-dx*off,cz=z-dz*off; // candidate centre skull
     const ok=world.getBlock(cx,y,cz)===103&&world.getBlock(cx-dx,y,cz-dz)===103&&world.getBlock(cx+dx,y,cz+dz)===103&&world.getBlock(cx,y-1,cz)===84&&world.getBlock(cx-dx,y-1,cz-dz)===84&&world.getBlock(cx+dx,y-1,cz+dz)===84&&world.getBlock(cx,y-2,cz)===84;
     if(!ok)continue;for(const [bx,by,bz] of [[cx,y,cz],[cx-dx,y,cz-dz],[cx+dx,y,cz+dz],[cx,y-1,cz],[cx-dx,y-1,cz-dz],[cx+dx,y-1,cz+dz],[cx,y-2,cz]])world.setBlock(bx,by,bz,0,0,{silent:true,noDrop:true});
     entities.push(new Wither(cx+0.5,y-2,cz+0.5));showMessage('Skullbane awakens! Run!');playSound('wither');return true}}return false}
 class Wither extends Entity{
-  constructor(x,y,z){super(x,y,z);this.w=1;this.h=3.5;this.hp=1;this.maxHp=300;this.hittable=true;this.def={sound:'wither'};this.state='spawn';this.spawnT=0;this.shootT=2;this.yaw=0;this.headYaw=[0,0,0];this.solidBody=false;this.invT=0;this.lastDmg=0;this.regenT=0;this.invulnerable=true;this.deathT=0;this.blastProof=true}
+  constructor(x,y,z){super(x,y,z);this.w=1;this.h=3.5;this.hp=1;this.maxHp=300;this.hittable=true;this.def={sound:'wither'};this.state='spawn';this.spawnT=0;this.shootT=2;this.yaw=0;this.headYaw=[0,0,0];this.solidBody=false;this.invT=0;this.lastDmg=0;this.regenT=0;this.invulnerable=true;this.deathT=0;this.blastProof=true;if(typeof noMobsOn==='function'&&noMobsOn())this.dead=true}
   arrowImmune(){return this.hp<this.maxHp/2}
   update(dt){this.age+=dt;const p=player;if(this.invT>0)this.invT-=dt;if(this.hurtT>0)this.hurtT-=dt;
     if(this.dead)return;if(this.dying){this.deathT+=dt;if(Math.random()<dt*20)spawnParticles('explosion',this.x+(Math.random()-0.5)*3,this.y+Math.random()*3,this.z+(Math.random()-0.5)*3,1);if(this.deathT>3){this.dead=true;explode(this.x,this.y+1,this.z,4);spawnItem(this.x,this.y+1,this.z,{id:394,count:1});spawnXP(this.x,this.y+1,this.z,50);showMessage('Skullbane is defeated! It dropped a Nether Star.');playSound('levelup')}return}
@@ -8322,13 +8297,21 @@ function lifeRegMobs(){
 }
 
 function alaskaColumn(W,x,z){
-  // snowy taiga, spruce country, frozen lakes in the hollows, and real mountains
+  // snowy taiga, spruce country, frozen lakes in the hollows, and real mountains.
+  // The old lake cut was a step: the moment the noise crossed -0.32 the land dropped from the hills
+  // straight to the ice. A wide single-octave mask eases that same drop over many blocks instead.
   const hills=W.nH.fbm2(x/150,z/150,4),mount=W.nM.n2(x/300,z/300),detail=W.nD.n2(x/24,z/24);
-  const lake=W.nT.fbm2(x/260+11,z/260,3),ridge=W.nP?W.nP.n2(x/180,z/180):0;
-  let h=74+hills*11+detail*3;
-  if(mount>0.05){const m=(mount-0.05)/0.95;h+=m*m*95+abs(hills)*m*22;if(ridge*ridge<0.08)h+=m*18}
-  if(lake<-0.32)h=Math.min(h,SEA-2-floor((-0.32-lake)*16));
-  const height=clamp(floor(h),8,(W.gen>=2?GEN2_H:GH)-6);
+  const lake=W.nT.fbm2(x/640+11,z/640,1),ridge=W.nP?W.nP.n2(x/220,z/220):0;
+  let h=74+hills*9+detail*2;
+  if(mount>0.05){const m=(mount-0.05)/0.95;h+=m*m*95+abs(hills)*m*16;
+    const rt=clamp((0.16-ridge*ridge)/0.12,0,1),rs=rt*rt*(3-2*rt);h+=m*14*rs}
+  const t=clamp((-0.02-lake)/0.55,0,1),s=t*t*(3-2*t);
+  // Keep high country from the low-frequency mountain noise, not from the height itself,
+  // so a ridge fading out cannot flip a column from "peak" to "lake floor" in one block.
+  const peak=clamp((mount-0.28)/0.22,0,1);
+  const carve=s*(1-peak);
+  h=h*(1-carve)+(SEA-2)*carve;
+  const height=clamp(floor(h),SEA-3,(W.gen>=2?GEN2_H:GH)-6);
   let biome;
   if(height<SEA-1)biome=BI.ocean;
   else if(height>108)biome=BI.mountains;
@@ -8349,14 +8332,12 @@ function amazonColumn(W,x,z){
   return {height,biome,temp:0.85,hum:0.92};
 }
 function desertColumn(W,x,z){
-  const dune=W.nH.fbm2(x/80,z/80,4),detail=W.nD.n2(x/20,z/20);
-  const oasis=W.nT.fbm2(x/240+3,z/240,3);
-  let h=68+dune*14+detail*3;
-  let wet=false;
-  if(oasis<-0.42){h=SEA-2-floor((-0.42-oasis)*10);wet=true}
-  const height=clamp(floor(h),8,(W.gen>=2?GEN2_H:GH)-6);
-  const biome=height<SEA-1?BI.ocean:BI.desert;
-  return {height,biome,temp:wet?0.7:0.95,hum:wet?0.55:0.02};
+  // Dunes only. The old oasis cut dropped the sand to a deep water canyon the moment the noise
+  // crossed -0.42, which is the sheer stone wall into blue water. The desert stays above the sea.
+  const dune=W.nH.fbm2(x/90,z/90,3),detail=W.nD.n2(x/28,z/28);
+  const h=72+dune*10+detail*1.6;
+  const height=clamp(floor(h),SEA+4,(W.gen>=2?GEN2_H:GH)-6);
+  return {height,biome:BI.desert,temp:0.95,hum:0.02};
 }
 function oceanColumn(W,x,z){
   const swell=W.nH.fbm2(x/140,z/140,3),detail=W.nD.n2(x/18,z/18);
@@ -8425,12 +8406,8 @@ function lifeAfterTree(W,X,h,Z,type,rng){
     for(let k=0;k<len;k++){if(W.getBlock(lx,y-k,lz)===0)W.setGen(lx,y-k,lz,148);else break}
   }
 }
-function lifeOasisTry(W,X,h,Z,rng){
-  if(lifePlace()!=='desert'||h<SEA+1||h>SEA+6)return;
-  let wet=false;for(const [dx,dz] of [[-2,0],[2,0],[0,-2],[0,2],[-4,0],[4,0],[0,-4],[0,4]]){if(W.columnInfo(X+dx,Z+dz).height<SEA){wet=true;break}}
-  if(!wet)return;
-  if(rng()<0.03)W.placeTree(X,h+1,Z,0,rng);
-  else if(rng()<0.18)W.setGen(X,h+1,Z,23);
+function lifeOasisTry(){
+  // Kept so older calls stay valid. Desert oases no longer plant oak trees or grass.
 }
 function lifeIslandDecorate(W,X,h,Z,rng,bi,top){
   if(lifePlace()!=='island')return;
@@ -8553,7 +8530,7 @@ function lifeHud(){
   else if(lifeWarmNear(p)>0.2)tip='The campfire warms you. Cook meat and boil water here.';
   else if(p.fishing)tip=p.fishReady?'A fish is biting! Right-click to reel it in.':'Waiting for a bite...';
   else if(place==='amazon')tip='The jungle is hot and rainy. Boil river water, and watch for jaguars and piranhas.';
-  else if(place==='desert')tip='Days are hot and nights are cold. Drink often and look for an oasis.';
+  else if(place==='desert')tip='Days are hot and nights are cold. Drink often. Cactus fruit helps.';
   else if(place==='ocean')tip='There is no fresh water here. Catch rain or boil seawater. Stay with your raft.';
   else tip='Hunt moose and caribou for food and hide. Boil water before you drink it.';
   const tg=$('lifeTip');if(tg)tg.textContent=tip;
@@ -8635,7 +8612,7 @@ function lifeKit(){
     p.armor[0]={id:350,count:1};p.armor[1]={id:351,count:1};p.armor[2]={id:352,count:1};p.armor[3]={id:353,count:1};
     give(156,1);give(5,20);give(15,10);give(256,8);give(331,1);give(610,5);give(474,5);give(475,2);give(611,1);give(613,4);give(628,4);
     p.thirst=20;p.temp=11;p.stam=20;
-    showMessage('Welcome to the Desert. Days are hot and nights are cold. Drink often, and look for an oasis.');
+    showMessage('Welcome to the Desert. Days are hot and nights are cold. Drink often. Cactus fruit helps.');
   }else if(place==='ocean'){
     p.armor[0]={id:350,count:1};p.armor[1]={id:351,count:1};p.armor[2]={id:352,count:1};p.armor[3]={id:353,count:1};
     give(156,1);give(5,24);give(15,12);give(256,8);give(331,1);give(610,6);give(474,6);give(475,2);give(611,1);give(615,6);give(626,1);
@@ -8643,11 +8620,12 @@ function lifeKit(){
     showMessage('Welcome to the Ocean. There is no fresh water on these islands. Catch rain or boil seawater, and stay with your raft.');
   }else if(place==='island'){
     p.thirst=20;p.temp=12;p.stam=20;
-    showMessage('Welcome to the Deserted Island. A shipwreck on the beach holds scraps to start with. Eat coconuts for food and drink, catch rain, or find the freshwater spring.');
+    give(156,1);give(5,16);give(15,8);give(256,8);give(331,1);give(610,4);give(474,4);give(611,1);give(629,4);
+    showMessage('Welcome to the Deserted Island. Eat coconuts for food and drink, catch rain, or find the freshwater spring.');
   }
 }
 function spawnSwim(type,x,z,n){
-  let placed=0;for(let t=0;t<n*16&&placed<n;t++){
+  if(typeof noMobsOn==='function'&&noMobsOn())return 0;let placed=0;for(let t=0;t<n*16&&placed<n;t++){
     const ox=x+floor(Math.random()*15)-7,oz=z+floor(Math.random()*15)-7;
     const h=world.columnInfo(ox,oz).height;let y=-1;
     for(let yy=Math.min(SEA+2,h+10);yy>h;yy--){if(world.getBlock(ox,yy,oz)===8&&world.getBlock(ox,yy+1,oz)!==1){y=yy;break}}
@@ -8661,7 +8639,7 @@ function lifeSurfaceSpot(x,z){
   if(world.getBlock(x,y,z)!==0||world.getBlock(x,y+1,z)!==0)return -1;return y;
 }
 function lifeSpawnPack(type,x,z,n,baby){
-  const tall=!!(MOBDEF[type]&&MOBDEF[type].tall);let placed=0;
+  if(typeof noMobsOn==='function'&&noMobsOn())return 0;const tall=!!(MOBDEF[type]&&MOBDEF[type].tall);let placed=0;
   for(let t=0;t<n*20&&placed<n;t++){
     const ox=x+floor(Math.random()*11)-5,oz=z+floor(Math.random()*11)-5;
     const y=lifeSurfaceSpot(ox,oz);if(y<0||!feetHeadFree(ox,y,oz,tall))continue;
@@ -8794,7 +8772,7 @@ function islandPlaceWreck(s){
   return [cx+0.5,cy+1.2,cz+0.5];
 }
 function lifeFreshSpawn(s){
-  const place=lifePlace();
+  if(typeof noMobsOn==='function'&&noMobsOn())return;const place=lifePlace();
   if(place==='alaska')return akFreshSpawn(s);
   if(place==='amazon'){
     const kinds=['jaguar','capybara','howler_monkey','spider_monkey','macaw','toucan','poison_dart_frog'];
@@ -8808,9 +8786,7 @@ function lifeFreshSpawn(s){
     for(const type of ['seagull']){let ok=0;for(let t=0;t<16&&ok===0;t++){const a=Math.random()*PI*2,r=4+Math.random()*16;ok=lifeSpawnPack(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),2,false)}}
     for(const type of ['dolphin','sea_turtle','shark','whale','jellyfish']){for(let t=0;t<16;t++){const a=Math.random()*PI*2,r=10+Math.random()*24;if(spawnSwim(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),type==='whale'||type==='shark'?1:2)>0)break}}
   }else if(place==='island'){
-    const wreck=islandPlaceWreck(s);
     islandPlaceSpring();
-    if(wreck){player.x=wreck[0];player.y=wreck[1];player.z=wreck[2];game.worldSpawn=wreck}
     for(const type of ['wild_boar','monitor_lizard','coconut_crab','hermit_crab','pelican','fruit_bat']){let ok=0;for(let t=0;t<24&&ok===0;t++){const a=Math.random()*PI*2,r=8+Math.random()*36;ok=lifeSpawnPack(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),type==='wild_boar'||type==='coconut_crab'?1:2,false)}}
     for(const type of ['parrotfish','stingray','sea_turtle']){for(let t=0;t<20;t++){const a=Math.random()*PI*2,r=16+Math.random()*40;if(spawnSwim(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),type==='stingray'?1:2)>0)break}}
   }
@@ -9422,7 +9398,7 @@ function travelSift(homeOnly){const p=player;if(world.nether||world.end){if(home
 function enterEnd(){const p=player;if(world.end)return;stashDimension();let target=game.dims.end;if(!target){const w=new World(game.seed+2,'end');w.time=world.time;target={world:w,ents:[],furn:new Map()}}
   target.world.time=world.time;target.world.day=world.day;world=target.world;entities.push(...target.ents);for(const [k,v] of target.furn)activeFurnaces.set(k,v);particles.length=0;
   p.x=100.5;p.y=49.1;p.z=0.5;p.vx=p.vy=p.vz=0;p.fallDist=0;if(p.riding)p.riding.dismount();ensureChunks(p.x,p.z,2);ensureChunks(0,0,3);
-  if(!world.dragonDead&&!entities.some(e=>e instanceof Dragon)){entities.push(new Dragon(0,80,-30))}
+  if((typeof noMobsOn!=='function'||!noMobsOn())&&!world.dragonDead&&!entities.some(e=>e instanceof Dragon)){entities.push(new Dragon(0,80,-30))}
   showMessage(world.dragonDead?'The End':'The End. Slay the Void Dragon!');playSound('portal')}
 function leaveEnd(){const p=player;if(!world.end)return;const beaten=world.dragonDead;stashDimension();let target=game.dims.over;if(!target){target={world:new World(game.seed),ents:[],furn:new Map()}}
   target.world.time=world.time;target.world.day=world.day;world=target.world;entities.push(...target.ents);for(const [k,v] of target.furn)activeFurnaces.set(k,v);particles.length=0;
@@ -9465,8 +9441,8 @@ function placePortalFrame(x,y,z,F=31,P=82){ // frame along x axis: obsidian at x
 /* ---- animals placed when a chunk is first generated (like chunk population) ---- */
 const ANIMAL_BIOMES=new Set([2,3,4,6,7,8,10,12]);
 function surfaceSpot(x,z){let y=findGround(x,z);if(y<=SEA||y>=CH-2)return -1;if(world.getBlock(x,y-1,z)!==2)return -1;if(world.getBlock(x,y,z)!==0||world.getBlock(x,y+1,z)!==0)return -1;return y}
-function spawnPack(type,x,z,n,baby){const tall=!!(MOBDEF[type]&&MOBDEF[type].tall);let placed=0;for(let t=0;t<n*8&&placed<n;t++){const ox=x+floor(Math.random()*9)-4,oz=z+floor(Math.random()*9)-4;const y=surfaceSpot(ox,oz);if(y<0||!feetHeadFree(ox,y,oz,tall))continue;const m=new Mob(type,ox+0.5,y,oz+0.5);if(baby&&placed===n-1&&n>1){m.baby=true;m.growT=120}entities.push(m);placed++}return placed}
-function populateChunk(c){if(!c||typeof Mob==='undefined')return;const k=c.cx+','+c.cz;if(world.populated.has(k))return;world.populated.add(k);modPopulateStructs(c);
+function spawnPack(type,x,z,n,baby){if(typeof noMobsOn==='function'&&noMobsOn())return 0;const tall=!!(MOBDEF[type]&&MOBDEF[type].tall);let placed=0;for(let t=0;t<n*8&&placed<n;t++){const ox=x+floor(Math.random()*9)-4,oz=z+floor(Math.random()*9)-4;const y=surfaceSpot(ox,oz);if(y<0||!feetHeadFree(ox,y,oz,tall))continue;const m=new Mob(type,ox+0.5,y,oz+0.5);if(baby&&placed===n-1&&n>1){m.baby=true;m.growT=120}entities.push(m);placed++}return placed}
+function populateChunk(c){if(!c||typeof Mob==='undefined')return;if(typeof noMobsOn==='function'&&noMobsOn())return;const k=c.cx+','+c.cz;if(world.populated.has(k))return;world.populated.add(k);modPopulateStructs(c);
   if(world.sift){const rng=mulberry32(hashInt(c.cx,c.cz,78,world.seed));if(rng()<0.09){const x=c.cx*16+floor(rng()*16),z=c.cz*16+floor(rng()*16);const h=world.siftInfo(x,z).height;if(world.getBlock(x,h,z)===127){const n=2+floor(rng()*2);for(let i=0;i<n;i++){const ox=x+floor(rng()*5)-2,oz=z+floor(rng()*5)-2;const hy=world.siftInfo(ox,oz).height;if(world.getBlock(ox,hy,oz)!==127)continue;entities.push(new Mob(rng()<0.65?'hopling':'sprig',ox+0.5,hy+1,oz+0.5))}}}return}
   if(typeof lifePopulate==='function'&&lifePlace()){const rng=mulberry32(hashInt(c.cx,c.cz,77,world.seed));lifePopulate(c,rng);return}
   const bi=c.biomes[8*16+8];if(!ANIMAL_BIOMES.has(bi))return;const rng=mulberry32(hashInt(c.cx,c.cz,77,world.seed));if(rng()>0.3)return;
@@ -9487,8 +9463,18 @@ function pickHostile(c,x,y,z){ // biome / depth aware hostile mob choice (roughl
   return 'witch'}
 // every spot in a column where a mob could stand: opaque floor, two air blocks above (bedrock never counts)
 function spawnSpotsIn(x,z){const out=[];for(let y=2;y<CH-2;y++)if(feetHeadFree(x,y,z,false))out.push(y);return out}
+function noMobsOn(){return !!(game&&game.mods&&game.mods.nomobs)}
+function purgeMobs(){
+  const living=e=>e&&(e instanceof Mob||e instanceof Dragon||e instanceof Wither);
+  const drop=e=>{if(!e||!e.dismount)return;try{e.dismount()}catch(err){if(player&&player.riding===e)player.riding=null;e.rider=null}};
+  if(player&&living(player.riding))drop(player.riding);
+  for(let i=entities.length-1;i>=0;i--){const e=entities[i];if(!living(e))continue;if(e.rider)drop(e);e.dead=true;entities.splice(i,1)}
+  if(game.pendingMobs)game.pendingMobs.length=0;
+  if(game.ax){if(game.ax.mobs)game.ax.mobs.length=0;game.ax.active=false}
+  if(game.dims)for(const k in game.dims){const d=game.dims[k];if(d&&d.ents)d.ents=d.ents.filter(e=>!living(e))}
+}
 function trySpawnMobs(){
-  if(!player||player.dead||mpMobsFromHost())return;const p=player;let hostile=0,passive=0;for(const e of entities){if(!(e instanceof Mob)||e.dead)continue;const dx=e.x-p.x,dz=e.z-p.z;if(dx*dx+dz*dz>128*128)continue;if(e.def.passive||e.def.animal)passive++;else hostile++}
+  if(noMobsOn())return;if(!player||player.dead||mpMobsFromHost())return;const p=player;let hostile=0,passive=0;for(const e of entities){if(!(e instanceof Mob)||e.dead)continue;const dx=e.x-p.x,dz=e.z-p.z;if(dx*dx+dz*dz>128*128)continue;if(e.def.passive||e.def.animal)passive++;else hostile++}
   const day=R.day;
   const night=day<0.35;const horror=!!(game.mods&&game.mods.horror);for(let attempt=0;attempt<Math.round((night?32:16)*(horror?2:1)*(MOD_RULES.mobs===undefined?1:MOD_RULES.mobs));attempt++){
     const cx=(floor(p.x)>>4)+floor(Math.random()*13)-6,cz=(floor(p.z)>>4)+floor(Math.random()*13)-6;const c=world.getChunk(cx,cz);if(!c||!c.generated)continue;
@@ -9645,8 +9631,8 @@ function ctfCommand(args,say){const c=game.ctf;if(!world||!world.war2){say('Capt
   if(!c){say('No match yet');return}say('Phase '+c.phase+(c.phase==='hide'?' ('+ctfFmt(c.hideT)+' left)':c.phase==='hunt'?' (day '+((world.day|0)-(c.day0|0))+' of '+CTF_DAYS+')':'')+'. Teams: '+Object.values(c.teams).filter(t=>t==='blue').length+' blue, '+Object.values(c.teams).filter(t=>t==='red').length+' red')}
 function findSpawn(){if(game.mods&&game.mods.war2)return [CTF_BASE.blue[0]+0.5,world.columnInfo(CTF_BASE.blue[0],CTF_BASE.blue[1]).height+2,CTF_BASE.blue[1]-7.5];/* Jungle War: inside the blue depot, by the flag pole */if(typeof lifePlace==='function'&&lifePlace()==='island'){for(let r=48;r<130;r+=3){for(let a=0;a<PI*2;a+=0.28){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>=SEA+1&&info.height<=SEA+5&&info.biome===BI.beach)return [x+0.5,info.height+1,z+0.5]}}return [80.5,SEA+4,0.5]}if(typeof lifePlace==='function'&&lifePlace()==='ocean'){for(let r=0;r<400;r+=4){for(let a=0;a<PI*2;a+=0.5){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>SEA+1)return [x+0.5,info.height+1,z+0.5]}}return [0.5,SEA+4,0.5]}for(let r=0;r<400;r+=8){for(let a=0;a<PI*2;a+=0.7){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>SEA+1&&info.biome!==BI.mountains&&info.biome!==BI.ocean)return [x+0.5,info.height+1,z+0.5]}}return [0.5,80,0.5]}
 /* ---- world lifecycle ---- */
-const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion',hazards:'Hazards'};
-function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,hazards:true},m);const g=game.mods;if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;
+const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion',hazards:'Hazards',nomobs:'No Mobs'};
+function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,hazards:true,nomobs:false},m);const g=game.mods;if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;if(g.nomobs&&typeof purgeMobs==='function')purgeMobs();
   if(g.weather&&!game.wx)game.wx={storm:false,I:0,t:20+Math.random()*40,lt:4,flash:0,tornado:null};else if(!g.weather&&game.wx){stopWeatherLoops();game.wx=null}
   game.hx=g.horror?(game.hx||{amb:15,beat:0}):null;
   if(g.apocalypse&&!game.ax)game.ax={wave:0,next:60,active:false,mobs:[],warned:{},left:0};else if(!g.apocalypse&&game.ax){for(const mb of game.ax.mobs)mb.dead=true;game.ax=null;$('waveHud').style.display='none'}
@@ -9655,7 +9641,7 @@ function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;cons
   if(MP.active&&MP.host&&!fromHost)mpSend({t:'mods',mods:g});
   if(g.fusion&&!old.fusion&&!(MP.active)){giveItems(184,1);showMessage('Fusion: you got a Fusion Table. Place it and right-click it.')}if(g.enchantmode&&!old.enchantmode){game.enchModeT=60;game._enchTickAt=null}if(!g.enchantmode){const h=$('enchHud');if(h)h.style.display='none'}
   const on=Object.keys(g).filter(k=>g[k]).map(k=>MODN[k]);showMessage('Fun mods: '+(on.length?on.join(', '):'none')+(g.weather&&!old.weather?'. Clouds are gathering...':''));if(game.gui)renderAllSlots()}
-function modsOf(meta){const m=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,hazards:true},meta.mods||{});if(!meta.mods&&meta.drops==='random')m.random=true;if(m.war2)m.war=true;if(m.war)m.guns=true;if(m.lifelike)m.camping=true;return m}
+function modsOf(meta){const m=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,hazards:true,nomobs:false},meta.mods||{});if(!meta.mods&&meta.drops==='random')m.random=true;if(m.war2)m.war=true;if(m.war)m.guns=true;if(m.lifelike)m.camping=true;return m}
 function newWorld(name,seedStr,mode,diff,mods){const drops=mods&&mods.random?'random':'normal';
   const seed=seedStr?(isNaN(+seedStr)?hashStr(seedStr):(+seedStr|0)):(Math.random()*2147483647|0);
   const id='w'+Date.now().toString(36);const list=worldList();list.push({id,name,seed,mode,diff,drops,mods:mods||{},gen:2,created:Date.now(),played:Date.now()});localStorage.setItem('ic_worlds',JSON.stringify(list));
@@ -9710,12 +9696,13 @@ function startWorld(meta,save){fuseReset();fuseLoad(save&&save.fusions);morphRes
 function finishLoad(){const p=player;if(!game.pendingMobs.length&&player.spawn===null&&world.time===1000){}
   if(game.freshWorld){const s=findSurfaceSpawn(p.x,p.z);game.worldSpawn=s;p.x=s[0];p.y=s[1];p.z=s[2];game.freshWorld=false;if(world.war2)war2Setup(s);
     if(typeof lifePlace==='function'&&lifePlace()){lifeFreshSpawn(s);if(typeof lifeKit==='function')lifeKit()}
-    else for(const type of ['sheep','pig','cow','chicken','horse']){for(let t=0;t<12;t++){const a=Math.random()*PI*2,r=8+Math.random()*14;if(spawnPack(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),type==='chicken'?4:3,false)>0)break}}}else{const bx=floor(p.x),bz=floor(p.z);if(!feetHeadFree(bx,floor(p.y),bz,false)){const spot=safeSpotNear(p.x,p.z);p.x=spot[0];p.y=spot[1];p.z=spot[2]}}
+    else if(!(typeof noMobsOn==='function'&&noMobsOn()))for(const type of ['sheep','pig','cow','chicken','horse']){for(let t=0;t<12;t++){const a=Math.random()*PI*2,r=8+Math.random()*14;if(spawnPack(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),type==='chicken'?4:3,false)>0)break}}}else{const bx=floor(p.x),bz=floor(p.z);if(!feetHeadFree(bx,floor(p.y),bz,false)){const spot=safeSpotNear(p.x,p.z);p.x=spot[0];p.y=spot[1];p.z=spot[2]}}
   if(game.respawnOnLoad){game.respawnOnLoad=false;respawn()}
-  for(const m of game.pendingMobs){if(m.type==='wither'){const w=new Wither(m.x,m.y,m.z);w.hp=m.hp;w.state='hunt';entities.push(w);continue}if(!MOBDEF[m.type])continue;const e=new Mob(m.type,m.x,m.y,m.z);e.hp=m.hp;e.baby=m.baby;e.growT=m.growT||0;if(m.sheared!==undefined)e.sheared=m.sheared;if(m.woolId)e.woolId=m.woolId;if(m.prof&&PROFS[m.prof]){e.prof=m.prof;if(m.tradeSeed!=null)e.tradeSeed=m.tradeSeed>>>0;e.trades=villagerTrades(m.prof,mulberry32(e.tradeSeed>>>0));e.vlevel=m.vlevel||1;e.vxp=m.vxp||0;if(m.uses)m.uses.forEach((u,i)=>{if(e.trades[i])e.trades[i].uses=u});if(m.demand)m.demand.forEach((u,i)=>{if(e.trades[i])e.trades[i].demand=u});e.restocks=m.restocks||0}if(m.size&&e.type==='slime')e.setSize(m.size);if(m.tamed){e.tamed=true;if(e.type==='wolf')e.maxHp=20;e.sitting=!!m.sitting}if(e.type==='horse'){if(m.color!==undefined)e.color=m.color;if(m.hspeed)e.hspeed=m.hspeed;if(m.hjump)e.hjump=m.hjump;if(m.maxHp)e.maxHp=m.maxHp;e.saddled=!!m.saddled}if(e.def.vehicle&&m.color!==undefined)e.color=m.color;if(e.def.soldier&&m.kd)soldierRestore(e,m);entities.push(e)}
+  for(const m of game.pendingMobs){if(typeof noMobsOn==='function'&&noMobsOn())break;if(m.type==='wither'){const w=new Wither(m.x,m.y,m.z);w.hp=m.hp;w.state='hunt';entities.push(w);continue}if(!MOBDEF[m.type])continue;const e=new Mob(m.type,m.x,m.y,m.z);e.hp=m.hp;e.baby=m.baby;e.growT=m.growT||0;if(m.sheared!==undefined)e.sheared=m.sheared;if(m.woolId)e.woolId=m.woolId;if(m.prof&&PROFS[m.prof]){e.prof=m.prof;if(m.tradeSeed!=null)e.tradeSeed=m.tradeSeed>>>0;e.trades=villagerTrades(m.prof,mulberry32(e.tradeSeed>>>0));e.vlevel=m.vlevel||1;e.vxp=m.vxp||0;if(m.uses)m.uses.forEach((u,i)=>{if(e.trades[i])e.trades[i].uses=u});if(m.demand)m.demand.forEach((u,i)=>{if(e.trades[i])e.trades[i].demand=u});e.restocks=m.restocks||0}if(m.size&&e.type==='slime')e.setSize(m.size);if(m.tamed){e.tamed=true;if(e.type==='wolf')e.maxHp=20;e.sitting=!!m.sitting}if(e.type==='horse'){if(m.color!==undefined)e.color=m.color;if(m.hspeed)e.hspeed=m.hspeed;if(m.hjump)e.hjump=m.hjump;if(m.maxHp)e.maxHp=m.maxHp;e.saddled=!!m.saddled}if(e.def.vehicle&&m.color!==undefined)e.color=m.color;if(e.def.soldier&&m.kd)soldierRestore(e,m);entities.push(e)}
   for(const it of game.pendingItems)spawnItem(it.x,it.y,it.z,{id:it.id,count:it.count,dur:it.dur,ench:it.ench,items:it.items},null,undefined,{local:true});
   for(const c of world.chunks.values())for(const [i,be] of c.bents){const x=c.cx*16+(i>>13),y=i&511,z=c.cz*16+((i>>9)&15);if(be.burn>0)activateFurnace(x,y,z);if(be.brewing)activateBrew(x,y,z)}
   updateChunks(200);game.state='playing';game.paused=false;game.gui=null;hideMenus();$('hud').style.display='block';$('overlay').style.display='block';updateHUD();updateHotbar();lockPointer();game.lastSave=game.time;
+  if(typeof noMobsOn==='function'&&noMobsOn())purgeMobs();
   if(!game.loadedOnce){showMessage('Welcome to Ironcraft! Gather materials and build a shelter.');game.loadedOnce=true}
 }
 function saveWorld(){if(!world||game.state!=='playing'||game.noSave)return;const p=player;const ridePos=p.riding?[p.x,p.y,p.z]:null;if(ridePos){p.y=p.riding.y}const mods={},bents={};if(world.nether&&player.spawnOver)void 0;
@@ -9760,7 +9747,7 @@ function setupMenus(){
   $('btnMpHost').onclick=()=>{const code=Array.from({length:5},()=>'abcdefghjkmnpqrstuvwxyz23456789'[floor(Math.random()*31)]).join('');mpHostPrivate(code,($('mpSeed').value||'').trim())};
   $('btnMpJoin').onclick=()=>{const code=($('mpCode').value||'').trim().toLowerCase();if(!code){mpStatus('Type the room code your friend gave you');return}mpJoin('ironcraft-room-'+code,'0',{},'mp-guest',false)};$('btnWorldBack').onclick=()=>showMenu('titleMenu');
   $('btnCreate').onclick=()=>{MP.createPublic=false;$('createTitle').textContent='Create New World';$('wName').value='New World';$('wSeed').value='';showMenu('createMenu')};$('btnCreateBack').onclick=()=>{if(MP.createPublic){MP.createPublic=false;showMenu('mpMenu')}else showMenu('worldMenu')};
-  const mods={weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,enchantmode:false,hazards:true};
+  const mods={weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,enchantmode:false,hazards:true,nomobs:false};
   const refreshFun=()=>{for(const b of document.querySelectorAll('.modbtn')){const k=b.dataset.mod;b.textContent=MODN[k]+': '+(mods[k]?'ON':'OFF');b.style.color=mods[k]?'#8f8':''}const on=Object.keys(mods).filter(k=>mods[k]);$('btnFun').textContent='Fun Mods: '+(on.length?on.map(k=>MODN[k]).join(', '):'None')};
   let funLive=false;$('btnFun').onclick=()=>{funLive=false;$('funHint').textContent='Mix and match. You can change them later from the pause menu.';showMenu('funMenu')};for(const b of document.querySelectorAll('.modbtn'))b.onclick=()=>{mods[b.dataset.mod]=!mods[b.dataset.mod];if(b.dataset.mod==='war'&&mods.war)mods.guns=true;refreshFun()};
   // from the pause menu: edit the mods of the world you are playing and apply them on the spot
@@ -10263,7 +10250,8 @@ function modCaptureCmd(args,say){
 /* natural generation: queue a placement for a fresh chunk, build it once every chunk under it exists */
 const MOD_QUEUE=[];const MOD_RARITY={rare:1/160,uncommon:1/60,common:1/25};
 function modPopulateStructs(c){
-  if(!MOD_NATURAL.length||!world||world.dimKey!=='over'||MP.active&&!MP.host)return;
+  return; // only mineshafts (every world type) and Alaskan cabins generate; this queue stays idle
+  if(!c||!MOD_NATURAL.length||!world||world.dimKey!=='over'||MP.active&&!MP.host)return;
   for(const s of MOD_NATURAL){const rng=mulberry32(hashInt(c.cx,c.cz,4242+s.n,world.seed));if(rng()>=MOD_RARITY[s.rarity])continue;
     const x=c.cx*16+4+Math.floor(rng()*8),z=c.cz*16+4+Math.floor(rng()*8),bi=c.biomes[(x&15)*16+(z&15)];if(bi===0||bi===9||bi===11)continue;
     const ws=game.worldSpawn;if(ws&&Math.hypot(x-ws[0],z-ws[2])<30)continue;MOD_QUEUE.push({s,x,z,t:0})}}
@@ -10278,7 +10266,7 @@ function modQueueTick(dt){
     world.liveBuild=true;try{for(let x=x0;x<x0+d.w;x++)for(let z=z0;z<z0+d.d;z++){let y=gy;for(let n=0;n<10&&(world.getBlock(x,y,z)===0||BLOCKS[world.getBlock(x,y,z)].replaceable);n++){world.setBlock(x,y,z,1,0,{silent:true,noDrop:true,noLight:true});y--}}
       modStructPlace(d,x0+(d.w>>1),gy,z0+(d.d>>1),true)}catch(e){console.error('natural structure failed',e)}finally{world.liveBuild=false}}}
 /* swimming creatures: keep them in the water column and spawn them over deep water */
-function modSwimTick(dt){
+function modSwimTick(dt){if(typeof noMobsOn==='function'&&noMobsOn())return;
   for(const e of entities){if(!(e instanceof Mob)||e.dead||!e.def.swimmer||!e.inWater)continue;e.swimT=(e.swimT||0)-dt;
     if(e.swimT<=0||e.swimY===undefined){e.swimT=3+Math.random()*4;let top=Math.floor(e.y);while(BLOCKS[world.getBlock(Math.floor(e.x),top+1,Math.floor(e.z))].liquid&&top<CH-2)top++;let bot=Math.floor(e.y);while(bot>2&&BLOCKS[world.getBlock(Math.floor(e.x),bot-1,Math.floor(e.z))].liquid)bot--;e.swimY=bot+0.3+Math.random()*Math.max(0.1,top-bot-1)}
     e.vy+=((e.swimY-e.y)*1.2-e.vy)*Math.min(1,dt*3);e.vy=Math.max(-1.5,Math.min(1.5,e.vy));e.fallDist=0}
@@ -12266,14 +12254,14 @@ function tickDisasters(dt){const p=player;const list=game.disasters;for(const D 
 /* ---- Zombie Apocalypse: the dead come in waves ---- */
 function waveRoster(w){const n=Math.min(44,6+w*3);const out=[];for(let i=0;i<n;i++){const r=Math.random();let t='zombie';
     if(w>=10&&r<0.05)t='wither_skeleton';else if(w>=8&&r<0.10)t='enderman';else if(w>=5&&r<0.20)t='creeper';else if(w>=4&&r<0.30)t='spider';else if(w>=3&&r<0.48)t='skeleton';else if(w>=2&&r<0.65)t='husk';out.push(t)}return out}
-function spawnWaveMob(type){const p=player;for(let t=0;t<40;t++){const a=Math.random()*PI*2,r=20+Math.random()*14;const bx=floor(p.x+Math.sin(a)*r),bz=floor(p.z+Math.cos(a)*r);const y=isStandable(bx,bz);if(y===null)continue;
+function spawnWaveMob(type){if(typeof noMobsOn==='function'&&noMobsOn())return null;const p=player;for(let t=0;t<40;t++){const a=Math.random()*PI*2,r=20+Math.random()*14;const bx=floor(p.x+Math.sin(a)*r),bz=floor(p.z+Math.cos(a)*r);const y=isStandable(bx,bz);if(y===null)continue;
     const m=new Mob(type,bx+0.5,y,bz+0.5);m.def=Object.assign({},MOBDEF[type],{follow:140,noBurn:true,noDespawn:true});m.waveMob=true;m.angry=true;entities.push(m);spawnParticles('smoke',m.x,m.y+1,m.z,6);return m}return null}
 function waveHudText(A){return A.active?'WAVE '+A.wave+'  ·  '+A.left+' LEFT':'NEXT WAVE IN '+Math.max(0,Math.ceil(A.next))+'s'}
 function startWave(A,wave,roster){A.wave=wave;A.active=true;A.timeout=240;A.mobs=[];A.roster=roster;for(const t of roster){const m=spawnWaveMob(t);if(m)A.mobs.push(m)}A.left=A.mobs.length;
   showMessage('WAVE '+wave+': '+A.mobs.length+' undead are coming!');playSound('horn',1,0.7);playSound('zombie',1,0.8)}
 function endWave(A,timedOut){for(const m of A.mobs)m.dead=true;A.active=false;A.roster=null;A.next=45+Math.min(60,A.wave*4);A.warned={};const lv=Math.max(1,floor(A.wave/2));player.level+=lv;playSound('levelup',0.8);
   showMessage((timedOut?'Wave '+A.wave+' timed out.':'Wave '+A.wave+' cleared!')+' +'+lv+' levels. Next wave in '+floor(A.next)+'s');updateHUD&&updateHUD()}
-function tickApocalypse(dt){const A=game.ax;const p=player;if(world.dimKey!=='over'||game.paused||p.dead){return}const hud=$('waveHud');hud.style.display='block';const guest=MP.active&&!MP.host;
+function tickApocalypse(dt){if(typeof noMobsOn==='function'&&noMobsOn()){const hud=$('waveHud');if(hud)hud.style.display='none';return}const A=game.ax;const p=player;if(world.dimKey!=='over'||game.paused||p.dead){return}const hud=$('waveHud');hud.style.display='block';const guest=MP.active&&!MP.host;
   A.mobs=A.mobs.filter(m=>!m.dead&&!m.dying);
   if(guest){ // the host runs the clock; we fight our own copy of each wave and report what is left
     if(A.pendingRoster){const r=A.pendingRoster;A.pendingRoster=null;startWave(A,A.wave,r)}
@@ -12285,14 +12273,14 @@ function tickApocalypse(dt){const A=game.ax;const p=player;if(world.dimKey!=='ov
     for(const w of [30,10,5,3]){if(n===w&&!A.warned[w]){A.warned[w]=true;showMessage('Wave '+(A.wave+1)+' in '+w+' seconds...');if(w===10)playSound('horn',0.9,0.9)}}
     if(A.next<=0){const roster=waveRoster(A.wave+1);startWave(A,A.wave+1,roster);if(MP.active)mpSend({t:'wavestart',wave:A.wave,roster})}}
   if(MP.active){A.syncT=(A.syncT||0)-dt;if(A.syncT<=0){A.syncT=0.5;mpSend({t:'wave',wave:A.wave,active:A.active,next:A.next,left:A.left||0})}}}
-function tickHorror(dt){const H=game.hx;const p=player;if(world.dimKey!=='over'||game.paused||p.dead)return;const night=R.day<0.35;
+function tickHorror(dt){if(typeof noMobsOn==='function'&&noMobsOn())return;const H=game.hx;const p=player;if(world.dimKey!=='over'||game.paused||p.dead)return;const night=R.day<0.35;
   H.amb-=dt;if(H.amb<=0){H.amb=night?12+Math.random()*25:45+Math.random()*60;const r=Math.random();playSound(r<0.5?'whisper':r<0.8?'creak':'heartbeat',0.45+Math.random()*0.4,0.75+Math.random()*0.5)}
   let near=null;for(const e of entities){if(e instanceof Mob&&e.type==='stalker'&&!e.dead){const d=Math.hypot(e.x-p.x,e.z-p.z);if(!near||d<near.d)near={e,d}}}
   if(near&&near.d<16){H.beat-=dt;if(H.beat<=0){H.beat=0.22+near.d/16*0.9;playSound('heartbeat',0.9,near.d<5?1.35:1)}}
   // the horror mobs get their own spawner: on the surface, behind you, at night. The normal spawner only finds dark caves.
   H.spawnT=(H.spawnT||8)-dt;if(night&&H.spawnT<=0&&game.difficulty>0){H.spawnT=10+Math.random()*15;const has=t=>entities.some(e=>e instanceof Mob&&e.type===t&&!e.dead);
     if(!has('stalker')&&Math.random()<0.7)spawnHorrorMob('stalker');else if(!has('cartoon_cat')&&Math.random()<0.3)spawnHorrorMob('cartoon_cat')}}
-function spawnHorrorMob(type){const p=player;for(let t=0;t<40;t++){const a=p.yaw+Math.PI+(Math.random()-0.5)*2.6;const r=20+Math.random()*16;const bx=floor(p.x+Math.sin(a)*r),bz=floor(p.z+Math.cos(a)*r);const y=isStandable(bx,bz);if(y===null||abs(y-p.y)>12)continue;
+function spawnHorrorMob(type){if(typeof noMobsOn==='function'&&noMobsOn())return null;const p=player;for(let t=0;t<40;t++){const a=p.yaw+Math.PI+(Math.random()-0.5)*2.6;const r=20+Math.random()*16;const bx=floor(p.x+Math.sin(a)*r),bz=floor(p.z+Math.cos(a)*r);const y=isStandable(bx,bz);if(y===null||abs(y-p.y)>12)continue;
     let clear=true;for(let k=0;k<5;k++)if(world.getBlock(bx,y+k,bz)!==0){clear=false;break}if(!clear)continue;const m=new Mob(type,bx+0.5,y,bz+0.5);entities.push(m);playSound(type==='stalker'?'whisper':'cattune',0.7,0.8);return m}return null}
 Object.assign(Mob.prototype,{
   // Iron golem: guards villages, hurls hostile mobs into the air; only turns on you if you hit it
@@ -13012,7 +13000,7 @@ function loop(now){
     game.time+=dt;if(typeof tickFrostMelt==='function')tickFrostMelt(dt);if(typeof tickFrostMobs==='function')tickFrostMobs(dt);if(game.state==='playing'&&game.time-game.lastSave>45)saveWorld();
     updateChunks(6);
     edgeLook(dt);keyLook(dt);updatePlayer(dt);if(typeof lifeTick==='function')lifeTick(dt);if(!player.dead)tickSuffocation(player,dt);
-    for(let i=entities.length-1;i>=0;i--){const e=entities[i];const dx=e.x-player.x,dz=e.z-player.z;if(dx*dx+dz*dz<96*96||e instanceof RemotePlayer||(MP.active&&MP.host&&e instanceof Mob&&mpNearRemote(e.x,e.z,96))||e instanceof FallingBlock||e instanceof NukeMissile||((e instanceof Mob||e instanceof ItemEntity)&&!e.onGround&&!e.inWater&&world.hasChunk(floor(e.x),floor(e.z)))){e.update(dt);if(e instanceof Mob)tickSuffocation(e,dt)}if(e.dead){entities[i]=entities[entities.length-1];entities.pop()}}
+    for(let i=entities.length-1;i>=0;i--){const e=entities[i];if(typeof noMobsOn==='function'&&noMobsOn()&&(e instanceof Mob||e instanceof Dragon||e instanceof Wither)){if(e.rider&&e.dismount){try{e.dismount()}catch(err){}}e.dead=true}const dx=e.x-player.x,dz=e.z-player.z;if(!e.dead&&(dx*dx+dz*dz<96*96||e instanceof RemotePlayer||(MP.active&&MP.host&&e instanceof Mob&&mpNearRemote(e.x,e.z,96))||e instanceof FallingBlock||e instanceof NukeMissile||((e instanceof Mob||e instanceof ItemEntity)&&!e.onGround&&!e.inWater&&world.hasChunk(floor(e.x),floor(e.z))))){e.update(dt);if(e instanceof Mob)tickSuffocation(e,dt)}if(e.dead){entities[i]=entities[entities.length-1];entities.pop()}}
     updateParticles(dt);if(game.nuke)tickNuke(dt);fusionTick(dt);if(game.wx)tickWeather(dt);hzTick(dt);if(game.hx)tickHorror(dt);if(game.ax)tickApocalypse(dt);if(game.disasters&&game.disasters.length)tickDisasters(dt);
     // fixed 20 tps
     game.tickAcc+=dt;let n=0;while(game.tickAcc>=0.05&&n<4){game.tickAcc-=0.05;n++;game.tick++;modAdvanceTime();
