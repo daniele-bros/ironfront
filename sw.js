@@ -3,7 +3,7 @@
    behind an old cached copy. The cache is only used when the network is unavailable. */
 const VERSION = 'v1';
 const CACHE = 'irongames-' + VERSION;
-const SHELL = ['/', '/index.html', '/site.webmanifest', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/favicon.svg'];
+const SHELL = ['/', '/index.html', '/site.webmanifest', '/icon.svg', '/favicon.svg'];
 const NET_TIMEOUT = 8000; // ms: if the network hangs, fall back to the cached copy
 
 self.addEventListener('install', (event) => {
