@@ -5709,6 +5709,8 @@ function _tdSpec(id){
   S.hg=o.hg?o.hg.split(';').map(q=>q.split(',').map(Number)):null;
   S.ext=o.x||'';                             // extras: spare tracks, fuel drums, logs …
   S.to=o.to!==undefined?+o.to:null;
+  S.pal=o.pal||''; S.mk=o.mk||''; S.mg=o.mg||''; S.vt=o.vt?+o.vt:0; S.tt=o.tt||''; S.no=o.no||'';
+  S.fdl=o.fdl?+o.fdl:0; S.fdr=o.fdr?+o.fdr:0; S.be=!!o.be; S.cx=!!o.cx;
   _tdCache[id]=S; return S;
 }
 // Shadow / rim-light / player-ring footprint for a real silhouette (same fields as TANK_PROFILES)
@@ -5768,6 +5770,7 @@ function _tdHull(c,S,size,col,isPlayer){
   else if(n==='bt')   P=[[re,-low],[fr-L*.2,-low],[fr,-low*.5],[fr,low*.5],[fr-L*.2,low],[re,low]];
   else if(n==='boat') P=[[re,-low],[fr-L*.22,-low],[fr-L*.04,-low*.62],[fr,-low*.25],[fr,low*.25],[fr-L*.04,low*.62],[fr-L*.22,low],[re,low]];
   else if(n==='oval') P=(()=>{const q=[];for(let i=0;i<20;i++){const a=i/20*Math.PI*2;q.push([Math.cos(a)*fr,Math.sin(a)*hw*.97]);}return q;})();
+  else if(n==='bulge')P=[[re,-low],[fr-g*1.7,-low],[fr-g*.8,-low*.64],[fr-g*.15,-low*.5],[fr,-low*.36],[fr,low*.36],[fr-g*.15,low*.5],[fr-g*.8,low*.64],[fr-g*1.7,low],[re,low]];
   else if(n==='round')P=null;
   else                P=[[re,-low],[fr-L*.02,-low],[fr,-low*.9],[fr,low*.9],[fr-L*.02,low],[re,low]];
   const body=()=>{
@@ -5804,18 +5807,30 @@ function _tdHull(c,S,size,col,isPlayer){
   c.save();if(S.sp&&!S.wh){_tdPath(c,[[sre,-sw],[sfr,-sw],[sfr,sw],[sre,sw]]);}else body();c.clip();
   c.fillStyle=`rgba(${Math.max(0,cr-30)},${Math.max(0,cg-26)},${Math.max(0,cb-20)},.22)`;
   const cs=(cr*3+cg*7+cb*11)*.1;
-  [[.18,.35,.2,.3],[-.25,-.3,.18,.26],[.02,-.45,.14,.22],[-.36,.2,.14,.2]].forEach(([a,b,rx,ry])=>{c.beginPath();c.ellipse(a*L,b*sw*2,rx*L,ry*sw*1.6,cs,0,Math.PI*2);c.fill();});
+  (S.pal?[]:[[.18,.35,.2,.3],[-.25,-.3,.18,.26],[.02,-.45,.14,.22],[-.36,.2,.14,.2]]).forEach(([a,b,rx,ry])=>{c.beginPath();c.ellipse(a*L,b*sw*2,rx*L,ry*sw*1.6,cs,0,Math.PI*2);c.fill();});
   c.restore();
+  if(n==='bulge'){   // Sherman cast one-piece transmission housing: smooth dome with bolt ring
+    const hx=fr-g*.45,hy=low*.46;
+    const hg=c.createRadialGradient(hx-g*.2,-hy*.3,1,hx,0,hy*1.5);hg.addColorStop(0,lc(col,.2));hg.addColorStop(.6,col);hg.addColorStop(1,dc(col,.2));
+    c.fillStyle=hg;c.beginPath();c.ellipse(hx,0,g*1.25,hy,0,0,Math.PI*2);c.fill();c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=.8;c.stroke();
+    c.fillStyle='rgba(0,0,0,.35)';for(let i=0;i<8;i++){const a=i*Math.PI/4;c.beginPath();c.arc(hx+Math.cos(a)*g*1.0,Math.sin(a)*hy*.78,Math.max(.4,.03*k),0,7);c.fill();}
+  }
   // ---- engine deck ----
   const efront=S.eng==='f'||S.eng==='fr';
   const dw=(S.sp?sw:low)*.86, eL=L*(S.dk==='car'?.22:.28);
   const ex0=S.eng==='m'?fr-g-eL-L*.1:efront?fr-g-eL-L*.02:re+L*.03, ex1=ex0+eL;
   const ey0=S.eng==='fr'?0:-dw, ey1=dw;
   _tdDeck(c,S,col,ex0,ex1,ey0,ey1,efront,L,k);
+  if(S.mk==='us'&&!S.cm)_tdMark(c,S,(ex0+ex1)/2,0,Math.min(dw*.42,(ex1-ex0)*.34),0);   // white Allied air-recognition star on the engine deck
   // ---- driver / crew hatches on the front deck ----
   const hR=Math.max(1.3,.32*k), hx=(efront?re+L*.2:fr-g-.55*k);
   const hy=low*.48, dh=S.dh;
-  const hatch=(x,y)=>{c.fillStyle=dc(col,.16);c.beginPath();c.arc(x,y,hR,0,Math.PI*2);c.fill();c.strokeStyle='rgba(0,0,0,.38)';c.lineWidth=.7;c.stroke();
+  const hatch=(x,y)=>{
+    if(_tdNew){   // raised driver's hatch ring with a periscope block
+      c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(x+.6,y+.8,hR,0,7);c.fill();
+      c.fillStyle=lc(col,.07);c.beginPath();c.arc(x,y,hR,0,7);c.fill();c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=.8;c.stroke();
+      c.fillStyle=dc(col,.2);c.beginPath();c.arc(x,y,hR*.55,0,7);c.fill();c.fillStyle='rgba(0,0,0,.45)';c.fillRect(x+hR*.1,y-hR*.2,hR*.5,hR*.4);return;}
+    c.fillStyle=dc(col,.16);c.beginPath();c.arc(x,y,hR,0,Math.PI*2);c.fill();c.strokeStyle='rgba(0,0,0,.38)';c.lineWidth=.7;c.stroke();
     c.fillStyle='rgba(255,255,255,.13)';c.beginPath();c.arc(x-hR*.3,y-hR*.3,hR*.4,0,Math.PI*2);c.fill();};
   if(!S.cm||S.ot){
     if(dh==='2'){hatch(hx,-hy);hatch(hx,hy);}
@@ -5826,6 +5841,7 @@ function _tdHull(c,S,size,col,isPlayer){
   }
   // ---- external stowage ----
   _tdExtras(c,S,col,L,low,hw,T,k,fr,re,g);
+  if(S.pal&&L>=14)_tdSideGear(c,S,S.ext,col,L,low,hw,T,k,fr,re,g);
   // skirts (Schürzen / modern side skirts) along the outer edge
   if(S.sk&&!S.wh){
     c.fillStyle=dc(col,.2);
@@ -5876,6 +5892,17 @@ function _tdDeck(c,S,col,x0,x1,y0,y1,front,L,k){
     panel(x0+w*.22,y0+h*.06,w*.72,h*.43);panel(x0+w*.22,cy+h*.01,w*.72,h*.43);
     louv(x0+w*.02,y0+h*.06,w*.17,h*.88,true);
     c.fillStyle='rgba(0,0,0,.4)';[[.85,.12],[.85,.88]].forEach(([a,b])=>{c.beginPath();c.arc(x0+w*a,y0+h*b,Math.max(.8,h*.035),0,Math.PI*2);c.fill();});
+  } else if(dk==='stuart'){         // M3/M5/M24: twin engine hatches (two Cadillacs) + rear louvres
+    louv(x0+w*.02,y0+h*.06,w*.2,h*.88,true);
+    panel(x0+w*.28,y0+h*.07,w*.64,h*.4);panel(x0+w*.28,cy+h*.03,w*.64,h*.4);
+    c.fillStyle='rgba(0,0,0,.4)';[[.8,.27],[.8,.73]].forEach(([a,b])=>{c.beginPath();c.arc(x0+w*a,y0+h*b,Math.max(.8,h*.045),0,Math.PI*2);c.fill();});
+  } else if(dk==='pers'){           // M26/M46/M48: central hatch flanked by two big louvred grilles
+    panel(x0+w*.12,cy-h*.18,w*.78,h*.36);
+    louv(x0+w*.04,y0+h*.04,w*.88,h*.2,false);louv(x0+w*.04,y1-h*.24,w*.88,h*.2,false);
+    c.strokeStyle='rgba(0,0,0,.3)';c.lineWidth=.6;c.beginPath();c.moveTo(x0+w*.5,cy-h*.18);c.lineTo(x0+w*.5,cy+h*.18);c.stroke();
+  } else if(dk==='t54'){            // T-44/54/62: raised centre hatch, two grille fields, rear fan housing
+    louv(x0+w*.06,y0+h*.05,w*.4,h*.9,false);louv(x0+w*.54,y0+h*.05,w*.4,h*.9,false);
+    panel(x0+w*.3,cy-h*.2,w*.4,h*.4);fan(x0+w*.5,cy,Math.min(w*.1,h*.12));
   } else if(dk==='kv'){             // KV / IS: long engine deck with central louvred hatch and side grilles
     louv(x0+w*.1,cy-h*.2,w*.8,h*.4,false);
     louv(x0+w*.1,y0+h*.05,w*.8,h*.12,true);louv(x0+w*.1,y1-h*.17,w*.8,h*.12,true);
@@ -5920,6 +5947,7 @@ function _tdExtras(c,S,col,L,low,hw,T,k,fr,re,g){
 function _tdBarrelW(cal,k){return Math.max(1.6,(0.11+cal*0.0014)*k*1.55);}
 // Tapered gun barrel along +x from (x,y): thicker breech end, thin chase, optional muzzle brake
 function _tdBarrel(c,col,x,y,len,bw,mb,twin){
+  if(_tdNew){c.fillStyle='rgba(0,0,0,.28)';c.fillRect(x,y-bw*.4+2.4,len,bw*.8);}   // barrel shadow on the deck
   const bg=c.createLinearGradient(0,y-bw*.6,0,y+bw*.6);
   bg.addColorStop(0,lc(col,.14));bg.addColorStop(.45,dc(col,.04));bg.addColorStop(1,dc(col,.32));
   c.fillStyle=bg;
@@ -5933,21 +5961,159 @@ function _tdBarrel(c,col,x,y,len,bw,mb,twin){
     c.fillStyle=dc(col,.3);c.beginPath();c.roundRect(x+len-ml,y-mw*.5,ml,mw,Math.min(1,mw*.15));c.fill();
     c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=.6;c.stroke();
     c.fillStyle='rgba(0,0,0,.45)';
-    if(mb===2){c.fillRect(x+len-ml*.82,y-mw*.5,ml*.18,mw);c.fillRect(x+len-ml*.4,y-mw*.5,ml*.18,mw);}
+    if(mb===3){   // T-shaped double-baffle brake seen from above (M26/M36 90 mm, IS-2/IS-3 122 mm)
+      c.fillStyle=dc(col,.3);c.fillRect(x+len-ml*.9,y-mw*.8,ml*.24,mw*1.6);c.fillRect(x+len-ml*.45,y-mw*.8,ml*.24,mw*1.6);
+      c.strokeStyle='rgba(0,0,0,.6)';c.lineWidth=.6;c.strokeRect(x+len-ml*.9,y-mw*.8,ml*.24,mw*1.6);c.strokeRect(x+len-ml*.45,y-mw*.8,ml*.24,mw*1.6);}
+    else if(mb===2){c.fillRect(x+len-ml*.82,y-mw*.5,ml*.18,mw);c.fillRect(x+len-ml*.4,y-mw*.5,ml*.18,mw);}
     else c.fillRect(x+len-ml*.6,y-mw*.5,ml*.22,mw);
   }
   c.fillStyle='#090907';c.beginPath();c.ellipse(x+len-.2,y,Math.max(.4,bw*.16),bw*.3,0,0,Math.PI*2);c.fill();
+}
+
+// ════════════════════════════════════════════════════════════════════
+// US + SOVIET OVERHEAD DETAIL KIT — palettes, cast-turret outlines, national markings,
+// machine guns, ventilators, fuel drums, stowage and real muzzle brakes for the American and
+// Soviet vehicles (German vehicles never set `pal`, so they are drawn exactly as before).
+// ════════════════════════════════════════════════════════════════════
+let _tdNew=false;   // true while an American / Soviet vehicle is being drawn
+// Olive Drab (US Army ~FS 33070) and Soviet 4BO protective green, blended into each tank's own shade
+const _TD_PAL={us:'#6a7040',su:'#4a5a38'};
+function _tdMix(a,b,f){a=_hex6(a);b=_hex6(b);const g=(h,i)=>parseInt(h.slice(i,i+2),16);let o='#';
+  for(const i of [1,3,5]){o+=('0'+Math.round(g(a,i)*(1-f)+g(b,i)*f).toString(16)).slice(-2);}return o;}
+function _tdPal(S,col){if(!S.pal||typeof col!=='string'||col[0]!=='#')return col;const p=_TD_PAL[S.pal];return p?_tdMix(col,p,.62):col;}
+// 5-pointed star: Allied white star (US) / red star (USSR)
+function _tdStar(c,x,y,r,rot,fill,edge){c.beginPath();for(let i=0;i<10;i++){const a=rot+i*Math.PI/5-Math.PI/2,q=i%2?r*.4:r;c[i?'lineTo':'moveTo'](x+Math.cos(a)*q,y+Math.sin(a)*q);}c.closePath();
+  if(edge){c.strokeStyle=edge;c.lineWidth=Math.max(.6,r*.2);c.lineJoin='round';c.stroke();}c.fillStyle=fill;c.fill();}
+function _tdMark(c,S,x,y,r,rot){if(r<2.2)return;
+  if(S.mk==='us'){c.save();c.globalAlpha=.9;_tdStar(c,x,y,r,rot||0,'#ece9d8','rgba(60,60,40,.35)');c.restore();}
+  else if(S.mk==='su'){c.save();c.globalAlpha=.92;_tdStar(c,x,y,r,rot||0,'#c4271d','rgba(240,236,220,.85)');c.restore();}}
+// Catmull-Rom closed spline through points (cast turrets are smooth, welded ones are straight)
+function _tdSpline(c,pts){const n=pts.length;c.moveTo(pts[0][0],pts[0][1]);
+  for(let i=0;i<n;i++){const p0=pts[(i-1+n)%n],p1=pts[i],p2=pts[(i+1)%n],p3=pts[(i+2)%n];
+    c.bezierCurveTo(p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6,p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6,p2[0],p2[1]);}c.closePath();}
+// Turret outlines, upper half rear→front in turret units (x:-1..1 of length, y:0..1 of half-width).
+// s:1 smooth (cast)  s:0 straight edges (welded)  mx/mW/mL: gun mantlet position / half-height / length
+// ot:1 open-topped fighting compartment  cw:1 rear counterweights  to: shape offset from the ring
+const _TD_TP={
+  // ── USA ──
+  sh:   {s:1,p:[[-1,.2],[-.97,.58],[-.62,.93],[-.05,1],[.45,.91],[.82,.62],[.98,.32]],mx:.94,mW:.3,mL:.17,round:1},                       // M4 75 mm cast, bulged back
+  sh2:  {s:1,p:[[-1,.5],[-.82,.58],[-.72,.94],[-.15,1],[.4,.92],[.82,.6],[.97,.36]],mx:.95,mW:.34,mL:.2,round:0,to:-.04},                      // T23 turret + radio bustle
+  jumbo:{s:1,p:[[-1,.3],[-.95,.72],[-.5,.98],[.1,1],[.62,.88],[.92,.6],[1,.42]],mx:.95,mW:.42,mL:.26,round:0},                                // thick cast Jumbo turret
+  pers: {s:1,p:[[-1,.55],[-.62,.6],[-.52,.93],[0,1],[.5,.86],[.9,.5],[1,.36]],mx:.96,mW:.38,mL:.2,round:0},                                      // M26: heavy bustle + big mantlet
+  chaf: {s:1,p:[[-1,.52],[-.74,.58],[-.66,.9],[-.15,1],[.45,.88],[.88,.54],[1,.36]],mx:.95,mW:.3,mL:.17,round:1},                             // M24 rounded cast turret
+  m41:  {s:1,p:[[-1,.36],[-.9,.78],[-.4,.98],[.2,1],[.68,.84],[.96,.56],[1,.42]],mx:.96,mW:.3,mL:.17,round:0},
+  stu:  {s:0,p:[[-1,.62],[-.58,1],[.52,1],[1,.6]],mx:.98,mW:.34,mL:.17,round:0},                                                               // welded octagon M3/M22
+  stu5: {s:0,p:[[-1,.7],[-.5,1],[.3,1],[.78,.84],[1,.55]],mx:.98,mW:.34,mL:.17,round:0},
+  pat:  {s:1,p:[[-1,.14],[-.88,.6],[-.48,.92],[.02,1],[.52,.82],[.9,.46],[1,.2]],mx:.96,mW:.28,mL:.16,round:0},                              // M46/M48 egg turret
+  pat2: {s:1,p:[[-1,.2],[-.9,.62],[-.5,.94],[.05,1],[.55,.86],[.92,.52],[1,.34]],mx:.96,mW:.36,mL:.22,round:0},
+  // open-topped destroyers
+  otm10:{s:0,ot:1,cw:1,p:[[-1,.8],[-.4,1],[.4,.94],[.95,.56],[1,.4]],mx:.98,mW:.2,mL:.16,round:1},
+  oth:  {s:0,ot:1,p:[[-1,.62],[-.45,1],[.45,.94],[1,.5]],mx:.98,mW:.2,mL:.16,round:1},
+  otm36:{s:0,ot:1,cw:1,p:[[-1,.82],[-.62,1],[.2,1],[.72,.8],[1,.5]],mx:.98,mW:.22,mL:.18,round:1},
+  // ── USSR ──
+  t34c: {s:0,p:[[-1,.56],[-.55,1],[.5,.94],[1,.36]],mx:.97,mW:.34,mL:.16,round:0},                                         // T-34/76 hexagonal nut
+  t85:  {s:1,p:[[-1,.48],[-.92,.8],[-.5,.98],[.05,1],[.55,.9],[.86,.64],[.98,.42]],mx:.96,mW:.4,mL:.2,round:0},                              // T-34-85 big turret
+  is2:  {s:1,p:[[-1,.36],[-.9,.78],[-.42,.97],[.18,1],[.64,.82],[.93,.5],[1,.36]],mx:.97,mW:.34,mL:.22,round:0},                              // IS-2 egg
+  pan:  {s:1,p:[[-1,.1],[-.9,.56],[-.5,.9],[0,1],[.48,.88],[.82,.56],[1,.14]],mx:.97,mW:.22,mL:.14,round:0,to:-.02},                         // IS-3 "frying pan"
+  kvw:  {s:0,p:[[-1,.72],[-.88,.92],[-.1,1],[.62,.96],[.95,.72],[1,.52]],mx:.98,mW:.34,mL:.18,round:0},                                       // KV-1 welded
+  kvc:  {s:1,p:[[-1,.4],[-.88,.8],[-.4,.98],[.2,1],[.7,.82],[.95,.52],[1,.4]],mx:.97,mW:.34,mL:.2,round:0},                                   // KV-1S / KV-85 cast
+  dm:   {s:1,in:1,p:[[-1,.15],[-.88,.62],[-.5,.92],[0,1],[.5,.88],[.86,.6],[1,.26]],mx:.95,mW:.26,mL:.15,round:1},                            // T-44/54/62 flat dome
+  ots:  {s:0,ot:1,p:[[-1,.92],[-.2,1],[.7,.9],[1,.58]],mx:.98,mW:.2,mL:.16,round:1}
+};
+// Draw an outline from _TD_TP centred on the turret ring. Returns mantlet info.
+function _tdProf(c,S,tp,rx,ry,col,RIM,tg){
+  const U=tp.p,pts=[];
+  for(const q of U)pts.push([q[0]*rx,-q[1]*ry]);
+  for(let i=U.length-1;i>=0;i--){if(U[i][1]>0)pts.push([U[i][0]*rx,U[i][1]*ry]);}
+  const shp=()=>{c.beginPath();if(tp.s)_tdSpline(c,pts);else{c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();}};
+  // the turret's own shadow falls on the hull deck, so it visibly floats above the hull
+  c.save();c.translate(2,2.6);shp();c.fillStyle='rgba(0,0,0,.36)';c.fill();c.restore();
+  if(tp.cw){c.fillStyle=dc(col,.12);for(const s of [-1,1]){c.beginPath();c.roundRect(-rx*1.06,s*ry*.5-ry*.17,rx*.2,ry*.34,1);c.fill();c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=.8;c.stroke();}}
+  shp();c.fillStyle=tg;c.fill();
+  // bevelled armour: light edge up-left, dark edge down-right, clipped to the outline
+  if(ry>4.5){c.save();shp();c.clip();
+  const bw=Math.max(1.4,ry*.13);
+  c.translate(1,1.3);shp();c.strokeStyle='rgba(255,255,236,.24)';c.lineWidth=bw;c.stroke();
+  c.translate(-2,-2.6);shp();c.strokeStyle='rgba(0,0,0,.3)';c.stroke();
+  if(tp.in){c.translate(1,1.3);c.save();c.scale(.82,.8);shp();c.strokeStyle='rgba(0,0,0,.22)';c.lineWidth=.7;c.stroke();c.restore();}
+  c.restore();}
+  shp();c.strokeStyle=RIM;c.lineWidth=1.3;c.stroke();
+  if(tp.ot){   // open-topped: dark fighting compartment, gun breech, crew heads, MG ring
+    c.save();c.translate(-rx*.05,0);c.scale(.84,.8);shp();c.fillStyle='rgba(10,10,7,.86)';c.fill();c.restore();
+    c.fillStyle=dc(col,.28);c.fillRect(-rx*.38,-ry*.15,rx*1.0,ry*.3);
+    c.fillStyle='#2e2e26';c.beginPath();c.arc(-rx*.5,ry*.38,ry*.16,0,7);c.fill();c.beginPath();c.arc(-rx*.45,-ry*.36,ry*.15,0,7);c.fill();c.beginPath();c.arc(-rx*.1,ry*.5,ry*.12,0,7);c.fill();
+    c.strokeStyle='rgba(120,120,95,.55)';c.lineWidth=.8;c.beginPath();c.arc(-rx*.62,0,ry*.28,0,7);c.stroke();   // pintle ring for the .50 cal
+    c.fillStyle='#17170f';c.fillRect(-rx*.62,-1,rx*.5,2);
+  }
+  return {mx:tp.mx*rx,mW:tp.mW*ry,mL:tp.mL*rx,round:!!tp.round};
+}
+// Small fittings painted on a turret roof: ventilator dome, tarp roll, machine gun on the cupola or loader hatch
+function _tdTurretDetail(c,S,k,rx,ry,col,cup,hat,ts){
+  if(ry<3)return;
+  if(S.vt){const r=Math.max(1.1,Math.min(ry*.2,.3*k));const vx=-rx*.05,vy=S.vt>1?-ry*.62:ry*.62;
+    c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(vx+.7,vy+.9,r,0,7);c.fill();
+    c.fillStyle=lc(col,.1);c.beginPath();c.arc(vx,vy,r,0,7);c.fill();c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=.8;c.stroke();
+    c.fillStyle=dc(col,.3);c.beginPath();c.arc(vx,vy,r*.45,0,7);c.fill();}
+  if(S.tt.indexOf('tp')>=0){c.fillStyle=dc(col,.04);c.beginPath();c.roundRect(-rx*1.0,-ry*.5,rx*.2,ry,ry*.1);c.fill();c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=.7;c.stroke();
+    c.strokeStyle='rgba(0,0,0,.28)';c.beginPath();c.moveTo(-rx*.9,-ry*.5);c.lineTo(-rx*.9,ry*.5);c.stroke();}
+  if(S.tt.indexOf('sb')>=0){c.fillStyle='rgba(120,100,60,.55)';for(const s of [-1,1]){c.beginPath();c.roundRect(-rx*.2,s*ry*.84-ry*.1,rx*.55,ry*.2,2);c.fill();}}   // spare-track / sandbag rolls on the turret sides
+  if(S.mk&&ry>3){
+    const big=Math.min(ry*.5,rx*.3);
+    if(S.mk==='us')_tdMark(c,S,rx*.1,0,big,0);
+    else _tdMark(c,S,rx*.05,0,big*.75,0);
+  }
+  if(S.no&&ry>5.5){c.save();c.fillStyle='rgba(244,242,230,.85)';c.font='bold '+Math.max(5,Math.round(ry*.42))+'px Arial';c.textAlign='center';c.textBaseline='middle';
+    c.translate(rx*.42,0);c.rotate(Math.PI/2);c.fillText(S.no,0,0);c.restore();}
+  const gunOn=(p,kind)=>{if(!p)return;const x=p.x,y=p.y;
+    if(kind==='c'){            // M2 .50 cal on the commander's cupola ring
+      c.strokeStyle='rgba(20,20,14,.8)';c.lineWidth=Math.max(.8,.05*k);c.beginPath();c.arc(x,y,p.r*1.12,0,7);c.stroke();
+      c.fillStyle='#1b1b14';c.fillRect(x-p.r*.2,y-p.r*.22,p.r*.9,p.r*.44);c.fillRect(x+p.r*.6,y-p.r*.1,Math.max(1.5,1.0*k*.6),p.r*.2);
+    } else {                   // DShK 12.7 mm on the loader's hatch (IS-2/IS-3, KV-85, T-34-85 late)
+      c.strokeStyle='rgba(20,20,14,.85)';c.lineWidth=Math.max(.8,.05*k);c.beginPath();c.arc(x,y,p.r*1.15,0,7);c.stroke();
+      c.fillStyle='#16160f';c.fillRect(x-p.r*.4,y-p.r*.25,p.r*.9,p.r*.5);c.fillRect(x+p.r*.4,y-p.r*.1,Math.max(2,1.2*k*.6),p.r*.2);
+      c.fillStyle='#2a2a20';c.beginPath();c.arc(x+p.r*.5,y,p.r*.3,0,7);c.fill();}};
+  if(S.mg==='c')gunOn(cup,'c');else if(S.mg==='h')gunOn(hat,'h');else if(S.mg==='ch'){gunOn(cup,'c');gunOn(hat,'c');}
+}
+// Fuel drums on the rear fenders (T-34/IS), stowage bins (KV), tools, applique plates
+function _tdSideGear(c,S,x,col,L,low,hw,T,k,fr,re,g){
+  const fw=hw-T*.1-low;        // fender width
+  if(x.indexOf('fs')>=0){      // cylindrical external fuel tanks along the rear fenders
+    const r=Math.max(1.2,Math.min(fw*.42,.2*k)),len=Math.max(3,L*.15);
+    for(const s of [-1,1]){const n=s<0?(S.fdl||0):(S.fdr||0);
+      for(let i=0;i<n;i++){const yc=s*(low+fw*(n>1?(.3+.4*i):.5))*(n>1?1:1);
+        const x0=re+L*.06,gr=c.createLinearGradient(0,yc-r,0,yc+r);gr.addColorStop(0,lc(col,.12));gr.addColorStop(.5,dc(col,.1));gr.addColorStop(1,dc(col,.34));
+        c.fillStyle=gr;c.beginPath();c.roundRect(x0,yc-r,len,r*2,r*.8);c.fill();c.strokeStyle='rgba(0,0,0,.6)';c.lineWidth=.7;c.stroke();
+        c.strokeStyle='rgba(20,18,12,.55)';c.lineWidth=Math.max(.5,r*.2);for(const q of [.22,.78]){c.beginPath();c.moveTo(x0+len*q,yc-r);c.lineTo(x0+len*q,yc+r);c.stroke();}   // straps
+        c.fillStyle='rgba(0,0,0,.4)';c.beginPath();c.arc(x0+len*.5,yc,r*.28,0,7);c.fill();}}   // filler cap
+  }
+  if(x.indexOf('bx')>=0){      // external stowage bins on the wide KV/IS fenders
+    c.fillStyle=dc(col,.2);for(const s of [-1,1])for(let i=0;i<3;i++){const bx=re+L*(.08+i*.15),by=s>0?low+.3:-(low+fw)+.3;
+      c.fillRect(bx,by,L*.12,fw-.6);c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=.6;c.strokeRect(bx,by,L*.12,fw-.6);c.strokeStyle='rgba(255,255,255,.08)';c.beginPath();c.moveTo(bx+L*.06,by);c.lineTo(bx+L*.06,by+fw-.6);c.stroke();}
+  }
+  if(x.indexOf('tl')>=0){      // shovel + axe + jack along the fender
+    const y0=-(low+fw*.5);c.lineWidth=Math.max(.7,.045*k);
+    c.strokeStyle='#4a3a22';c.beginPath();c.moveTo(fr-g-L*.3,y0);c.lineTo(fr-g-L*.1,y0);c.stroke();
+    c.fillStyle='#2e2e26';c.fillRect(fr-g-L*.1,y0-fw*.28,L*.04,fw*.56);
+    c.strokeStyle='#2e2e26';c.beginPath();c.moveTo(fr-g-L*.5,y0+fw*.2);c.lineTo(fr-g-L*.33,y0+fw*.2);c.stroke();
+  }
+  if(x.indexOf('a2')>=0){      // bolted-on applique armour: glacis cheek plates + side plates (Jumbo)
+    c.fillStyle='rgba(255,255,255,.1)';c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=.7;
+    for(const s of [-1,1]){c.beginPath();c.rect(fr-g*1.1,s*low*.98-(s>0?low*.4:0),g*1.0,low*.4);c.fill();c.stroke();
+      c.beginPath();c.rect(-L*.12,s>0?low*.58:-low*.98,L*.3,low*.4);c.fill();c.stroke();}
+    c.fillStyle='rgba(0,0,0,.55)';for(const s of [-1,1])for(let i=0;i<3;i++){c.beginPath();c.arc(-L*.1+i*L*.12,s*low*.8,Math.max(.5,.03*k),0,7);c.fill();}
+  }
 }
 
 // ── TURRET (origin = turret ring centre, +x = gun direction) ──
 function _tdTurret(c,S,size,col,id,isPlayer){
   const k=S.k*size, rx=S.tl*k/2, ry=S.tw*k/2;
   const ts=_tdTurretShape(S,id);
-  const to=(S.to!==null?S.to*S.tl:(_TD_SHAPE_TO[ts]||0)*S.tl)*k;
+  const TP=_TD_TP[ts];
+  const to=(S.to!==null?S.to*S.tl:(TP?(TP.to||0):(_TD_SHAPE_TO[ts]||0))*S.tl)*k;
   const ty=S.ty*k;
   c.save();c.translate(to,ty);
   // drop shadow so the turret reads as raised above the hull
-  c.fillStyle='rgba(0,0,0,.30)';c.beginPath();c.ellipse(1.6,2,rx*1.0,ry*.98,0,0,Math.PI*2);c.fill();
+  if(!TP){c.fillStyle='rgba(0,0,0,.30)';c.beginPath();c.ellipse(1.6,2,rx*1.0,ry*.98,0,0,Math.PI*2);c.fill();}
   const tg=c.createRadialGradient(-rx*.15,-ry*.2,ry*.05,0,0,rx*1.15);
   tg.addColorStop(0,lc(col,.24));tg.addColorStop(.55,col);tg.addColorStop(1,dc(col,.22));
   c.fillStyle=tg;
@@ -5955,7 +6121,8 @@ function _tdTurret(c,S,size,col,id,isPlayer){
   const gloss=()=>{const g2=c.createLinearGradient(-rx*.3,-ry*.6,rx*.2,ry*.3);g2.addColorStop(0,'rgba(255,255,255,.22)');g2.addColorStop(.5,'rgba(255,255,255,.06)');g2.addColorStop(1,'rgba(0,0,0,.08)');c.fillStyle=g2;c.beginPath();c.ellipse(-rx*.08,-ry*.18,rx*.6,ry*.45,-.2,0,Math.PI*2);c.fill();};
   let mx=rx*.86, mW=ry*.62, mL=Math.max(1.2,rx*.22), round=true;   // mantlet position / size
   const P=pts=>{_tdPath(c,pts);c.fill();c.strokeStyle=RIM;c.lineWidth=1.3;c.stroke();};
-  switch(ts){
+  if(TP){const r=_tdProf(c,S,TP,rx,ry,col,RIM,tg);mx=r.mx;mW=r.mW;mL=r.mL;round=r.round;}
+  else switch(ts){
     case 'boxy':   P([[-rx,-ry*.92],[rx*.7,-ry],[rx,-ry*.7],[rx,ry*.7],[rx*.7,ry],[-rx,ry*.92]]);gloss();mx=rx;round=false;mW=ry*.95;break;
     case 'pz4':    P([[-rx*.5,-ry*.82],[rx*.55,-ry*.92],[rx,-ry*.55],[rx,ry*.55],[rx*.55,ry*.92],[-rx*.5,ry*.82]]);gloss();
                    // rear stowage bin hanging off the turret back
@@ -6002,15 +6169,20 @@ function _tdTurret(c,S,size,col,id,isPlayer){
     c.fillStyle=dc(col,.35);c.beginPath();c.arc(x,y,r*.55,0,Math.PI*2);c.fill();
     c.fillStyle='rgba(255,255,255,.16)';c.beginPath();c.arc(x-r*.35,y-r*.35,r*.25,0,Math.PI*2);c.fill();};
   const hatch=(x,y,r)=>{c.fillStyle=dc(col,.15);c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();c.strokeStyle='rgba(0,0,0,.4)';c.lineWidth=.7;c.stroke();};
-  if(ts!=='ot'){
-    if(cu==='l')cupola(-rx*.45,-ry*.45,cR);
-    else if(cu==='r')cupola(-rx*.45,ry*.45,cR);
-    else if(cu==='c')cupola(-rx*.55,0,cR);
-    else if(cu==='2'){hatch(-rx*.2,-ry*.42,cR*.9);hatch(-rx*.2,ry*.42,cR*.9);}           // T-34 '43 "Mickey Mouse" hatches
-    else if(cu==='lr'){cupola(-rx*.4,-ry*.42,cR);hatch(-rx*.4,ry*.42,cR*.85);}
-    else if(cu==='rl'){cupola(-rx*.4,ry*.42,cR);hatch(-rx*.4,-ry*.42,cR*.85);}
-    else if(cu==='h')hatch(-rx*.3,0,cR*1.1);                                              // single big hatch
+  let cup=null,hat=null;
+  const _cu=(x,y,r)=>{cup={x,y,r};cupola(x,y,r);if(_tdNew){   // vision-slit ring around the commander's cupola
+      c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=Math.max(.5,r*.14);c.setLineDash([r*.28,r*.3]);c.beginPath();c.arc(x,y,r*.78,0,7);c.stroke();c.setLineDash([]);}};
+  const _ha=(x,y,r)=>{hat={x,y,r};hatch(x,y,r);};
+  if(ts!=='ot'&&!(TP&&TP.ot)){
+    if(cu==='l')_cu(-rx*.45,-ry*.45,cR);
+    else if(cu==='r')_cu(-rx*.45,ry*.45,cR);
+    else if(cu==='c')_cu(-rx*.55,0,cR);
+    else if(cu==='2'){_ha(-rx*.2,-ry*.42,cR*.9);_ha(-rx*.2,ry*.42,cR*.9);}           // T-34 '43 "Mickey Mouse" hatches
+    else if(cu==='lr'){_cu(-rx*.4,-ry*.42,cR);_ha(-rx*.4,ry*.42,cR*.85);}
+    else if(cu==='rl'){_cu(-rx*.4,ry*.42,cR);_ha(-rx*.4,-ry*.42,cR*.85);}
+    else if(cu==='h')_ha(-rx*.3,0,cR*1.1);                                              // single big hatch
   }
+  if(_tdNew)_tdTurretDetail(c,S,k,rx,ry,col,cup,hat,ts);
   // mantlet
   c.fillStyle=dc(col,.16);
   if(round){c.beginPath();c.ellipse(mx-mL*.3,0,mL,mW,0,0,Math.PI*2);c.fill();}
@@ -6021,6 +6193,8 @@ function _tdTurret(c,S,size,col,id,isPlayer){
   if(S.twin){[-1,1].forEach(s=>_tdBarrel(c,col,mx,s*bw*S.twin,gl,bw*.8,S.mb));}
   else _tdBarrel(c,col,mx,0,gl,bw,S.mb);
   if(S.gun==='coax30')_tdBarrel(c,col,mx,ry*.3,gl*.7,_tdBarrelW(30,k)*.8,0);
+  if(S.cx)_tdBarrel(c,col,mx,-bw*1.35,Math.max(2,bw*2.6),Math.max(.9,bw*.42),0);   // coaxial MG muzzle poking out of the mantlet
+  if(S.be){c.fillStyle=dc(col,.2);c.beginPath();c.roundRect(mx+gl*.52,-bw*.78,Math.max(1.5,gl*.08),bw*1.56,bw*.3);c.fill();c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=.6;c.stroke();}   // bore evacuator
   if(S.gun==='coax75')_tdBarrel(c,col,mx,ry*.42,gl*.45,_tdBarrelW(75,k)*.8,0);   // Maus coaxial 75 mm
   c.restore();
 }
@@ -6053,6 +6227,14 @@ function _tdCasemate(c,S,size,col,isPlayer){
     c.fillStyle=dc(col,.32);c.beginPath();c.arc(cr+cl*.28,cy,cR*.55,0,Math.PI*2);c.fill();
     c.fillStyle=dc(col,.14);c.beginPath();c.roundRect(cr+cl*.18,-cy-cR*.8,cR*2,cR*1.6,.6);c.fill();c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=.6;c.stroke();
   }
+  if(_tdNew&&!S.ot){   // Soviet casemate roof: ventilator domes, panoramic sight, weld seams, star
+    const vr=Math.max(1,Math.min(cw*.14,.2*k));
+    for(const [vx,vy] of [[cr+cl*.66,-cw*.55],[cr+cl*.66,cw*.55]]){c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(vx+.7,vy+.9,vr,0,7);c.fill();
+      c.fillStyle=lc(col,.1);c.beginPath();c.arc(vx,vy,vr,0,7);c.fill();c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=.8;c.stroke();c.fillStyle=dc(col,.3);c.beginPath();c.arc(vx,vy,vr*.45,0,7);c.fill();}
+    c.fillStyle=dc(col,.25);c.fillRect(cr+cl*.08,S.cu==='r'?-cw*.35:cw*.15,cl*.1,cw*.2);   // panoramic sight box
+    _tdMark(c,S,cr+cl*.52,gy*.2,Math.min(cw*.3,cl*.15),0);
+    if(S.pal==='su'){c.strokeStyle='rgba(0,0,0,.22)';c.lineWidth=.7;c.beginPath();c.moveTo(cr+cl*.8,-cw*.92);c.lineTo(cr+cl*.8,cw*.92);c.stroke();}
+  }
   // gun mantlet (Saukopf / ball mount) + barrel
   const bw=_tdBarrelW(S.cal,k), gl=Math.max(.5,S.cal*S.lc/1000-0.3)*k, mR=Math.max(bw*1.3,cw*.3);
   c.fillStyle=dc(col,.14);c.beginPath();c.ellipse(cf-mR*.2,gy,mR*.7,mR,0,0,Math.PI*2);c.fill();c.strokeStyle='rgba(0,0,0,.5)';c.lineWidth=.8;c.stroke();
@@ -6079,6 +6261,7 @@ function _polish(c,fr,re,ty,T,low,wh){const L=fr-re;if(L<14)return;
     c.fillStyle='rgba(255,60,40,.9)';c.fillRect(re-r*.2,s*low*.8-r*.5,r*.8,r);}
   c.restore();}
 function _tdDraw(c,S,size,col,isPlayer,id,tRel,recoil){
+  _tdNew=!!S.pal;col=_tdPal(S,col);
   if(S.rv){c.save();c.rotate(Math.PI);}
   _tdHull(c,S,size,col,isPlayer);_tdPolish(c,S,size);
   if(S.rv)c.restore();
@@ -6145,14 +6328,116 @@ const TD_REAL={
   mauschen:[8.3,3.6,-.1,3.6,3.0,128,55,'ts:boxy sp g:.14 T:1.0 dk:tiger cu:l'],
   jgpze100:[10.0,4.48,-.06,5.2,3.8,170,47,'cm sp g:.15 T:1.0 dk:tiger mb:2'],
   leo2a7:[7.7,3.75,-.04,5.0,3.5,120,55,'ts:arrow sp g:.13 T:.635 sk dk:modern cu:r dh:c'],
-  kf51:[8.0,3.6,-.03,4.6,3.3,130,51,'ts:slab sp g:.14 T:.6 sk dk:modern cu:r dh:c']
+  kf51:[8.0,3.6,-.03,4.6,3.3,130,51,'ts:slab sp g:.14 T:.6 sk dk:modern cu:r dh:c'],
+  // ── USA (olive drab, white Allied star) ──
+  t1cunn:[4.1,2.0,.04,1.6,1.5,37,45,'pal:us mk:us ts:stu n:flat g:.08 T:.28 dh:l cu:c dk:stuart cx:1'],
+  m2light:[4.43,2.5,.1,1.4,1.3,7.62,90,'pal:us mk:us ts:stu ty:.52 n:slope g:.14 T:.3 dh:2 cu:h dk:stuart x2:.15,-.55,1.25,.9,7.62'],
+  m2med:[5.31,2.62,.0,1.85,1.75,37,53,'pal:us mk:us ts:stu n:slope g:.1 T:.36 dh:2 cu:c dk:stuart hg:1.7,-1.05,7.62,40;1.7,1.05,7.62,40;-1.3,-1.05,7.62,40;-1.3,1.05,7.62,40 x:ex'],
+  m3stuart:[4.54,2.24,.04,1.75,1.7,37,53,'pal:us mk:us ts:stu n:slope g:.14 T:.3 dh:2 cu:c mg:c dk:stuart cx:1 x:ex,tl'],
+  m5stuart:[4.84,2.24,.04,1.85,1.75,37,53,'pal:us mk:us ts:stu5 n:round g:.1 T:.3 dh:2 cu:c mg:c dk:stuart cx:1 x:ex,tl'],
+  m22:[3.93,2.15,.02,1.5,1.55,37,53,'pal:us mk:us ts:stu5 n:slope g:.14 T:.28 dh:2 cu:h dk:stuart cx:1 x:ex'],
+  m24:[5.0,2.95,-.02,2.1,1.9,75,40,'pal:us mk:us ts:chaf n:slope g:.18 T:.38 dh:2 cu:rl mg:c dk:stuart cx:1 tt:tp x:ex,tl'],
+  m41walker:[5.82,3.2,-.04,2.75,2.45,76,52,'pal:us mk:us ts:m41 n:slope g:.18 T:.42 dh:2 cu:rl mg:c mb:1 dk:pers cx:1 tt:tp x:ex,tl'],
+  m3lee:[5.64,2.72,-.02,1.75,1.6,37,53,'pal:us mk:us ts:sh ty:-.3 n:slope g:.14 T:.4 dh:2 cu:c mg:c dk:sherman cx:1 hg:1.35,.82,75,31 x:ex,tl'],
+  m4a1:[5.84,2.62,.02,2.1,1.95,75,40,'pal:us mk:us ts:sh n:bulge g:.17 T:.43 dh:2 cu:rl mg:c dk:sherman cx:1 tt:tp x:ex,tl'],
+  m4a2:[5.9,2.62,.02,2.15,2.0,75,40,'pal:us mk:us ts:sh n:slope g:.2 T:.43 dh:2 cu:rl mg:c dk:sherman cx:1 tt:tp x:ex,tl'],
+  m4improved:[5.9,2.66,.02,2.1,2.0,75,40,'pal:us mk:us ts:sh n:bulge g:.17 T:.43 dh:2 cu:rl mg:c dk:sherman cx:1 tt:tp,sb x:a2,ex,tl'],
+  m4a3e2:[6.27,3.0,.0,2.45,2.35,75,40,'pal:us mk:us ts:jumbo n:slope g:.2 T:.45 dh:2 cu:rl mg:c dk:sherman cx:1 tt:tp x:a2,ex,tl'],
+  m4a3e8:[6.27,3.0,.0,2.6,2.3,76,55,'pal:us mk:us ts:sh2 n:slope g:.2 T:.58 dh:2 cu:rl mg:h mb:2 dk:sherman cx:1 tt:tp x:ex,tl'],
+  m6heavy:[6.7,3.1,-.02,2.7,2.5,76,50,'pal:us mk:us ts:jumbo n:round g:.12 T:.5 dh:2 cu:rl mg:c dk:sherman cx:1 tt:tp x:ex'],
+  hellcat:[5.54,2.88,.0,2.5,2.2,76,52,'pal:us mk:us ts:oth n:slope g:.2 T:.3 dh:2 mb:1 dk:stuart x:ex,tl'],
+  m10:[5.97,3.05,-.04,2.55,2.4,76,50,'pal:us mk:us ts:otm10 n:slope g:.18 T:.4 dh:2 mb:0 dk:sherman x:ex,tl'],
+  m36:[6.15,3.04,-.04,2.9,2.7,90,50,'pal:us mk:us ts:otm36 n:slope g:.18 T:.4 dh:2 mb:3 be:1 dk:sherman x:ex,tl'],
+  m26:[6.31,3.51,.0,3.2,2.65,90,50,'pal:us mk:us ts:pers n:slope g:.22 T:.58 dh:2 cu:rl mg:c mb:3 be:1 dk:pers cx:1 x:ex,tl'],
+  m26e4:[6.4,3.5,.0,3.4,2.65,90,73,'pal:us mk:us ts:pers n:slope g:.22 T:.58 dh:2 cu:rl mg:c mb:3 be:1 dk:pers cx:1 x:a2,ex,tl'],
+  t25:[6.1,3.1,.0,3.1,2.6,90,50,'pal:us mk:us ts:pers n:slope g:.2 T:.5 dh:2 cu:rl mg:c mb:2 be:1 dk:pers x:ex'],
+  t92:[5.74,3.0,.0,3.0,2.5,76,52,'pal:us mk:us ts:pat2 n:slope g:.2 T:.45 dh:2 cu:rl mg:c mb:1 dk:pers x:ex'],
+  t29:[7.26,3.2,.0,3.6,2.9,105,47,'pal:us mk:us ts:pers n:slope g:.18 T:.6 dh:2 cu:rl mg:c mb:3 be:1 dk:pers cx:1 x:ex,tl'],
+  t30:[7.0,3.3,.0,4.2,3.3,155,34,'pal:us mk:us ts:pers n:slope g:.18 T:.6 dh:2 cu:rl mg:c mb:1 dk:pers x:ex,tl'],
+  t34us:[7.8,3.4,.0,4.0,3.1,120,50,'pal:us mk:us ts:pers n:slope g:.18 T:.65 dh:2 cu:rl mg:c mb:3 be:1 dk:pers x:ex'],
+  t28heavy:[7.6,4.4,.0,3.4,3.1,105,64,'pal:us mk:us ts:kvw sp n:slope g:.14 T:.95 dh:2 cu:rl mg:c mb:3 be:1 dk:pers x:ex'],
+  t28proto:[7.3,4.2,.0,3.3,3.0,105,50,'pal:us mk:us ts:kvw sp n:slope g:.14 T:.9 dh:2 cu:rl mg:c mb:2 be:1 dk:pers x:ex'],
+  t95:[7.7,4.5,.0,3.4,3.1,105,50,'pal:us mk:us ts:kvw sp n:slope g:.14 T:.95 dh:2 cu:rl mg:c mb:2 dk:pers x:ex'],
+  t110e3:[7.9,3.8,.0,3.6,3.2,120,60,'pal:us mk:us ts:kvw sp n:slope g:.14 T:.65 dh:2 cu:rl mg:c mb:0 be:1 dk:pers x:ex'],
+  t110e4:[7.9,3.8,-.08,3.6,3.1,120,60,'pal:us mk:us ts:otm36 sp n:slope g:.14 T:.65 dh:2 mb:0 be:1 dk:pers x:ex'],
+  t110e5:[7.3,3.9,.0,4.0,3.1,120,60,'pal:us mk:us ts:pat2 sp n:slope g:.18 T:.7 dh:2 cu:rl mg:c be:1 dk:pers x:ex'],
+  t57heavy:[7.9,3.8,.0,4.2,3.2,120,60,'pal:us mk:us ts:osc sp n:slope g:.16 T:.68 dh:2 be:1 dk:pers x:ex'],
+  t69:[6.9,3.5,.0,3.4,2.9,90,50,'pal:us mk:us ts:osc n:boat T:.58 dh:2 mb:3 be:1 dk:pers x:ex'],
+  t54e1:[6.9,3.6,.0,3.3,2.8,90,50,'pal:us mk:us ts:pat2 n:boat T:.58 dh:2 cu:rl mg:c mb:3 be:1 dk:pers x:ex'],
+  t95e6:[7.0,3.5,.0,3.3,2.8,105,51,'pal:us mk:us ts:pat2 n:boat T:.6 dh:2 cu:rl mg:c be:1 dk:pers x:ex'],
+  m46patton:[6.88,3.51,.0,3.25,2.9,90,50,'pal:us mk:us ts:pat n:slope g:.22 T:.6 dh:2 cu:rl mg:c mb:3 be:1 dk:pers x:ex'],
+  m48a5patton:[6.9,3.63,-.02,3.4,3.0,105,51,'pal:us mk:us ts:pat n:boat T:.62 dh:2 cu:rl mg:c be:1 dk:pers x:ex'],
+  xm551:[6.3,2.82,-.02,3.0,2.7,152,14,'pal:us mk:us ts:m41 n:wedge g:.22 T:.38 dh:c cu:rl mg:c dk:modern x:ex'],
+  m1abrams:[7.93,3.66,-.02,4.6,3.5,120,44,'pal:us ts:slab sp n:wedge g:.13 T:.635 sk dh:c cu:rl mg:c dk:modern'],
+  // ── USSR (4BO green, red star) ──
+  ms1:[3.5,1.76,.05,1.25,1.2,37,20,'pal:su mk:su ts:dome n:flat g:.06 T:.2 dh:l cu:h x:tk'],
+  t26:[4.62,2.44,.0,1.6,1.5,45,46,'pal:su mk:su ts:conic ty:-.15 n:flat g:.08 T:.3 dh:r cu:h x:ex'],
+  bt7:[5.66,2.29,.1,1.8,1.7,45,46,'pal:su mk:su ts:conic n:bt T:.24 dh:l cu:h x:st,ex'],
+  a20:[5.58,2.5,.04,1.9,1.7,45,46,'pal:su mk:su ts:t34c n:slope g:.18 T:.3 dh:g cu:c dk:t34'],
+  t50:[5.2,2.46,.02,1.8,1.65,45,46,'pal:su mk:su ts:kvc n:slope g:.14 T:.3 dh:r cu:l dk:t34'],
+  t60:[4.1,2.3,.0,1.3,1.25,20,82,'pal:su mk:su ts:dome ty:-.28 n:slope g:.16 T:.28 dh:c cu:h'],
+  t70:[4.29,2.32,-.05,1.6,1.4,45,46,'pal:su mk:su ts:t34c ty:.25 n:slope g:.16 T:.28 dh:l cu:h'],
+  t28:[7.44,2.81,.1,2.2,2.0,76,16.5,'pal:su mk:su ts:kvw n:slope g:.12 T:.4 dh:2 cu:h x2:2.7,-.8,.95,.5,7.62;2.7,.8,.95,.5,7.62 dk:kv x:ex'],
+  t35:[9.72,3.2,.05,2.4,2.1,76,16.5,'pal:su mk:su ts:kvw n:slope g:.1 T:.4 dh:2 cu:h x2:3.2,.9,1.2,1.0,45;-2.6,-.9,1.2,1.0,45;3.1,-.9,.95,.5,7.62;-2.8,.9,.95,.5,7.62 dk:kv x:ex'],
+  smk:[8.75,3.4,.2,2.4,2.1,76,16.5,'pal:su mk:su ts:kvw n:slope g:.12 T:.55 dh:2 cu:h x2:-2.0,0,1.3,1.1,45 dk:kv x:bx'],
+  t34:[5.92,3.0,.07,2.1,1.95,76,41.6,'pal:su mk:su ts:t34c n:slope g:.14 T:.55 dh:g cu:2 vt:1 dk:t34 fdl:1 fdr:1 x:fs,st,tl,ex'],
+  t3485:[6.1,3.0,.11,2.7,2.3,85,54,'pal:su mk:su no:12 ts:t85 n:slope g:.14 T:.55 dh:g cu:lr mg:h vt:1 dk:t34 fdr:2 x:fs,st,lg,ex'],
+  t34_85m:[6.1,3.0,.11,2.7,2.3,85,54,'pal:su mk:su no:7 ts:t85 n:slope g:.14 T:.55 dh:g cu:lr mg:h vt:1 dk:t34 fdr:2 x:fs,st,lg,ex'],
+  su122:[6.1,3.0,.1,2.9,2.3,122,22.7,'pal:su mk:su cm n:slope g:.14 gy:.15 T:.55 cu:l dk:t34 fdr:2 x:fs'],
+  su85:[6.1,3.0,.1,2.7,2.2,85,48.8,'pal:su mk:su cm n:slope g:.14 gy:.15 T:.55 cu:l dk:t34 fdl:1 fdr:2 x:fs'],
+  su100:[6.1,3.0,.1,2.9,2.3,100,56,'pal:su mk:su cm n:slope g:.14 gy:.15 T:.55 cu:l dk:t34 fdr:2 x:fs'],
+  su76:[4.88,2.73,-.22,2.1,1.9,76,42,'pal:su mk:su ts:ots eng:f n:slope g:.14 T:.35 dh:l dk:car x:ex'],
+  kv1:[6.75,3.25,.03,2.4,2.2,76,41.6,'pal:su mk:su ts:kvw n:slope g:.14 T:.58 dh:g cu:h vt:1 dk:kv fdl:1 fdr:1 x:bx,tl,fs,ex'],
+  kv1s:[6.75,3.25,.03,2.5,2.25,122,43,'pal:su mk:su ts:kvc n:slope g:.14 T:.58 dh:g cu:lr mg:h vt:1 mb:2 dk:kv fdl:1 fdr:2 x:bx,tl,fs,ex'],
+  kv85:[6.75,3.25,.03,2.6,2.3,85,52,'pal:su mk:su ts:is2 n:slope g:.14 T:.58 dh:g cu:lr mg:h vt:1 dk:kv fdl:1 fdr:2 x:bx,tl,fs,ex'],
+  kv2:[6.8,3.25,.0,3.0,2.5,152,20,'pal:su mk:su ts:kv2 n:slope g:.14 T:.58 dh:g cu:h dk:kv fdl:1 fdr:1 x:bx,tl,fs,ex'],
+  kv4:[8.2,3.4,.0,3.6,3.0,107,73,'pal:su mk:su ts:kvw n:slope g:.16 T:.62 dh:g cu:lr mg:h dk:kv mb:2 x:bx,tl,ex'],
+  kv5:[8.5,3.5,.0,3.7,3.1,107,73,'pal:su mk:su ts:kvc n:slope g:.16 T:.62 dh:g cu:c vt:2 dk:kv mb:2 x:bx,tl,ex'],
+  is1:[6.77,3.07,.07,2.6,2.2,85,52,'pal:su mk:su ts:is2 n:slope g:.16 T:.55 dh:g cu:lr mg:h vt:1 dk:kv fdl:1 fdr:2 x:fs,tl,lg,ex'],
+  is2:[6.77,3.09,.07,2.7,2.3,122,43,'pal:su mk:su no:3 ts:is2 n:slope g:.16 T:.55 dh:g cu:lr mg:h vt:1 mb:3 dk:kv fdl:1 fdr:2 x:fs,tl,lg,ex'],
+  is3:[6.9,3.1,.05,2.8,2.5,122,43,'pal:su mk:su ts:pan n:pike g:.24 T:.55 dh:g cu:lr mg:h vt:1 mb:3 dk:kv fdl:1 fdr:2 x:fs,tl,ex'],
+  is4:[7.4,3.4,.0,3.2,2.6,122,43,'pal:su mk:su ts:is2 n:slope g:.2 T:.62 dh:g cu:lr mg:h vt:1 mb:3 dk:kv fdl:1 fdr:2 x:fs,ex'],
+  is7:[7.3,3.4,.0,3.4,2.7,130,54,'pal:su mk:su ts:pan n:slope g:.2 T:.62 dh:g cu:lr mg:h mb:3 dk:kv sk x:ex'],
+  isu122:[6.77,3.07,.1,3.3,2.6,122,43,'pal:su mk:su cm n:slope g:.16 gy:.15 T:.55 mb:3 cu:l dk:kv fdr:2 x:fs'],
+  isu152:[6.77,3.07,.1,3.4,2.6,152,29,'pal:su mk:su cm n:slope g:.16 gy:.15 T:.55 cu:l dk:kv fdr:2 x:fs'],
+  su152:[6.9,3.25,.0,3.0,2.7,152,29,'pal:su mk:su cm n:slope g:.14 gy:.2 T:.58 cu:l dk:kv fdr:1 x:fs,tl'],
+  su100y:[7.1,3.4,.05,3.4,2.8,130,50,'pal:su mk:su cm sp n:slope g:.16 gy:.1 T:.55 mb:1 cu:l dk:kv'],
+  su130pm:[7.2,3.4,-.12,3.0,2.7,130,50,'pal:su mk:su ts:ots n:slope g:.18 T:.55 mb:1 dh:2 dk:kv fdr:1 x:fs'],
+  obj268:[7.0,3.4,.06,3.4,3.0,152,48,'pal:su mk:su cm sp n:slope g:.18 gy:.1 T:.6 mb:3 cu:l dk:modern'],
+  obj704:[6.9,3.1,.08,3.3,2.7,152,48,'pal:su mk:su cm n:slope g:.16 gy:.15 T:.55 mb:2 cu:l dk:kv fdr:1 x:fs'],
+  t44:[6.07,3.1,.1,2.4,2.1,85,54,'pal:su mk:su ts:t85 n:slope g:.18 T:.5 dh:l cu:lr vt:1 dk:t54 x:fd,st,lg'],
+  t54:[6.45,3.27,.06,3.0,2.6,100,56,'pal:su mk:su ts:dm n:slope g:.18 T:.57 dh:l cu:lr vt:1 be:1 dk:t54 x:fd,ft,lg,st'],
+  t62a:[6.7,3.3,.06,3.2,2.7,115,50,'pal:su mk:su ts:dm n:slope g:.18 T:.57 dh:l cu:lr vt:1 be:1 dk:t54 x:fd,ft,lg,st'],
+  obj140:[6.8,3.3,.05,3.1,2.7,100,60,'pal:su ts:dm n:slope g:.18 T:.57 dh:l cu:lr vt:1 be:1 dk:t54 x:fd,ft,lg'],
+  obj430:[6.5,3.2,.05,3.0,2.6,100,56,'pal:su ts:dm n:slope g:.18 T:.55 dh:l cu:lr vt:1 be:1 dk:t54 x:fd,ft,lg'],
+  obj907:[6.6,3.3,.05,3.0,2.6,100,56,'pal:su ts:dm n:slope g:.18 T:.57 dh:l cu:lr vt:1 be:1 dk:t54 x:fd,ft,lg'],
+  obj252:[6.9,3.3,.0,3.1,2.7,122,43,'pal:su mk:su ts:pan n:pike g:.22 T:.58 dh:g cu:lr mg:h vt:1 mb:3 dk:kv x:fs fdl:1 fdr:2'],
+  obj277:[7.4,3.5,-.02,3.6,2.9,130,54,'pal:su ts:pan n:slope g:.2 T:.62 dh:g cu:lr mg:h mb:3 dk:kv x:ex'],
+  obj279:[6.9,3.4,.0,3.5,2.8,130,54,'pal:su ts:pan n:oval T:.5 dh:g cu:lr mg:h mb:3 dk:t54'],
+  it1:[6.7,3.3,.04,2.8,2.6,73,15,'pal:su mk:su ts:dm n:slope g:.18 T:.57 dh:l cu:lr vt:1 dk:t54 x:fd,ft,lg'],
+  // ── Cold-War US / USSR line (tech-tree "Cold War" tab; labelled with a bare flag in the roster) ──
+  m47patton:[6.34,3.51,.0,3.2,2.9,90,50,'pal:us mk:us ts:pat n:slope g:.22 T:.58 dh:2 cu:rl mg:c mb:3 be:1 dk:pers x:ex'],
+  m48patton:[6.9,3.63,-.02,3.4,3.0,90,50,'pal:us mk:us ts:pat n:boat T:.62 dh:2 cu:rl mg:c mb:3 be:1 dk:pers x:ex'],
+  m60patton:[6.95,3.63,-.02,3.5,3.0,105,51,'pal:us mk:us ts:pat n:boat T:.62 dh:2 cu:rl mg:c be:1 dk:pers x:ex'],
+  m60a2:[6.95,3.6,.0,3.7,3.2,152,14,'pal:us mk:us ts:pat2 n:boat T:.62 dh:2 cu:rl mg:c dk:pers x:ex'],
+  m103:[7.1,3.76,.0,3.9,3.1,120,60,'pal:us mk:us ts:pers n:slope g:.18 T:.65 dh:2 cu:rl mg:c be:1 dk:pers x:ex'],
+  m551:[6.3,2.82,-.02,3.0,2.7,152,14,'pal:us mk:us ts:m41 n:wedge g:.22 T:.38 dh:c cu:rl mg:c dk:modern x:ex'],
+  t5455:[6.45,3.27,.06,3.0,2.6,100,56,'pal:su mk:su ts:dm n:slope g:.18 T:.57 dh:l cu:lr vt:1 be:1 dk:t54 x:fd,ft,lg,st'],
+  t62:[6.7,3.3,.06,3.2,2.7,115,50,'pal:su mk:su ts:dm n:slope g:.18 T:.57 dh:l cu:lr vt:1 be:1 dk:t54 x:fd,ft,lg,st'],
+  t10:[7.1,3.5,.0,3.5,2.8,122,50,'pal:su mk:su ts:pan n:slope g:.2 T:.6 dh:g cu:lr mg:h mb:2 be:1 dk:kv x:fs,ex fdl:1 fdr:2'],
+  pt76:[6.9,3.14,.0,2.2,2.0,76,42,'pal:su mk:su ts:dm n:boat T:.3 dh:c cu:h dk:car'],
+  t64:[6.4,3.4,.0,3.0,2.6,125,48,'pal:su ts:dm n:slope g:.18 T:.55 dh:l cu:r vt:1 sk dk:modern'],
+  t72ural:[6.95,3.6,-.02,3.2,2.7,125,48,'pal:su ts:dm n:slope g:.18 T:.58 dh:l cu:r vt:1 sk dk:modern x:fd,lg'],
+  t72b:[6.95,3.6,-.02,3.3,2.8,125,48,'pal:su ts:dm n:slope g:.18 T:.58 dh:l cu:r vt:1 sk dk:modern x:fd,lg'],
+  t80b:[7.0,3.6,-.02,3.2,2.7,125,48,'pal:su ts:dm n:slope g:.18 T:.58 dh:l cu:r vt:1 sk dk:modern x:fd'],
+  t80u:[7.0,3.6,-.02,3.3,2.8,125,48,'pal:su ts:dm n:slope g:.18 T:.58 dh:l cu:r vt:1 sk dk:modern x:fd']
 };
 // Variants that share a real twin's silhouette
 // Variants that share a real twin's silhouette (other nations are added later)
 const TD_ALIAS={};
 // Display names used by enemy waves / ally squads that differ from the roster names
 const TD_NAMES={
-  pzi:'pz1',pzii:'pz2',pziii:'pz3',pzivf1:'pz4f1',pzivh:'pz4',pziv:'pz4',panther:'panther',maus:'maus',stugiii:'stug3',stug:'stug3',marder:'marder3',jagdpanzeriv:'jpz4',jagdpanzere100:'jgpze100',tigeri:'tiger',tigerii:'tiger2',jagdtiger:'jpz6',hetzer:'hetzer',nashorn:'nashorn',ferdinand:'ferdinand',jagdpantherii:'jpanther2'
+  pzi:'pz1',pzii:'pz2',pziii:'pz3',pzivf1:'pz4f1',pzivh:'pz4',pziv:'pz4',panther:'panther',maus:'maus',stugiii:'stug3',stug:'stug3',marder:'marder3',jagdpanzeriv:'jpz4',jagdpanzere100:'jgpze100',tigeri:'tiger',tigerii:'tiger2',jagdtiger:'jpz6',hetzer:'hetzer',nashorn:'nashorn',ferdinand:'ferdinand',jagdpantherii:'jpanther2',t28proto:'t28proto'
 };
 
 // Normalise #abc shorthand to #aabbcc so the parsers below never yield NaN.
