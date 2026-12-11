@@ -6061,9 +6061,26 @@ function _tdCasemate(c,S,size,col,isPlayer){
 }
 
 // Full vehicle in the hull frame (+x forward). tRel = turret angle relative to the hull.
+// Small bolt-on details drawn over every hull: sprockets/idlers at the track ends, a steel sheen on the
+// tracks, headlights, tow shackles and tail lights. Skipped when the tank is too small on screen to see them.
+function _tdPolish(c,S,size){const k=S.k*size,L=S.L*k,hw=S.W*k/2,T=S.T*k;_polish(c,L/2,-L/2,hw-T/2,T,S.wh?hw*.86:hw-T*.92,!!S.wh);}
+// fr/re = front/rear x, ty = track centre line, T = track width, low = half-width of the hull body
+function _polish(c,fr,re,ty,T,low,wh){const L=fr-re;if(L<14)return;
+  c.save();
+  if(!wh){for(const s of [-1,1]){const y=s*ty;
+    c.strokeStyle='rgba(205,200,180,.22)';c.lineWidth=Math.max(.6,T*.08);c.beginPath();c.moveTo(re+T*.4,y+s*T*.38);c.lineTo(fr-T*.4,y+s*T*.38);c.stroke();
+    for(const x of [fr-T*.3,re+T*.3]){c.fillStyle='#2c2c25';c.beginPath();c.ellipse(x,y,T*.3,T*.42,0,0,7);c.fill();c.fillStyle='#77746a';c.beginPath();c.arc(x,y,T*.13,0,7);c.fill();}}}
+  const r=Math.max(.9,L*.022);
+  for(const s of [-1,1]){const y=s*low*.72;
+    const g=c.createRadialGradient(fr+r*.2,y,0,fr+r*.2,y,r*3.2);g.addColorStop(0,'rgba(255,246,205,.55)');g.addColorStop(1,'rgba(255,246,205,0)');
+    c.fillStyle=g;c.beginPath();c.arc(fr+r*.2,y,r*3.2,0,7);c.fill();
+    c.fillStyle='#fff4cc';c.beginPath();c.arc(fr-r*.3,y,r,0,7);c.fill();c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=.5;c.stroke();
+    c.fillStyle='#3d3c35';c.fillRect(fr-r*.4,s*low*.4-r*.6,r*1.8,r*1.2);c.fillRect(re-r*1.4,s*low*.4-r*.6,r*1.8,r*1.2);
+    c.fillStyle='rgba(255,60,40,.9)';c.fillRect(re-r*.2,s*low*.8-r*.5,r*.8,r);}
+  c.restore();}
 function _tdDraw(c,S,size,col,isPlayer,id,tRel,recoil){
   if(S.rv){c.save();c.rotate(Math.PI);}
-  _tdHull(c,S,size,col,isPlayer);
+  _tdHull(c,S,size,col,isPlayer);_tdPolish(c,S,size);
   if(S.rv)c.restore();
   if(S.cm){c.save();c.translate(-recoil,0);_tdCasemate(c,S,size,col,isPlayer);c.restore();return;}
   const k=S.k*size;
@@ -6214,6 +6231,7 @@ function drawTankFull(c,x,y,angle,tAngle,size,color,isPlayer,hpFrac,name,_sk,tan
   c.save();c.rotate(angle);
   _hull(c,size,color,p,isPlayer,tankId);
   if(p.sk) _skirts(c,size,color,p);
+  if(tankId!=='ratte'){const hl=size*p.hl,hw=size*p.hw,tk=hw*.28;_polish(c,hl*.52,-hl*.48,hw+tk*.35,tk,hw*.8,false);}
   c.restore();
 
   // Tank destroyers: casemate fixed to hull (no rotating turret)
