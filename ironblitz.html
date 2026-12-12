@@ -1140,19 +1140,19 @@ function ledgeH(M,x,z){let h=0;for(let i=0;i<4;i++){const cx=(hash2(i,M.seed,1)*
   h+=plateau(x,z,cx,cz,62+hash2(i,M.seed,3)*48,48+hash2(i,M.seed,4)*36,11+hash2(i,M.seed,5)*10)}
   return h}
 function waterDefs(M){const P={
-  mines:[[430,60,78,52,6.2],[-400,-140,60,44,4.8]],
-  sands:[[-460,40,90,56,3.2],[480,-80,70,48,3.6]],
-  winter:[[400,160,66,46,4.2],[-360,-200,58,40,3.8]],
-  pass:[[0,200,54,36,4],[0,-210,50,34,3.6]],
-  ruins:[[460,-60,72,48,4.4]],
-  jungle:[[-80,0,46,340,2.8],[400,120,58,42,4]],
-  harbor:[[520,0,70,280,3.4]],
-  canyon:[[0,40,36,220,3.2]],
-  castle:[[-420,160,64,46,4.6],[380,-180,56,40,3.8]],
-  sunset:[[-300,200,70,48,4.2]],
-  swamp:[[200,40,90,70,3.2],[-220,-80,80,60,2.8],[40,-240,60,46,3]],
-  arctic:[[300,180,80,56,3.4],[-340,-160,70,50,3]],
-  volcano:[[200,-40,64,48,4.4]]};
+  mines:[[430,60,78,52,3.1],[-400,-140,60,44,3.0]],
+  sands:[[-460,40,90,56,2.8],[480,-80,70,48,3.0]],
+  winter:[[400,160,66,46,3.0],[-360,-200,58,40,2.9]],
+  pass:[[0,200,54,36,3.0],[0,-210,50,34,2.8]],
+  ruins:[[460,-60,72,48,3.1]],
+  jungle:[[-80,0,46,340,2.6],[400,120,58,42,3.0]],
+  harbor:[[520,0,70,280,2.8]],
+  canyon:[[0,40,36,220,2.9]],
+  castle:[[-420,160,64,46,3.1],[380,-180,56,40,2.9]],
+  sunset:[[-300,200,70,48,3.0]],
+  swamp:[[200,40,90,70,2.7],[-220,-80,80,60,2.6],[40,-240,60,46,2.8]],
+  arctic:[[300,180,80,56,2.9],[-340,-160,70,50,2.8]],
+  volcano:[[200,-40,64,48,3.1]]};
   return (P[M.id]||[[400,0,70,50,4]]).map(a=>({x:a[0],z:a[1],rx:a[2],rz:a[3],deep:a[4],y:0}))}
 function shapeH(M,x,z){const id=M.theme||M.id,K=1.85;
   if(M.id==='mines')return 36*bell(x,z,0,0,80*K,62*K)-8*bell(x,z,-190*K,0,60*K,60*K);
@@ -1171,10 +1171,15 @@ function shapeH(M,x,z){const id=M.theme||M.id,K=1.85;
   return 0}
 function rawH(M,x,z){const s=M.seed;let h=(fbm(x/220+50,z/220+50,s,5)-.5)*2.15*M.hill+(fbm(x/70,z/70,s+5,3)-.5)*5;
   h+=shapeH(M,x,z)+ledgeH(M,x,z);
-  for(const b of M._water||[]){const e=((x-b.x)/b.rx)**2+((z-b.z)/b.rz)**2;if(e<1){const k=clamp(1-e,0,1);h-=b.deep*k*k*(3-2*k)}}
+  for(const b of M._water||[]){const e=((x-b.x)/b.rx)**2+((z-b.z)/b.rz)**2;if(e<1){const k=clamp(1-e,0,1);h-=Math.min(b.deep,3.2)*k*k*k}}
   for(const b of W.bases){const d=hypot(x-b[0],z-b[1]);const k=clamp((d-50)/80,0,1);h=lerp(h*.22,h,k)}
   for(const t of M._towns||[]){const d=hypot(x-t[0],z-t[1]);const k=clamp((d-t[2]*.8)/(t[2]*.6),0,1);h=lerp(t[3],h,k)}
   const e=max(abs(x),abs(z))-WS+90;if(e>0)h+=e*e*.008+e*.35;return h}
+function shapeWater(){const g=W.h,n=GN+1,maxD=3.15;
+  for(const b of W.water){let rim=0;for(let i=0;i<8;i++){const a=i/8*PI*2;rim+=groundH(b.x+cos(a)*b.rx*.96,b.z+sin(a)*b.rz*.96)}rim/=8;
+    for(let iz=0;iz<=GN;iz++)for(let ix=0;ix<=GN;ix++){const x=-WS+ix*GC,z=-WS+iz*GC;const e=((x-b.x)/b.rx)**2+((z-b.z)/b.rz)**2;if(e>=1)continue;
+      const k=1-e,target=rim-maxD*k*k*k,w=clamp((1-e)/.22,0,1),s=w*w*(3-2*w),idx=iz*n+ix;g[idx]=g[idx]*(1-s)+target*s;if(g[idx]<rim-3.35)g[idx]=rim-3.35}
+    b.y=rim-.12;b.deep=maxD}}
 function waterInfo(x,z){let depth=0,surf=0;for(const b of W.water){const e=((x-b.x)/b.rx)**2+((z-b.z)/b.rz)**2;if(e>=1)continue;const d=b.y-groundH(x,z);if(d>depth){depth=d;surf=b.y}}
   return {depth,surf,wet:depth>0.25,shallow:depth>0.25&&depth<1.45,deep:depth>=1.45}}
 function groundH(x,z){const g=W.h;const fx=clamp((x+WS)/GC,0,GN-1e-4),fz=clamp((z+WS)/GC,0,GN-1e-4);const ix=floor(fx),iz=floor(fz),u=fx-ix,v=fz-iz;
@@ -1192,7 +1197,8 @@ function buildWorld(M){W.map=M;const R=rng(M.seed*7919+1);W.obs=[];W.rocks=[];W.
   // town plateau height = the raw height at its centre without itself
   const towns=M._towns;M._towns=[];for(const t of towns)t[3]=rawH(M,t[0],t[1]);M._towns=towns;
   const h=new Float32Array((GN+1)*(GN+1));for(let iz=0;iz<=GN;iz++)for(let ix=0;ix<=GN;ix++)h[iz*(GN+1)+ix]=rawH(M,-WS+ix*GC,-WS+iz*GC);W.h=h;
-  W.water=M._water.map(b=>{const rim=groundH(b.x+b.rx*.98,b.z),center=groundH(b.x,b.z);if(center>rim-1.2)return null;return {x:b.x,z:b.z,rx:b.rx,rz:b.rz,deep:b.deep,y:rim-.1}}).filter(Boolean);
+  W.water=M._water.map(b=>({x:b.x,z:b.z,rx:b.rx,rz:b.rz,deep:Math.min(b.deep,3.2),y:0}));
+  shapeWater();
   // terrain mesh
   const mb=new MB();const G=M.ground;
   for(let iz=0;iz<GN;iz++)for(let ix=0;ix<GN;ix++){const x0=-WS+ix*GC,z0=-WS+iz*GC,x1=x0+GC,z1=z0+GC;
@@ -1285,7 +1291,7 @@ function stepWorld(t,dt){const ride=supportH(t).g;
   else t.y=ride;
   const w=waterInfo(t.x,t.z);
   if(w.shallow&&t.alive){t.vel*=Math.max(0,1-dt*.45);if(random()<dt*10)part([t.x,w.surf,t.z],[(random()-.5)*1.2,.8,(random()-.5)*1.2],.35,.5,[.6,.8,.9,.7],-1)}
-  if(w.deep&&t.alive){t.drown=t.drown==null?10:t.drown-dt;t.vel*=Math.max(0,1-dt*1.1);if(random()<dt*6)part([t.x,w.surf,t.z],[(random()-.5)*.6,.3,(random()-.5)*.6],.5,.7,[.4,.6,.75,.6],-.2);if(t.drown<=0)envKill(t,{who:'Deep water',how:'drowned',msg:'You drowned'})}
+  if(w.deep&&t.alive){t.drown=t.drown==null?5:t.drown-dt;t.vel*=Math.max(0,1-dt*.4);if(random()<dt*6)part([t.x,w.surf,t.z],[(random()-.5)*.6,.3,(random()-.5)*.6],.5,.7,[.4,.6,.75,.6],-.2);if(t.drown<=0)envKill(t,{who:'Deep water',how:'drowned',msg:'You drowned'})}
   else t.drown=null}
 function toLocal(M,p){const d=[p[0]-M[12],p[1]-M[13],p[2]-M[14]];return [d[0]*M[0]+d[1]*M[1]+d[2]*M[2],d[0]*M[4]+d[1]*M[5]+d[2]*M[6],d[0]*M[8]+d[1]*M[9]+d[2]*M[10]]}
 function dirLocal(M,d){return [d[0]*M[0]+d[1]*M[1]+d[2]*M[2],d[0]*M[4]+d[1]*M[5]+d[2]*M[6],d[0]*M[8]+d[1]*M[9]+d[2]*M[10]]}
@@ -1401,7 +1407,8 @@ function drive(t,dt){const s=t.s;const boost=t.nitroUntil>G.now?1.4:1;const vmax
   const grade=(groundH(t.x+f[0]*5,t.z+f[2]*5)-groundH(t.x-f[0]*4,t.z-f[2]*4))/9;
   const power=(s.c==='HT'?.58:s.c==='MT'?.46:s.c==='TD'?.38:.36)*(clamp(s.spd,20,70)/48)*(boost>1?1.25:1);
   let climb=1,stalled=false;
-  if(!t.air&&grade>.2){const need=6+max(0,grade-.2)*36;if(t.thr>0&&t.vel<need){stalled=true;t.vel=min(0,t.vel)-(grade-.18)*16*dt}else climb=clamp(1-(grade-.2)/(power+.5),.25,1)}
+  if(!t.air&&grade>.42){const need=(grade-.42)*28;if(t.thr>0&&t.vel<need){stalled=true;t.vel=min(0,t.vel)-(grade>.6?grade-.4:grade-.42)*(grade>.6?14:5)*dt}else climb=clamp(1-(grade-.42)*1.15,.4,1)}
+  else if(!t.air&&grade>.08)climb=clamp(1-grade*(1.05-power),.6,1);
   else if(!t.air&&grade<-.08)climb=clamp(1-grade*.35,1,1.3);
   if(!stalled){const tgt=t.thr>0?t.thr*vmax*climb:(t.thr<0?t.thr*vmax*.42:0);const acc=(t.thr===0?vmax*.9:vmax*.45)*(s.c==='HT'?.8:1)*(boost>1?1.65:1);t.vel+=clamp(tgt-t.vel,-acc*dt*1.6,acc*dt)}
   if(t.air)t.vel*=Math.max(0,1-dt*.15);
@@ -1711,7 +1718,7 @@ function drawHUD(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,VW,VH);if
   txt((p.rl>0?'Reloading '+p.rl.toFixed(1)+' s':'Loaded')+(gtxt?'  '+gtxt:''),L.cardX+12,L.cardY+62,'#ddd',14,'left');
   txt(Math.round(abs(p.vel)*3.6)+' km/h    dmg '+p.dmg,L.cardX+12,L.cardY+L.cardH-8,'#ddd',13,'left');
   ctx.restore();
-  if(p.alive&&p.drown!=null){ctx.fillStyle='rgba(6,20,32,.72)';ctx.fillRect(cx-170,cy-168,340,130);txt('DROWNING',cx,cy-120,'#7ec8ff',42,'center',true);txt(max(0,p.drown).toFixed(1)+' s',cx,cy-78,'#fff',28,'center',true);bar(cx-110,cy-64,220,12,p.drown/10,'#7ec8ff');txt('Get out of the deep water',cx,cy-42,'#d7f4ff',16)}
+  if(p.alive&&p.drown!=null){ctx.fillStyle='rgba(6,20,32,.72)';ctx.fillRect(cx-170,cy-168,340,130);txt('DROWNING',cx,cy-120,'#7ec8ff',42,'center',true);txt(max(0,p.drown).toFixed(1)+' s',cx,cy-78,'#fff',28,'center',true);bar(cx-110,cy-64,220,12,p.drown/5,'#7ec8ff');txt('Get out of the deep water',cx,cy-42,'#d7f4ff',16)}
   if(p.ammo){SHELL_ORDER.forEach((k,i)=>{const x=L.shellX+i*(L.shellW+L.shellGap),y=L.shellY,on=p.shell===k;ctx.fillStyle=on?'rgba(232,200,74,.92)':'rgba(10,12,8,.78)';ctx.fillRect(x,y,L.shellW,L.shellH);const fs=L.shellW<72?13:15;txt((i+1)+' '+SHELL[k].name,x+L.shellW/2,y+18,on?'#111':'#f4ecc8',fs,'center',true);txt(String(p.ammo[k]||0),x+L.shellW/2,y+36,on?'#111':'#e8c84a',fs-1,'center')});
     if(p.switchUntil>G.now){const f=1-(p.switchUntil-G.now)/1.5;bar(L.shellX,L.shellY-10,L.shells.w,6,f,'#e8c84a');txt('Switching shell',L.shellX+L.shells.w/2,L.shellY-14,'#ffd24a',12,'center')}}
   const ring=(x,y,label,sub,until,cdEnd,cdMax)=>{ctx.beginPath();ctx.arc(x,y,L.rr,0,PI*2);ctx.fillStyle='rgba(10,12,8,.62)';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#c8b56a';ctx.stroke();const left=max(0,cdEnd-G.now);if(left>0){ctx.beginPath();ctx.strokeStyle='#e8c84a';ctx.lineWidth=4;ctx.arc(x,y,L.rr,-PI/2,-PI/2+PI*2*(1-left/cdMax));ctx.stroke();ctx.lineWidth=1}txt(label,x,y+5,until>G.now?'#4cff5a':'#f4ecc8',16,'center',true);txt(sub,x,y+L.rr+14,'#f4ecc8',12,'center',true)};
