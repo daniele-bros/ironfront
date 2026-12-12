@@ -1130,39 +1130,69 @@ function applyGunIndex(t,gi){if(!t||!t.guns)return t;const g=t.guns[clamp(gi|0,0
 function specOf(t){return t?specWith(t,gunIdx(t.id),owned(t.id)?mountOf(t.id):stockMount()):t}
 function model(id,gi,mounts){if(gi==null)gi=gunIdx(id);if(!mounts)mounts=owned(id)?mountOf(id):stockMount();const k=id+'@'+gi+'@'+[mounts.gun|0,mounts.turret|0,mounts.tracks|0,mounts.engine|0,mounts.hull|0].join(',');return MODELS[k]||(MODELS[k]=buildTank(specWith(TANK[id],gi,mounts)))}
 /* ===== world: heightfield terrain, obstacles, bases ===== */
-const WS=400,GN=128,GC=WS*2/GN;// half-size m, grid cells, cell size
-const W={map:null,h:null,mesh:null,stat:null,obs:[],rocks:[],bushes:[],trees:[],bases:[[0,-330],[0,330]],baseR:30};
+const WS=760,GN=152,GC=WS*2/GN;// half-size m, grid cells, cell size. About 1.9× the old map, ~3.6× the area.
+const W={map:null,h:null,mesh:null,stat:null,obs:[],rocks:[],bushes:[],trees:[],bases:[[0,-620],[0,620]],baseR:34,water:[]};
 function bell(x,z,cx,cz,sx,sz){return Math.exp(-(x-cx)*(x-cx)/(2*sx*sx)-(z-cz)*(z-cz)/(2*sz*sz))}
-function shapeH(M,x,z){const id=M.theme||M.id;
-  if(M.id==='mines')return 30*Math.exp(-(x*x+(z*1.3)*(z*1.3))/(2*80*80))-6*Math.exp(-((x+190)*(x+190)+z*z)/(2*60*60));
-  if(M.id==='sands')return 10*sin(x/55+z/90)*(abs(x)>130?1:.2);
-  if(M.id==='winter')return 24*Math.exp(-((x-150)*(x-150)+(z-30)*(z-30))/(2*70*70))-5*Math.exp(-((x+150)*(x+150)+(z+20)*(z+20))/(2*90*90));
-  if(id==='pass')return 16*bell(x,z,155,0,46,240)+16*bell(x,z,-155,0,46,240)-5*bell(x,z,0,0,60,260);
-  if(id==='ruins')return 3*bell(x,z,-90,20,90,80);
-  if(id==='jungle')return -3*bell(x,z,-75,0,30,280)+4*bell(x,z,170,70,48,40);
-  if(id==='harbor')return -1.4*bell(x,z,310,0,36,220);
-  if(id==='canyon')return 13*bell(x,z,120,0,52,280)+13*bell(x,z,-120,0,52,280);
-  if(id==='castle')return 8*bell(x,z,110,8,58,58);
-  if(id==='sunset')return 10*bell(x,z,-48,0,60,300);
-  if(id==='swamp')return -2*bell(x,z,155,90,42,32)-2*bell(x,z,-165,-55,38,30)-1.4*bell(x,z,30,-150,34,26);
-  if(id==='arctic')return 4.5*Math.sin(x/52)*Math.cos(z/190);
-  if(id==='volcano')return 30*bell(x,z,-310,80,82,82);
+function plateau(x,z,cx,cz,rx,rz,ht){const e=hypot((x-cx)/rx,(z-cz)/rz);const t=clamp((1.04-e)/.13,0,1);const s=t*t*(3-2*t);return ht*s}
+function ledgeH(M,x,z){let h=0;for(let i=0;i<4;i++){const cx=(hash2(i,M.seed,1)*2-1)*(WS-200),cz=(hash2(i,M.seed,2)*2-1)*(WS-240);
+  if(hypot(cx,cz-620)<170||hypot(cx,cz+620)<170)continue;
+  let wet=false;for(const w of M._water||[])if(hypot(cx-w.x,cz-w.z)<Math.max(w.rx,w.rz)+40)wet=true;if(wet)continue;
+  h+=plateau(x,z,cx,cz,62+hash2(i,M.seed,3)*48,48+hash2(i,M.seed,4)*36,11+hash2(i,M.seed,5)*10)}
+  return h}
+function waterDefs(M){const P={
+  mines:[[430,60,78,52,6.2],[-400,-140,60,44,4.8]],
+  sands:[[-460,40,90,56,3.2],[480,-80,70,48,3.6]],
+  winter:[[400,160,66,46,4.2],[-360,-200,58,40,3.8]],
+  pass:[[0,200,54,36,4],[0,-210,50,34,3.6]],
+  ruins:[[460,-60,72,48,4.4]],
+  jungle:[[-80,0,46,340,2.8],[400,120,58,42,4]],
+  harbor:[[520,0,70,280,3.4]],
+  canyon:[[0,40,36,220,3.2]],
+  castle:[[-420,160,64,46,4.6],[380,-180,56,40,3.8]],
+  sunset:[[-300,200,70,48,4.2]],
+  swamp:[[200,40,90,70,3.2],[-220,-80,80,60,2.8],[40,-240,60,46,3]],
+  arctic:[[300,180,80,56,3.4],[-340,-160,70,50,3]],
+  volcano:[[200,-40,64,48,4.4]]};
+  return (P[M.id]||[[400,0,70,50,4]]).map(a=>({x:a[0],z:a[1],rx:a[2],rz:a[3],deep:a[4],y:0}))}
+function shapeH(M,x,z){const id=M.theme||M.id,K=1.85;
+  if(M.id==='mines')return 36*bell(x,z,0,0,80*K,62*K)-8*bell(x,z,-190*K,0,60*K,60*K);
+  if(M.id==='sands')return 14*sin(x/(55*K)+z/(90*K))*(abs(x)>130*K?1:.25);
+  if(M.id==='winter')return 28*bell(x,z,150*K,30*K,70*K,70*K)-6*bell(x,z,-150*K,-20*K,90*K,90*K);
+  if(id==='pass')return 22*bell(x,z,155*K,0,46*K,240*K)+22*bell(x,z,-155*K,0,46*K,240*K)-6*bell(x,z,0,0,60*K,260*K);
+  if(id==='ruins')return 5*bell(x,z,-90*K,20*K,90*K,80*K);
+  if(id==='jungle')return -4*bell(x,z,-75*K,0,30*K,280*K)+6*bell(x,z,170*K,70*K,48*K,40*K);
+  if(id==='harbor')return -2.2*bell(x,z,310*K,0,36*K,220*K);
+  if(id==='canyon')return 18*bell(x,z,120*K,0,52*K,280*K)+18*bell(x,z,-120*K,0,52*K,280*K);
+  if(id==='castle')return 12*bell(x,z,110*K,8*K,58*K,58*K);
+  if(id==='sunset')return 14*bell(x,z,-48*K,0,60*K,300*K);
+  if(id==='swamp')return -2.4*bell(x,z,155*K,90*K,42*K,32*K)-2.4*bell(x,z,-165*K,-55*K,38*K,30*K)-1.6*bell(x,z,30*K,-150*K,34*K,26*K);
+  if(id==='arctic')return 7*Math.sin(x/(52*K))*Math.cos(z/(190*K));
+  if(id==='volcano')return 38*bell(x,z,-310*K,80*K,82*K,82*K);
   return 0}
-function rawH(M,x,z){const s=M.seed;let h=(fbm(x/170+50,z/170+50,s,5)-.5)*2*M.hill+(fbm(x/60,z/60,s+5,3)-.5)*4;
-  h+=shapeH(M,x,z);
-  for(const b of W.bases){const d=hypot(x-b[0],z-b[1]);const k=clamp((d-45)/70,0,1);h=lerp(h*.25,h,k)}
+function rawH(M,x,z){const s=M.seed;let h=(fbm(x/220+50,z/220+50,s,5)-.5)*2.15*M.hill+(fbm(x/70,z/70,s+5,3)-.5)*5;
+  h+=shapeH(M,x,z)+ledgeH(M,x,z);
+  for(const b of M._water||[]){const e=((x-b.x)/b.rx)**2+((z-b.z)/b.rz)**2;if(e<1){const k=clamp(1-e,0,1);h-=b.deep*k*k*(3-2*k)}}
+  for(const b of W.bases){const d=hypot(x-b[0],z-b[1]);const k=clamp((d-50)/80,0,1);h=lerp(h*.22,h,k)}
   for(const t of M._towns||[]){const d=hypot(x-t[0],z-t[1]);const k=clamp((d-t[2]*.8)/(t[2]*.6),0,1);h=lerp(t[3],h,k)}
-  const e=max(abs(x),abs(z))-WS+70;if(e>0)h+=e*e*.012+e*.4;return h}
+  const e=max(abs(x),abs(z))-WS+90;if(e>0)h+=e*e*.008+e*.35;return h}
+function waterInfo(x,z){let depth=0,surf=0;for(const b of W.water){const e=((x-b.x)/b.rx)**2+((z-b.z)/b.rz)**2;if(e>=1)continue;const d=b.y-groundH(x,z);if(d>depth){depth=d;surf=b.y}}
+  return {depth,surf,wet:depth>0.25,shallow:depth>0.25&&depth<1.45,deep:depth>=1.45}}
 function groundH(x,z){const g=W.h;const fx=clamp((x+WS)/GC,0,GN-1e-4),fz=clamp((z+WS)/GC,0,GN-1e-4);const ix=floor(fx),iz=floor(fz),u=fx-ix,v=fz-iz;
   const a=g[iz*(GN+1)+ix],b=g[iz*(GN+1)+ix+1],c=g[(iz+1)*(GN+1)+ix],d=g[(iz+1)*(GN+1)+ix+1];
   return u+v<1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v)}// matches the triangle split of the mesh
 function groundN(x,z){const e=1.5;return vnorm([groundH(x-e,z)-groundH(x+e,z),2*e,groundH(x,z-e)-groundH(x,z+e)])}
-function buildWorld(M){W.map=M;const R=rng(M.seed*7919+1);W.obs=[];W.rocks=[];W.bushes=[];W.trees=[];
-  M._towns=M.towns?M.towns.map(t=>[t[0],t[1],t[2],0]):M.id==='sands'?[[0,20,95,0]]:M.id==='winter'?[[-120,40,70,0],[160,-120,45,0]]:[[150,90,55,0],[-160,-140,45,0]];
+function buildWorld(M){W.map=M;const R=rng(M.seed*7919+1);W.obs=[];W.rocks=[];W.bushes=[];W.trees=[];W.water=[];
+  const grow=t=>[t[0]*1.75,t[1]*1.75,t[2]*1.45,0];
+  if(M.towns)M._towns=M.towns.map(grow);
+  else if(M.id==='sands')M._towns=[[0,36,140,0]];
+  else if(M.id==='winter')M._towns=[[-210,70,100,0],[280,-210,70,0]];
+  else M._towns=[[260,160,80,0],[-280,-240,70,0]];
+  M._water=waterDefs(M);
   for(const t of M._towns){M._towns.indexOf(t);t[3]=0}
   // town plateau height = the raw height at its centre without itself
   const towns=M._towns;M._towns=[];for(const t of towns)t[3]=rawH(M,t[0],t[1]);M._towns=towns;
   const h=new Float32Array((GN+1)*(GN+1));for(let iz=0;iz<=GN;iz++)for(let ix=0;ix<=GN;ix++)h[iz*(GN+1)+ix]=rawH(M,-WS+ix*GC,-WS+iz*GC);W.h=h;
+  W.water=M._water.map(b=>{const rim=groundH(b.x+b.rx*.98,b.z),center=groundH(b.x,b.z);if(center>rim-1.2)return null;return {x:b.x,z:b.z,rx:b.rx,rz:b.rz,deep:b.deep,y:rim-.1}}).filter(Boolean);
   // terrain mesh
   const mb=new MB();const G=M.ground;
   for(let iz=0;iz<GN;iz++)for(let ix=0;ix<GN;ix++){const x0=-WS+ix*GC,z0=-WS+iz*GC,x1=x0+GC,z1=z0+GC;
@@ -1171,16 +1201,17 @@ function buildWorld(M){W.map=M;const R=rng(M.seed*7919+1);W.obs=[];W.rocks=[];W.
     const slope=(a,b,c)=>{const nn=vnorm(vcross(vsub(b,a),vsub(c,a)));return abs(nn[1])};
     const t1=[p00,p01,p10],t2=[p11,p10,p01];
     for(const t of [t1,t2]){const s=slope(...t);const cen=vmul(vadd(vadd(t[0],t[1]),t[2]),1/3);let c=col(cen);if(s<.8){const k=clamp((.8-s)*4,0,1);c=[lerp(c[0],M.rock[0],k),lerp(c[1],M.rock[1],k),lerp(c[2],M.rock[2],k)]}
-      if(M.theme==='harbor'&&cen[0]>240){const k=clamp((cen[0]-240)/90,0,1);c=[lerp(c[0],.12,k),lerp(c[1],.28,k),lerp(c[2],.4,k)]}
+      if(M.theme==='harbor'&&cen[0]>420){const k=clamp((cen[0]-420)/120,0,1);c=[lerp(c[0],.12,k),lerp(c[1],.28,k),lerp(c[2],.4,k)]}
+      {const w=waterInfo(cen[0],cen[2]);if(w.wet){const shore=w.depth<1.45;const wc=shore?[.55,.78,.82]:[.1,.26,.4];const k=shore?.62:.88;c=[lerp(c[0],wc[0],k),lerp(c[1],wc[1],k),lerp(c[2],wc[2],k)]}}
       if(M.theme==='volcano'&&hash2(floor(cen[0]/14),floor(cen[2]/14),M.seed)>.9)c=[lerp(c[0],.62,.7),lerp(c[1],.14,.75),lerp(c[2],.05,.85)]
       for(const b of W.bases){const d=hypot(cen[0]-b[0],cen[2]-b[1]);if(abs(d-W.baseR)<2.2)c=[c[0]*.75+.2,c[1]*.75+.2,c[2]*.75+.2]}
       mb.tri(t[0],t[1],t[2],c,[cen[0],cen[1]-5,cen[2]])}}
   // far skirt so the horizon is not a cliff
-  const F=1600;mb.quad([-F,-3,-F],[F,-3,-F],[F,-3,F],[-F,-3,F],[G[2][0]*.85,G[2][1]*.85,G[2][2]*.85],[0,-10,0]);
+  const F=2600;mb.quad([-F,-3,-F],[F,-3,-F],[F,-3,F],[-F,-3,F],[G[2][0]*.85,G[2][1]*.85,G[2][2]*.85],[0,-10,0]);
   W.mesh=upload(mb);
   // obstacles
   const sm=new MB();sm.sub=1;const free=(x,z,r)=>{if(max(abs(x),abs(z))>WS-80)return false;for(const b of W.bases)if(hypot(x-b[0],z-b[1])<W.baseR+25)return false;
-    for(const lx of [-200,0,200])if(abs(x-lx)<28&&abs(z)<310)return false;
+    for(const lx of [-400,0,400])if(abs(x-lx)<34&&abs(z)<WS*.72)return false;
     for(const o of W.obs)if(hypot(x-o.x,z-o.z)<r+max(o.hw,o.hd)+6)return false;for(const o of W.rocks)if(hypot(x-o.x,z-o.z)<r+o.r+5)return false;return true};
   const put=(x,z,yaw,hw,hd,hh,col)=>{if(!free(x,z,max(hw,hd)))return false;const y=groundH(x,z)-.45;W.obs.push({x,z,yaw,hw,hd,h:hh,y});sm.box(-hw,0,-hd,hw,hh,hd,col,m4yp(yaw,0,[x,y,z]));return true};
   const theme=M.theme||M.id;
@@ -1196,7 +1227,7 @@ function buildWorld(M){W.map=M;const R=rng(M.seed*7919+1);W.obs=[];W.rocks=[];W.
   if(theme==='pass'){put(90,0,0,8,2.2,5,[.55,.56,.58]);put(-95,40,.2,7,2,4.5,[.5,.52,.54])}
   const pal=theme==='sand'||theme==='canyon'?{wall:[[.86,.8,.66],[.78,.7,.56]],roof:null}:theme==='snow'||theme==='arctic'?{wall:[[.62,.66,.7],[.74,.76,.78]],roof:[.92,.94,.97]}:theme==='ruins'?{wall:[[.48,.44,.4],[.38,.34,.32]],roof:[.32,.2,.16]}:theme==='jungle'?{wall:[[.5,.42,.28],[.36,.32,.22]],roof:[.22,.36,.18]}:theme==='harbor'?{wall:[[.5,.48,.44],[.32,.38,.46]],roof:[.28,.3,.34]}:theme==='castle'?{wall:[[.6,.58,.54],[.48,.46,.44]],roof:[.4,.2,.16]}:theme==='sunset'?{wall:[[.62,.38,.26],[.5,.3,.22]],roof:[.42,.2,.14]}:theme==='swamp'?{wall:[[.38,.36,.28],[.3,.32,.24]],roof:[.24,.28,.2]}:theme==='volcano'?{wall:[[.28,.22,.2],[.4,.18,.14]],roof:[.16,.12,.12]}:{wall:[[.62,.56,.48],[.6,.36,.28]],roof:[.5,.26,.2]};
   const hc=pal.wall,roof=pal.roof;
-  let tries=0;for(const t of towns){const n=floor(M.houses/towns.length);let made=0;while(made<n&&tries++<4000){const a=R()*2*PI,d=R()*t[2]*.95;const x=t[0]+cos(a)*d,z=t[1]+sin(a)*d;
+  let tries=0;for(const t of towns){const n=floor(M.houses*1.45/towns.length)+2;let made=0;while(made<n&&tries++<5000){const a=R()*2*PI,d=R()*t[2]*.95;const x=t[0]+cos(a)*d,z=t[1]+sin(a)*d;
       const hw=4+R()*4,hd=4+R()*5;if(!free(x,z,max(hw,hd)))continue;const yaw=floor(R()*4)*PI/2+(R()-.5)*.2;const y=groundH(x,z)-.5;const hh=(M.id==='sands'?3.5:4)+R()*(M.id==='sands'?5:3);
       W.obs.push({x,z,yaw,hw,hd,h:hh,y});made++;
       const Mx=m4yp(yaw,0,[x,y,z]);const c=hc[floor(R()*hc.length)];sm.box(-hw,0,-hd,hw,hh,hd,c,Mx);sm.box(-.55,0,hd-.06,.55,hh*.42,hd+.1,[c[0]*.45,c[1]*.4,c[2]*.35],Mx);sm.box(-.35,hh,-.35,.35,hh+1.1+.6*R(),.35,[c[0]*.7,c[1]*.65,c[2]*.6],Mx);
@@ -1214,11 +1245,19 @@ function buildWorld(M){W.map=M;const R=rng(M.seed*7919+1);W.obs=[];W.rocks=[];W.
     if(theme==='sand'||theme==='canyon'){sm.sphere([x,y+hh*.45,z],2.2,4,tc,.6)}
     else if(theme==='snow'||theme==='arctic'||theme==='swamp'||R()<.5){for(let k=0;k<3;k++)sm.cylY(x,z,y+hh*(.25+k*.22),y+hh*(.6+k*.2),hh*(.28-k*.07),.05,8,k===2&&(theme==='snow'||theme==='arctic')?[.85,.88,.9]:tc)}
     else{sm.sphere([x,y+hh*.6,z],hh*.3,5,[tc[0]*1.3,tc[1]*1.2,tc[2]*1.2],.9);sm.sphere([x+1,y+hh*.45,z+.6],hh*.22,4,tc,.9)}}
-  tries=0;while(W.bushes.length<M.bushes&&tries++<6000){const x=(R()*2-1)*(WS-80),z=(R()*2-1)*(WS-80);if(!free(x,z,1))continue;const y=groundH(x,z),r=1.6+R()*1.6;W.bushes.push({x,z,r:r+1.5});
-    const bc=theme==='snow'||theme==='arctic'?[.35,.42,.34]:theme==='sand'||theme==='canyon'?[.5,.48,.26]:theme==='jungle'?[.12,.4,.14]:theme==='swamp'?[.2,.32,.16]:theme==='volcano'?[.32,.16,.1]:[.26,.42,.18];for(let k=0;k<3;k++)sm.sphere([x+(R()-.5)*r,y+r*.5,z+(R()-.5)*r],r*(.6+R()*.3),4,[bc[0]*(.85+R()*.3),bc[1]*(.85+R()*.3),bc[2]],.75)}
+  // extra cover: walls, a barn and a bunker on every map, clear of the bases
+  for(const [x,z,yaw] of [[-240,160,.2],[280,-190,1.1],[-160,-280,.4],[200,220,-.3]]){
+    put(x,z,yaw,12,.65,3.1,pal.wall[0]);put(x+14,z+6,yaw+1.2,8,.55,2.6,pal.wall[1]||pal.wall[0]);
+    put(x-18,z+10,yaw,5.5,7,5.2,pal.wall[0]);
+  }
+  tries=0;const bushN=Math.round((M.bushes||40)*1.7);while(W.bushes.length<bushN&&tries++<8000){const x=(R()*2-1)*(WS-90),z=(R()*2-1)*(WS-90);if(!free(x,z,1.2))continue;const y=groundH(x,z),r=2.6+R()*2.4;W.bushes.push({x,z,r:r+1.2});
+    const bc=theme==='snow'||theme==='arctic'?[.22,.32,.24]:theme==='sand'||theme==='canyon'?[.32,.34,.16]:theme==='jungle'?[.06,.28,.08]:theme==='swamp'?[.12,.22,.1]:theme==='volcano'?[.22,.12,.08]:[.12,.28,.1];
+    for(let k=0;k<7;k++){const ox=(k===0?0:(R()-.5)*r*.7),oz=(k===0?0:(R()-.5)*r*.7),oy=r*(.35+ (k%3)*.12);sm.sphere([x+ox,y+oy,z+oz],r*(k===0?.95:.55+R()*.25),5,[bc[0]*(.75+R()*.2),bc[1]*(.75+R()*.2),bc[2]*(.7+R()*.15)],.2)}}
   // base flags
   for(let i=0;i<2;i++){const b=W.bases[i],y=groundH(b[0],b[1]);sm.cylY(b[0],b[1],y,y+12,.12,.1,6,[.7,.7,.7]);const fc=i===0?[.2,.75,.25]:[.85,.2,.18];sm.box(b[0],y+9.5,b[1]-.02,b[0]+3.2,y+11.8,b[1]+.02,fc);
     for(let k=0;k<16;k++){const a=k/16*2*PI;const x=b[0]+cos(a)*W.baseR,z=b[1]+sin(a)*W.baseR,yy=groundH(x,z);sm.cylY(x,z,yy-.2,yy+1.4,.15,.15,5,fc)}}
+  for(const b of W.water){const n=18;for(let i=0;i<n;i++){const a0=i/n*2*PI,a1=(i+1)/n*2*PI;
+    sm.tri([b.x,b.y,b.z],[b.x+cos(a0)*b.rx,b.y,b.z+sin(a0)*b.rz],[b.x+cos(a1)*b.rx,b.y,b.z+sin(a1)*b.rz],[.16,.38,.52],[b.x,b.y-2,b.z])}}
   W.stat=upload(sm)}
 /* ===== battle state ===== */
 const G={state:'garage',tanks:[],shells:[],parts:[],nums:[],feed:[],msgs:[],time:0,limit:420,cap:[0,0],result:null,player:null,now:0,spotT:0,shake:0};
@@ -1227,12 +1266,27 @@ let save=null;bootSave();
 function saveNow(){try{localStorage.setItem('iblitz_v1',JSON.stringify(save))}catch(e){}}
 /* ---- tanks ---- */
 function makeTank(id,team,name,isPlayer,opt){opt=opt||{};const mounts=opt.mounts||(isPlayer?mountOf(id):stockMount());const gi=opt.gun==null?(isPlayer?gunIdx(id):0):opt.gun|0;const s=specWith(TANK[id],gi,mounts),md=model(id,gi,mounts);const quiet=!!(isPlayer||opt.human||opt.remote);return {id,s,md,i:md.info,team,name,isPlayer:!!isPlayer,netHuman:!!opt.human,gunI:gi,mounts,x:0,z:0,y:0,yaw:0,ty:0,gp:0,vel:0,hp:s.hp,maxhp:s.hp,alive:true,rl:1+random()*2,rlMax:s.rl,mag:s.clip||0,burstLeft:0,bloom:3,
-  M:ID,Mt:ID,Mg:ID,thr:0,str:0,aim:null,seen:[0,0],fired:-99,dmg:0,kills:0,hits:0,rec:0,flash:0,shell:s.he?'he':'ap',ammo:isPlayer?{ap:36,apcr:10,heat:8,he:12}:null,switchUntil:0,adrenUntil:0,adrenCd:0,nitroUntil:0,nitroCd:0,ai:quiet?null:{t:0,stuck:0,rev:0,wp:0,lane:0,target:null,react:0,off:[0,0,0],holdYaw:null},lastHitBy:null,spotN:0,yawRate:0,turnRate:0}}
+  M:ID,Mt:ID,Mg:ID,thr:0,str:0,aim:null,seen:[0,0],fired:-99,dmg:0,kills:0,hits:0,rec:0,flash:0,shell:s.he?'he':'ap',ammo:isPlayer?{ap:36,apcr:10,heat:8,he:12}:null,switchUntil:0,adrenUntil:0,adrenCd:0,nitroUntil:0,nitroCd:0,ai:quiet?null:{t:0,stuck:0,rev:0,wp:0,lane:0,target:null,react:0,off:[0,0,0],holdYaw:null},lastHitBy:null,spotN:0,yawRate:0,turnRate:0,air:false,vy:0,drown:null,fallFrom:0}}
 function tankRadius(t){return (t.i.L+t.i.W)*.27}
-function updateMatrices(t){const L=t.i.L,W=t.i.W,f0=[sin(t.yaw),0,cos(t.yaw)],r0=[-cos(t.yaw),0,sin(t.yaw)];
-  const hF=groundH(t.x+f0[0]*L*.45,t.z+f0[2]*L*.45),hB=groundH(t.x-f0[0]*L*.45,t.z-f0[2]*L*.45),hR=groundH(t.x+r0[0]*W*.45,t.z+r0[2]*W*.45),hL=groundH(t.x-r0[0]*W*.45,t.z-r0[2]*W*.45);
-  t.y=max((hF+hB+hR+hL)/4,groundH(t.x,t.z)-.2);const f=vnorm([f0[0]*L*.9,hF-hB,f0[2]*L*.9]);let r=vnorm([r0[0]*W*.9,hR-hL,r0[2]*W*.9]);const u=vnorm(vcross(r,f));r=vnorm(vcross(f,u));
+function supportH(t){const L=t.i.L,Ww=t.i.W,f0=[sin(t.yaw),0,cos(t.yaw)],r0=[-cos(t.yaw),0,sin(t.yaw)];
+  const hF=groundH(t.x+f0[0]*L*.45,t.z+f0[2]*L*.45),hB=groundH(t.x-f0[0]*L*.45,t.z-f0[2]*L*.45),hR=groundH(t.x+r0[0]*Ww*.45,t.z+r0[2]*Ww*.45),hL=groundH(t.x-r0[0]*Ww*.45,t.z-r0[2]*Ww*.45);
+  const avg=(hF+hB+hR+hL)/4;return {hF,hB,hR,hL,g:max(avg,groundH(t.x,t.z)-.2)}}
+function updateMatrices(t){const L=t.i.L,Ww=t.i.W,f0=[sin(t.yaw),0,cos(t.yaw)],r0=[-cos(t.yaw),0,sin(t.yaw)];
+  const s=supportH(t);let f,r,u;
+  if(t.air){f=vnorm([f0[0],0,f0[2]]);r=vnorm([r0[0],0,r0[2]]);u=[0,1,0]}
+  else{t.y=s.g;f=vnorm([f0[0]*L*.9,s.hF-s.hB,f0[2]*L*.9]);r=vnorm([r0[0]*Ww*.9,s.hR-s.hL,r0[2]*Ww*.9]);u=vnorm(vcross(r,f));r=vnorm(vcross(f,u))}
   t.M=m4basis(r,u,f,[t.x,t.y,t.z]);t.Mt=m4mul(t.M,m4yp(-t.ty,0,[0,t.i.ty,t.i.tz]));t.Mg=m4mul(t.Mt,m4yp(0,t.gp,[t.i.gp[0],t.i.gp[1],t.i.gp[2]-t.rec]))}
+function envKill(t,why){if(!t.alive)return;t.hp=0;t.alive=false;t.burn=1;t.drown=null;t.air=false;boom(vadd([t.x,t.y,t.z],[0,t.i.H*.6,0]),true);feed({name:why.who,s:{n:why.how},team:2},t);if(t===G.player){msg(why.msg,'#f55');G.shake=.55}}
+function hurtFall(t,drop,impact){const dmg=min(t.hp,Math.round((drop-2.4)*24+max(0,impact-8)*2.5));if(dmg<=0)return;t.hp-=dmg;t.flash=.35;num([t.x,t.y+t.i.H+1,t.z],'-'+dmg,'#ffb03a',true);
+  if(t===G.player){G.shake=.4;msg('Fall! -'+dmg+' HP','#ffb03a')}if(t.hp<=0)envKill(t,{who:'The cliff',how:'fall',msg:'You fell to your death'})}
+function stepWorld(t,dt){const ride=supportH(t).g;
+  if(!t.air&&t.y-ride>.45){t.air=true;t.vy=min(0,t.vy||0);t.fallFrom=t.y}
+  if(t.air){t.vy-=22*dt;t.y+=t.vy*dt;if(t.y<=ride){const drop=(t.fallFrom||t.y)-ride,impact=max(0,-(t.vy||0));t.y=ride;t.air=false;t.vy=0;if(t.alive&&drop>2.4)hurtFall(t,drop,impact);if(t.alive){for(let k=0;k<8;k++)part([t.x,t.y+.2,t.z],[(random()-.5)*3,.4,(random()-.5)*3],.4,.6,[.45,.4,.32,.5],-2)}}}
+  else t.y=ride;
+  const w=waterInfo(t.x,t.z);
+  if(w.shallow&&t.alive){t.vel*=Math.max(0,1-dt*.45);if(random()<dt*10)part([t.x,w.surf,t.z],[(random()-.5)*1.2,.8,(random()-.5)*1.2],.35,.5,[.6,.8,.9,.7],-1)}
+  if(w.deep&&t.alive){t.drown=t.drown==null?10:t.drown-dt;t.vel*=Math.max(0,1-dt*1.1);if(random()<dt*6)part([t.x,w.surf,t.z],[(random()-.5)*.6,.3,(random()-.5)*.6],.5,.7,[.4,.6,.75,.6],-.2);if(t.drown<=0)envKill(t,{who:'Deep water',how:'drowned',msg:'You drowned'})}
+  else t.drown=null}
 function toLocal(M,p){const d=[p[0]-M[12],p[1]-M[13],p[2]-M[14]];return [d[0]*M[0]+d[1]*M[1]+d[2]*M[2],d[0]*M[4]+d[1]*M[5]+d[2]*M[6],d[0]*M[8]+d[1]*M[9]+d[2]*M[10]]}
 function dirLocal(M,d){return [d[0]*M[0]+d[1]*M[1]+d[2]*M[2],d[0]*M[4]+d[1]*M[5]+d[2]*M[6],d[0]*M[8]+d[1]*M[9]+d[2]*M[10]]}
 function rayBox(o,d,mn,mx,tmax){let t0=0,t1=tmax,ax=-1,sg=0;for(let k=0;k<3;k++){if(abs(d[k])<1e-9){if(o[k]<mn[k]||o[k]>mx[k])return null;continue}
@@ -1344,11 +1398,16 @@ function updShells(dt){for(let i=G.shells.length-1;i>=0;i--){const s=G.shells[i]
     s.p=vadd(s.p,seg);s.v=nv;if(s.life<=0||abs(s.p[0])>WS+200||abs(s.p[2])>WS+200)G.shells.splice(i,1)}}
 /* ---- driving ---- */
 function drive(t,dt){const s=t.s;const boost=t.nitroUntil>G.now?1.4:1;const vmax=s.spd/3.6*boost,vrev=-vmax*.42;const f=[sin(t.yaw),0,cos(t.yaw)];
-  const slope=(groundH(t.x+f[0]*3,t.z+f[2]*3)-groundH(t.x-f[0]*3,t.z-f[2]*3))/6;const tgt=t.thr>0?t.thr*vmax*clamp(1-slope*1.8,.25,1.15):t.thr*vmax*.42;
-  const acc=(t.thr===0?vmax*.9:vmax*.45)*(s.c==='HT'?.8:1)*(boost>1?1.65:1);t.vel+=clamp(tgt-t.vel,-acc*dt*1.6,acc*dt);
+  const grade=(groundH(t.x+f[0]*5,t.z+f[2]*5)-groundH(t.x-f[0]*4,t.z-f[2]*4))/9;
+  const power=(s.c==='HT'?.58:s.c==='MT'?.46:s.c==='TD'?.38:.36)*(clamp(s.spd,20,70)/48)*(boost>1?1.25:1);
+  let climb=1,stalled=false;
+  if(!t.air&&grade>.2){const need=6+max(0,grade-.2)*36;if(t.thr>0&&t.vel<need){stalled=true;t.vel=min(0,t.vel)-(grade-.18)*16*dt}else climb=clamp(1-(grade-.2)/(power+.5),.25,1)}
+  else if(!t.air&&grade<-.08)climb=clamp(1-grade*.35,1,1.3);
+  if(!stalled){const tgt=t.thr>0?t.thr*vmax*climb:(t.thr<0?t.thr*vmax*.42:0);const acc=(t.thr===0?vmax*.9:vmax*.45)*(s.c==='HT'?.8:1)*(boost>1?1.65:1);t.vel+=clamp(tgt-t.vel,-acc*dt*1.6,acc*dt)}
+  if(t.air)t.vel*=Math.max(0,1-dt*.15);
   const yr=t.str*s.ht*PI/180*(1-abs(t.vel)/vmax*.3);t.yaw+=yr*dt;t.yawRate=abs(yr);
   const halfTrk=(t.i.W||3)*.42;t.phL=(t.phL||0)+(t.vel+yr*halfTrk)*dt;t.phR=(t.phR||0)+(t.vel-yr*halfTrk)*dt;
-  t.x+=f[0]*t.vel*dt;t.z+=f[2]*t.vel*dt;if(t.alive&&abs(t.vel)>3&&random()<dt*7)part([t.x-f[0]*t.i.L*.4,t.y+.15,t.z-f[2]*t.i.L*.4],[(random()-.5)*.6,.35,(random()-.5)*.6],.7,1.3,[.5,.46,.36,.28],-.15);collide(t)}
+  t.x+=f[0]*t.vel*dt;t.z+=f[2]*t.vel*dt;if(t.alive&&abs(t.vel)>3&&!t.air&&random()<dt*7)part([t.x-f[0]*t.i.L*.4,t.y+.15,t.z-f[2]*t.i.L*.4],[(random()-.5)*.6,.35,(random()-.5)*.6],.7,1.3,[.5,.46,.36,.28],-.15);collide(t);stepWorld(t,dt)}
 function collide(t){const r=tankRadius(t);let hit=false;const lim=WS-72;if(abs(t.x)>lim){t.x=clamp(t.x,-lim,lim);hit=true}if(abs(t.z)>lim){t.z=clamp(t.z,-lim,lim);hit=true}
   for(const b of W.obs){const c=cos(b.yaw),s=sin(b.yaw);const px=t.x-b.x,pz=t.z-b.z;if(abs(px)>40||abs(pz)>40)continue;const lx=-c*px+s*pz,lz=s*px+c*pz;const cx=clamp(lx,-b.hw,b.hw),cz=clamp(lz,-b.hd,b.hd);let dx=lx-cx,dz=lz-cz;let d=hypot(dx,dz);
     if(d<r){if(d<1e-3){const ox=b.hw-abs(lx),oz=b.hd-abs(lz);if(ox<oz){dx=Math.sign(lx)||1;dz=0;d=0;var push=ox+r}else{dz=Math.sign(lz)||1;dx=0;d=0;var push=oz+r}}else{var push=r-d;dx/=d;dz/=d}
@@ -1363,11 +1422,11 @@ function spotting(){for(const t of G.tanks){t.bush=t.alive&&inBush(t)}
       if(b.bush&&G.now-b.fired>4)rng*=abs(b.vel)<1?.5:.7;if(d<45||(d<rng&&los(eye,[b.x,b.y+b.i.H*.8,b.z]))){if(b.seen[a.team]<G.now&&a.team===0&&b.team===1)b.spotN++;b.seen[a.team]=G.now+2.6}}}}
 const spotted=(t,team)=>t.team===team||t.seen[team]>G.now;
 /* ---- AI ---- */
-const LANES=[-200,0,200];
+const LANES=[-400,0,400];
 function aiWaypoints(t){const s=t.team===0?1:-1,lx=LANES[t.ai.lane];return [[lx,-150*s],[lx,0],[lx*.6,170*s],[W.bases[1-t.team][0]+(random()-.5)*20,W.bases[1-t.team][1]]]}
 function aiThink(t,dt){const ai=t.ai;ai.t-=dt;
   if(ai.t<=0){ai.t=.3+random()*.25;let best=null,bd=1e9;const eye=[t.x,t.y+t.i.H+t.i.th,t.z];
-    for(const e of G.tanks){if(!e.alive||e.team===t.team||!spotted(e,t.team))continue;const d=hypot(e.x-t.x,e.z-t.z);if(d>520)continue;const sc=d-(e===ai.target?40:0)+(e.hp/e.maxhp)*30;if(sc<bd&&los(eye,[e.x,e.y+e.i.H*.7,e.z])){bd=sc;best=e}}
+    for(const e of G.tanks){if(!e.alive||e.team===t.team||!spotted(e,t.team))continue;const d=hypot(e.x-t.x,e.z-t.z);if(d>820)continue;const sc=d-(e===ai.target?40:0)+(e.hp/e.maxhp)*30;if(sc<bd&&los(eye,[e.x,e.y+e.i.H*.7,e.z])){bd=sc;best=e}}
     // retaliation: an enemy that just shot us takes priority unless a much closer threat is in sight
     ai.look=null;const hb=ai.hitBy;if(hb&&(!hb.src.alive||G.now>hb.until))ai.hitBy=null;
     else if(hb&&G.now>=hb.at){const r=hb.src,dr=hypot(r.x-t.x,r.z-t.z),db=best?hypot(best.x-t.x,best.z-t.z):1e9;
@@ -1389,8 +1448,10 @@ function aiThink(t,dt){const ai=t.ai;ai.t-=dt;
   t.thr=0;t.str=0;
   if(ai.rev>0){ai.rev-=dt;t.thr=-1;t.str=ai.revStr;}
   else if(!stop&&goal){let h=atan2(goal[0]-t.x,goal[1]-t.z);const blocked=a=>{for(const dd of [9,17]){const px=t.x+sin(a)*dd,pz=t.z+cos(a)*dd;if(max(abs(px),abs(pz))>WS-76)return true;if(obstacleAt(px,pz,tankRadius(t)*.9))return true;if(abs(groundH(px,pz)-t.y)>dd*.55)return true}return false};
-    if(blocked(h)){for(const o of [.5,-.5,1,-1,1.6,-1.6]){if(!blocked(h+o*(ai.side||1))){h+=o*(ai.side||1);break}}}
+    const wetAhead=a=>waterInfo(t.x+sin(a)*16,t.z+cos(a)*16).deep;
+    if(blocked(h)||wetAhead(h)){for(const o of [.5,-.5,1,-1,1.6,-1.6]){if(!blocked(h+o*(ai.side||1))&&!wetAhead(h+o*(ai.side||1))){h+=o*(ai.side||1);break}}}
     const dA=angDiff(t.yaw,h);t.str=clamp(dA*2.2,-1,1);t.thr=abs(dA)>1.1?.15:1;
+    if(wetAhead(t.yaw)||(groundH(t.x,t.z)-groundH(t.x+sin(t.yaw)*12,t.z+cos(t.yaw)*12))>4){t.thr=-.7;t.str=(ai.lane%2?1:-1)}
     if(abs(t.vel)<.6&&t.thr>.5){ai.stuck+=dt;if(ai.stuck>2.2){ai.stuck=0;ai.rev=1.3+random();ai.revStr=random()<.5?-1:1;ai.side=-(ai.side||1)}}else ai.stuck=max(0,ai.stuck-dt)}
   else if(face!==null){const dA=angDiff(t.yaw,face);t.str=abs(dA)>.08?clamp(dA*2,-1,1):0}
   // aim + fire
@@ -1568,7 +1629,7 @@ function drawParticles(VP){const arr=[];for(const q of G.parts){const a=q.col[3]
 function renderBattle(){const M=W.map;updateCamera();const focus=G.player?[G.player.x,8,G.player.z]:[0,8,0];
   castShadows(focus,96,()=>{if(W.stat)drawShadow(W.stat,ID);for(const t of G.tanks){if(t.team===1&&t.alive&&!spotted(t,0)&&!G.result)continue;const sm=liteOf(t);drawShadow(sm.hull,t.M);if(!(t===G.player&&cam.sniper&&t.alive)){drawShadow(sm.turret,t.Mt);drawShadow(sm.gun,t.Mg)}}});
   gl.clearColor(M.sky[0],M.sky[1],M.sky[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  const Pm=m4persp(cam.fov,VW/VH,.3,2400),Vm=m4look(cam.eye,vadd(cam.eye,cam.dir),[0,1,0]);cam.VP=m4mul(Pm,Vm);begin3D(cam.VP,cam.eye,M.fog,cam.sniper?1300:820);
+  const Pm=m4persp(cam.fov,VW/VH,.3,3400),Vm=m4look(cam.eye,vadd(cam.eye,cam.dir),[0,1,0]);cam.VP=m4mul(Pm,Vm);begin3D(cam.VP,cam.eye,M.fog,cam.sniper?2000:1300);
   drawSky(cam.eye);drawMesh(W.mesh,ID);drawMesh(W.stat,ID);for(const t of G.tanks){if(t.team===1&&t.alive&&!spotted(t,0)&&!G.result)continue;drawTank(t)}drawParticles(cam.VP);drawHUD()}
 function proj(p){const m=cam.VP;const x=m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],y=m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];if(w<=.1)return null;return [(x/w*.5+.5)*VW,(1-(y/w*.5+.5))*VH,w]}
 /* ===== HUD (2D overlay) ===== */
@@ -1619,7 +1680,7 @@ function hudBoxes(touch){if(touch==null)touch=isTouch;const m=12;
   return {mm,mmX,mmY,rr,rx,ry,fx,fy,shellW,shellGap,shellH,shellX,shellY,cardX,cardY,cardW,cardH,tank:{x:cardX,y:cardY,w:cardW,h:cardH},shells,adren,speed,map:{x:mmX,y:mmY,w:mm,h:mm}}}
 function drawHUD(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,VW,VH);if(G.state!=='battle')return;const p=G.player;
   // name and tier above each living tank. Destroyed tanks stay unlabeled.
-  for(const t of G.tanks){if(!t.alive||(t.hp|0)<=0)continue;if(t.team===1&&!spotted(t,0))continue;if(t===p&&cam.sniper)continue;const d=hypot(t.x-cam.eye[0],t.z-cam.eye[2]);if(d>720)continue;const s=proj([t.x,t.y+t.i.H+t.i.th+2.8,t.z]);if(!s||s[0]<-120||s[0]>VW+120||s[1]<-90||s[1]>VH+50)continue;drawTankPlate(t,s[0],s[1],d)}
+  for(const t of G.tanks){if(!t.alive||(t.hp|0)<=0)continue;if(t.team===1&&!spotted(t,0))continue;if(t===p&&cam.sniper)continue;const d=hypot(t.x-cam.eye[0],t.z-cam.eye[2]);if(d>1100)continue;const s=proj([t.x,t.y+t.i.H+t.i.th+2.8,t.z]);if(!s||s[0]<-120||s[0]>VW+120||s[1]<-90||s[1]>VH+50)continue;drawTankPlate(t,s[0],s[1],d)}
   for(const n of G.nums){const s=proj(vadd(n.p,[0,n.t*2.5,0]));if(!s)continue;ctx.globalAlpha=clamp(1.6-n.t,0,1);txt(n.txt,s[0],s[1],n.col,n.big?22:14,'center',true);ctx.globalAlpha=1}
   const cx=VW/2,cy=VH/2;
   if(cam.sniper&&p.alive){const R=min(VW,VH)*.46;ctx.fillStyle='rgba(0,0,0,.82)';ctx.beginPath();ctx.rect(0,0,VW,VH);ctx.arc(cx,cy,R,0,PI*2,true);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.8)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx-14,cy);ctx.moveTo(cx+14,cy);ctx.lineTo(cx+R,cy);ctx.moveTo(cx,cy+14);ctx.lineTo(cx,cy+R);ctx.stroke();txt((cam.sniper===2?'x8':'x4'),cx+R*.7,cy+R*.75,'#ffd24a',16)}
@@ -1650,6 +1711,7 @@ function drawHUD(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,VW,VH);if
   txt((p.rl>0?'Reloading '+p.rl.toFixed(1)+' s':'Loaded')+(gtxt?'  '+gtxt:''),L.cardX+12,L.cardY+62,'#ddd',14,'left');
   txt(Math.round(abs(p.vel)*3.6)+' km/h    dmg '+p.dmg,L.cardX+12,L.cardY+L.cardH-8,'#ddd',13,'left');
   ctx.restore();
+  if(p.alive&&p.drown!=null){ctx.fillStyle='rgba(6,20,32,.72)';ctx.fillRect(cx-170,cy-168,340,130);txt('DROWNING',cx,cy-120,'#7ec8ff',42,'center',true);txt(max(0,p.drown).toFixed(1)+' s',cx,cy-78,'#fff',28,'center',true);bar(cx-110,cy-64,220,12,p.drown/10,'#7ec8ff');txt('Get out of the deep water',cx,cy-42,'#d7f4ff',16)}
   if(p.ammo){SHELL_ORDER.forEach((k,i)=>{const x=L.shellX+i*(L.shellW+L.shellGap),y=L.shellY,on=p.shell===k;ctx.fillStyle=on?'rgba(232,200,74,.92)':'rgba(10,12,8,.78)';ctx.fillRect(x,y,L.shellW,L.shellH);const fs=L.shellW<72?13:15;txt((i+1)+' '+SHELL[k].name,x+L.shellW/2,y+18,on?'#111':'#f4ecc8',fs,'center',true);txt(String(p.ammo[k]||0),x+L.shellW/2,y+36,on?'#111':'#e8c84a',fs-1,'center')});
     if(p.switchUntil>G.now){const f=1-(p.switchUntil-G.now)/1.5;bar(L.shellX,L.shellY-10,L.shells.w,6,f,'#e8c84a');txt('Switching shell',L.shellX+L.shells.w/2,L.shellY-14,'#ffd24a',12,'center')}}
   const ring=(x,y,label,sub,until,cdEnd,cdMax)=>{ctx.beginPath();ctx.arc(x,y,L.rr,0,PI*2);ctx.fillStyle='rgba(10,12,8,.62)';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#c8b56a';ctx.stroke();const left=max(0,cdEnd-G.now);if(left>0){ctx.beginPath();ctx.strokeStyle='#e8c84a';ctx.lineWidth=4;ctx.arc(x,y,L.rr,-PI/2,-PI/2+PI*2*(1-left/cdMax));ctx.stroke();ctx.lineWidth=1}txt(label,x,y+5,until>G.now?'#4cff5a':'#f4ecc8',16,'center',true);txt(sub,x,y+L.rr+14,'#f4ecc8',12,'center',true)};
