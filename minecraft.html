@@ -1420,6 +1420,8 @@ defTex('blackstone',p=>{p.noise(38,34,40,7);p.speckle(22,18,16,20);p.speckle(10,
 defTex('blackstone_bricks',p=>{p.noise(44,40,46,5);for(let y=0;y<16;y+=4){p.rect(0,y,16,1,22,20,24);const off=(y/4)%2?4:0;for(let x=off;x<16;x+=8)p.rect(x,y,1,4,22,20,24)}p.speckle(8,70,64,74)});
 defTex('gilded_blackstone',p=>{p.noise(40,36,42,7);p.speckle(20,20,18,18);for(let k=0;k<7;k++){const x=1+((k*5+3)%14),y=1+((k*7+2)%14);p.px(x,y,232,190,60);p.px(x+1,y,210,160,40);if(k%2)p.px(x,y+1,250,220,90)}});
 defTex('gateway',p=>{p.noise(8,4,14,6);p.speckle(24,120,60,200);p.speckle(12,40,220,180);p.rect(6,6,4,4,20,10,40)});
+defTex('beacon_glow',p=>{p.fill(0,0,0,0);for(let y=0;y<16;y++)for(let x=0;x<16;x++){const d=Math.hypot(x-7.5,y-7.5)/8;const a=Math.max(0,1-d);p.px(x,y,255,255,255,Math.round(255*a*a))}});
+defTex('red_beacon',p=>{p.noise(150,16,16,8);p.rect(1,1,14,14,225,28,24);p.rect(3,3,10,10,255,52,40);p.rect(5,5,6,6,255,120,90);p.rect(6,6,3,3,255,225,205);p.rect(0,0,16,1,70,10,10);p.rect(0,15,16,1,70,10,10);p.rect(0,0,1,16,70,10,10);p.rect(15,0,1,16,70,10,10)});
 defTex('beacon',p=>{p.noise(40,60,80,6);p.rect(2,2,12,12,170,240,255);p.rect(5,5,6,6,255,255,255);p.rect(0,13,16,3,60,60,70)});
 defTex('stalker_face',p=>{p.noise(225,222,210,5);p.rect(2,3,5,4,0,0,0);p.rect(9,3,5,4,0,0,0);p.rect(4,5,2,2,255,30,30);p.rect(11,5,2,2,255,30,30);p.rect(3,11,10,3,0,0,0);for(let i=0;i<10;i+=2)p.rect(3+i,11,1,1,225,222,210)});
 defTex('cartoon_cat_face',p=>{p.noise(8,8,10,3);p.rect(1,2,5,5,255,255,255);p.rect(10,2,5,5,255,255,255);p.rect(3,4,2,2,0,0,0);p.rect(12,4,2,2,0,0,0);p.rect(0,9,16,5,255,255,255);for(let i=1;i<16;i+=2)p.rect(i,9,1,5,0,0,0);p.rect(0,11,16,1,0,0,0)});
@@ -1644,6 +1646,7 @@ defBlock(100,'end_portal_frame',{tex:{side:'end_frame_side',top:'end_frame_top',
 defBlock(101,'end_portal',{tex:'end_portal',model:'endportal',solid:false,hard:-1,light:15,transparent:true,drop:()=>[],stack:0});
 defBlock(102,'dragon_egg',{tex:'dragon_egg',model:'egg',hard:3,tool:'pickaxe',needsTool:true,transparent:true,light:1});
 defBlock(103,'wither_skeleton_skull',{label:'Ashwalker Skull',tex:'wither_skull',model:'skull',hard:1,transparent:true,sound:'stone'});
+defBlock(189,'red_beacon',{label:'Red Beacon',tex:'red_beacon',hard:3,light:15,sound:'glass',resist:6}); // watchtower beacon: bright red and light level 15
 defBlock(104,'beacon',{tex:{side:'beacon',top:'beacon',bottom:'obsidian'},hard:3,light:15,transparent:true,sound:'glass',resist:6});
 defBlock(105,'purpur_block',{tex:'purpur',hard:1.5,tool:'pickaxe',needsTool:true,resist:6});
 defBlock(106,'end_rod',{tex:'end_rod',model:'rod',hard:0,light:14,transparent:true,sound:'glass'});
@@ -2923,6 +2926,7 @@ function renderFrame(dt){
   for(let k=vis.length-1;k>=0;k--){const c=vis[k][1];const m=c.mesh.t;if(!chunkMeshLive(m))continue;gl.uniform3f(pc.u.uOffset,c.cx*16,0,c.cz*16);drawChunkMesh(gl,m)}
   gl.bindVertexArray(null);
   if(opts.clouds&&!underwater&&!world.nether&&!world.end&&!world.sift)drawClouds(sc);
+  wtBeaconGlow();
   // ---- selection & cracks ----
   drawSelection();
   // ---- hand ----
@@ -3385,6 +3389,36 @@ function spawnParticles(type,x,y,z,n,extra){
 function updateParticles(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.age+=dt;if(p.age>=p.life){particles[i]=particles[particles.length-1];particles.pop();continue}
   p.vy-=p.grav*dt;const nx=p.x+p.vx*dt,ny=p.y+p.vy*dt,nz=p.z+p.vz*dt;
   if(p.grav>0){if(BLOCKS[world.getBlock(floor(nx),floor(p.y),floor(nz))].solid){p.vx=0;p.vz=0}else{p.x=nx;p.z=nz}if(BLOCKS[world.getBlock(floor(p.x),floor(ny),floor(p.z))].solid){p.vy=0;p.vx*=0.7;p.vz*=0.7}else p.y=ny}else if(p.snow){const dx=nx-p.x,dy=ny-p.y,dz=nz-p.z;const steps=Math.min(4,Math.max(1,Math.ceil(Math.abs(dx)+Math.abs(dy)+Math.abs(dz))));let hit=snowInside(p.x,p.y,p.z);for(let k=1;k<=steps&&!hit;k++){const f=k/steps;hit=snowInside(p.x+dx*f,p.y+dy*f,p.z+dz*f)}if(hit){particles[i]=particles[particles.length-1];particles.pop();continue}p.x=nx;p.y=ny;p.z=nz}else if(p.weather){const steps=Math.min(4,1+floor(abs(ny-p.y)));let hit=false;for(let k=1;k<=steps&&!hit;k++){const f=k/steps;const b=world.getBlock(floor(p.x+(nx-p.x)*f),floor(p.y+(ny-p.y)*f),floor(p.z+(nz-p.z)*f));hit=b!==0&&(BLOCKS[b].solid||b===8||b===9)}if(hit){particles[i]=particles[particles.length-1];particles.pop();continue}p.x=nx;p.y=ny;p.z=nz}else{p.x=nx;p.y=ny;p.z=nz}}}
+/* the watchtower's red beacon glow: a pulsing red halo around the Red Beacon block and a soft red beam that climbs into the sky.
+   Drawn with the entity shader at full brightness and without fog, so it can be seen from far away, brightest at night. */
+let WTB=null;
+function wtBeaconGlow(){
+  const s=world&&world._wt;if(!s||world.dimKey!=='over')return;
+  const gl=R.gl,bx=s.x+0.5,bz=s.z+0.5,by=s.baseY+WT_H+WT_POLE+0.5; // centre of the Red Beacon block
+  if(world.hasChunk(s.x,s.z)&&world.getBlock(s.x,s.baseY+WT_H+WT_POLE,s.z)!==WT_BEACON)return; // someone took the beacon down
+  const dist=Math.hypot(bx-R.eye[0],by-R.eye[1],bz-R.eye[2]);if(dist>900)return;
+  if(!WTB)WTB=new EBatch();
+  const night=1-clamp(R.day,0,1),pulse=0.5+0.5*Math.sin(game.time*2.4),grow=clamp(dist/60,1,3.2); // far away the glow is drawn bigger so it stays easy to spot
+  const v=R.view,rx=v[0],ry=v[4],rz=v[8],ux=v[1],uy=v[5],uz=v[9];
+  const uv=tileUVs(TEX.beacon_glow,0,0,1,1),uvb=tileUVs(TEX.white,0.25,0.25,0.75,0.75);
+  const bb=(cx,cy,cz,w,col)=>{const P=[[cx-rx*w-ux*w,cy-ry*w-uy*w,cz-rz*w-uz*w],[cx+rx*w-ux*w,cy+ry*w-uy*w,cz+rz*w-uz*w],[cx+rx*w+ux*w,cy+ry*w+uy*w,cz+rz*w+uz*w],[cx-rx*w+ux*w,cy-ry*w+uy*w,cz-rz*w+uz*w]];WTB.quad(P,uv,[1,1,1],col);WTB.quad([P[3],P[2],P[1],P[0]],uv,[1,1,1],col)};
+  const beam=(w,a,H)=>{const dx=bx-R.eye[0],dz=bz-R.eye[2],l=Math.hypot(dx,dz)||1,px=-dz/l*w,pz=dx/l*w,N=8;
+    for(let i=0;i<N;i++){const y0=by+H*i/N,y1=by+H*(i+1)/N,f0=a*(1-i/N),f1=a*(1-(i+1)/N);
+      const P=[[bx-px,y0,bz-pz],[bx+px,y0,bz+pz],[bx+px,y1,bz+pz],[bx-px,y1,bz-pz]];
+      WTB.quad(P,uvb,[1,1,1],[f0,0.12*f0,0.08*f0]);WTB.quad([P[3],P[2],P[1],P[0]],uvb,[1,1,1],[f1,0.12*f1,0.08*f1])}};
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);gl.disable(gl.CULL_FACE);
+  WTB.clear();
+  const ba=(0.22+0.55*night)*(0.75+0.25*pulse);
+  beam(0.55*grow,ba,70);beam(1.5*grow,ba*0.35,60);
+  WTB.draw(R.progE,R.atlasTex,{noLight:1,fogStart:1e6,fogEnd:2e6});
+  WTB.clear();
+  const ha=(0.45+0.55*night)*(0.72+0.28*pulse);
+  bb(bx,by,bz,3.6*grow,[0.75*ha,0.06*ha,0.03*ha]);
+  bb(bx,by,bz,2.0*grow,[0.95*ha,0.14*ha,0.06*ha]);
+  bb(bx,by,bz,1.0*grow,[1.0*ha,0.45*ha,0.30*ha]);
+  WTB.draw(R.progE,R.atlasTex,{noLight:1,fogStart:1e6,fogEnd:2e6});
+  gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+}
 function renderParticles(EB){const v=R.view;const rx=v[0],ry=v[4],rz=v[8],ux=v[1],uy=v[5],uz=v[9];
   for(const p of particles){const s=p.size;const l=lightAt(p.x,p.y,p.z);const a=p.fade?1-p.age/p.life:1;const c=[p.col[0]*a+(1-a)*R.fogColor[0],p.col[1]*a+(1-a)*R.fogColor[1],p.col[2]*a+(1-a)*R.fogColor[2]];
     const P=[[p.x-rx*s-ux*s,p.y-ry*s-uy*s,p.z-rz*s-uz*s],[p.x+rx*s-ux*s,p.y+ry*s-uy*s,p.z+rz*s-uz*s],[p.x+rx*s+ux*s,p.y+ry*s+uy*s,p.z+rz*s+uz*s],[p.x-rx*s+ux*s,p.y-ry*s+uy*s,p.z-rz*s+uz*s]];
@@ -9660,7 +9694,8 @@ function ctfCommand(args,say){const c=game.ctf;if(!world||!world.war2){say('Capt
    has ONE 50-block watchtower, at least 100 blocks from the world spawn. Nothing random: the spot comes from the world seed, so it is the
    same every time and for every player in a multiplayer world. One blueprint (wtBlueprint) builds all of them, and each biome just
    brings its own palette (WT_THEMES). /tower says where it is and /tower tp takes you to its door. */
-const WT_H=50;                   // layers 0..49 above baseY: topY-baseY+1 === 50
+const WT_H=50;
+const WT_POLE=10,WT_POLE_ID=170,WT_BEACON=189; // the iron-bar mast (10 blocks) and the Red Beacon on top, at baseY+60                   // layers 0..49 above baseY: topY-baseY+1 === 50
 const WT_MIN_DIST=100;           // never closer than this to the world spawn
 const WT_RINGS=[126,134,143,153,165,179,195,214,238,266,300];
 const WT_THEMES={
@@ -9708,7 +9743,7 @@ function wtSpotFor(W){
 }
 function wtInit(W){
   W._wt=null;
-  try{const s=wtSpotFor(W);if(s&&s.topY<CH-8){W._wt=s;(W.keepClear||(W.keepClear=[])).push([s.x-10,s.z-10,s.x+10,s.z+22,s.G])}} // no trees or tall grass grow into the tower
+  try{const s=wtSpotFor(W);if(s&&s.topY+WT_POLE+2<CH-8){W._wt=s;(W.keepClear||(W.keepClear=[])).push([s.x-10,s.z-10,s.x+10,s.z+22,s.G])}} // no trees or tall grass grow into the tower
   catch(e){console.warn('watchtower spot',e)}
 }
 /* the blueprint: every block of the tower as [dx,t,dz,id,meta], dx/dz from the tower's centre column, t = layers above baseY (negative = foundation) */
@@ -9723,7 +9758,7 @@ function wtBlueprint(W,s){
   const postAt=t=>!T.post?wallAt(t):(T.postAcc&&t%T.postAcc[0]===T.postAcc[0]-1)?T.postAcc[1]:T.post;
   const LAMP=158,TORCH=32,CHEST=39;
   // 1. clear the whole footprint (and a path in front of the door) so no hill, tree or bush is left poking through
-  box(-7,0,-7,7,WT_H+2,7,0);box(-2,0,7,2,5,15,0);
+  box(-7,0,-7,7,WT_H+WT_POLE+2,7,0);box(-2,0,7,2,5,15,0);
   // 2. foundation: a 13 x 13 plinth that goes down to the ground in every column, so the tower never floats on a hill or a shore
   for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++){
     const th=W.columnInfo(X+dx,Z+dz).height,lo=Math.max(Math.min(th,G),G-60),m=Math.max(abs(dx),abs(dz));
@@ -9783,6 +9818,9 @@ function wtBlueprint(W,s){
       else if(!T.roofStair)put(dx,t,dz,T.roofSolid,0);
       else put(dx,t,dz,T.roofStair,abs(dx)===h?(dx>0?1:3):(dz>0?2:0))}}
   put(0,48,0,T.plate,0);
+  // 10b. the beacon mast: a slim iron pole rising 10 blocks above the roof (t 50..59), crowned by the glowing Red Beacon (t 60)
+  for(let t=WT_H;t<WT_H+WT_POLE;t++)put(0,t,0,WT_POLE_ID,0);
+  put(0,WT_H+WT_POLE,0,WT_BEACON,0);
   // 11. a supply chest on the deck (torches, bread, cooked meat, arrows, a bow, a golden apple)
   put(0,40,-3,CHEST,0);
   // 12. the stone stairs down from the door to the ground, three wide, as long as the ground is low
