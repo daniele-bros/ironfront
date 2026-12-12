@@ -1187,11 +1187,11 @@ function groundH(x,z){const g=W.h;const fx=clamp((x+WS)/GC,0,GN-1e-4),fz=clamp((
   return u+v<1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v)}// matches the triangle split of the mesh
 function groundN(x,z){const e=1.5;return vnorm([groundH(x-e,z)-groundH(x+e,z),2*e,groundH(x,z-e)-groundH(x,z+e)])}
 function buildWorld(M){W.map=M;const R=rng(M.seed*7919+1);W.obs=[];W.rocks=[];W.bushes=[];W.trees=[];W.water=[];
-  const grow=t=>[t[0]*1.75,t[1]*1.75,t[2]*1.45,0];
+  const grow=t=>[t[0]*1.75,t[1]*1.75,Math.max(100,t[2]*1.9),0];
   if(M.towns)M._towns=M.towns.map(grow);
-  else if(M.id==='sands')M._towns=[[0,36,140,0]];
-  else if(M.id==='winter')M._towns=[[-210,70,100,0],[280,-210,70,0]];
-  else M._towns=[[260,160,80,0],[-280,-240,70,0]];
+  else if(M.id==='sands')M._towns=[[0,40,130,0]];
+  else if(M.id==='winter')M._towns=[[-230,90,120,0],[300,-210,110,0]];
+  else M._towns=[[250,160,115,0],[-270,-230,110,0]];
   M._water=waterDefs(M);
   for(const t of M._towns){M._towns.indexOf(t);t[3]=0}
   // town plateau height = the raw height at its centre without itself
@@ -1216,10 +1216,10 @@ function buildWorld(M){W.map=M;const R=rng(M.seed*7919+1);W.obs=[];W.rocks=[];W.
   const F=2600;mb.quad([-F,-3,-F],[F,-3,-F],[F,-3,F],[-F,-3,F],[G[2][0]*.85,G[2][1]*.85,G[2][2]*.85],[0,-10,0]);
   W.mesh=upload(mb);
   // obstacles
-  const sm=new MB();sm.sub=1;const free=(x,z,r)=>{if(max(abs(x),abs(z))>WS-80)return false;for(const b of W.bases)if(hypot(x-b[0],z-b[1])<W.baseR+25)return false;
+  const sm=new MB();sm.sub=1;const free=(x,z,r,pad)=>{pad=pad==null?6:pad;if(max(abs(x),abs(z))>WS-80)return false;for(const b of W.bases)if(hypot(x-b[0],z-b[1])<W.baseR+25)return false;
     for(const lx of [-400,0,400])if(abs(x-lx)<34&&abs(z)<WS*.72)return false;
-    for(const o of W.obs)if(hypot(x-o.x,z-o.z)<r+max(o.hw,o.hd)+6)return false;for(const o of W.rocks)if(hypot(x-o.x,z-o.z)<r+o.r+5)return false;return true};
-  const put=(x,z,yaw,hw,hd,hh,col)=>{if(!free(x,z,max(hw,hd)))return false;const y=groundH(x,z)-.45;W.obs.push({x,z,yaw,hw,hd,h:hh,y});sm.box(-hw,0,-hd,hw,hh,hd,col,m4yp(yaw,0,[x,y,z]));return true};
+    for(const o of W.obs)if(hypot(x-o.x,z-o.z)<r+max(o.hw,o.hd)+pad)return false;for(const o of W.rocks)if(hypot(x-o.x,z-o.z)<r+o.r+5)return false;return true};
+  const put=(x,z,yaw,hw,hd,hh,col,kind,pad)=>{if(!free(x,z,max(hw,hd),pad))return false;if(waterInfo(x,z).depth>.7)return false;const y=groundH(x,z)-.45;W.obs.push({x,z,yaw,hw,hd,h:hh,y,kind:kind||'block'});sm.box(-hw,0,-hd,hw,hh,hd,col,m4yp(yaw,0,[x,y,z]));return true};
   const theme=M.theme||M.id;
   if(theme==='ruins'){for(const [x,z,hw] of [[-70,50,10],[ -130,10,7],[90,-40,9],[150,20,6]]){put(x,z,0,hw,.7,3.2,[.4,.36,.32]);put(x,z+8,PI/2,hw*.7,.6,2.2,[.36,.32,.3])}}
   if(theme==='harbor'){for(const z of [-70,50]){if(put(300,z,0,8,28,4.2,[.32,.28,.24])){const y=groundH(300,z)-.45,Mx=m4yp(0,0,[300,y,z]);sm.box(-6,4,-8,6,7.2,6,[.45,.4,.34],Mx);sm.box(-2,4.2,6,2,6,22,[.2,.2,.22],Mx)}}
@@ -1233,13 +1233,21 @@ function buildWorld(M){W.map=M;const R=rng(M.seed*7919+1);W.obs=[];W.rocks=[];W.
   if(theme==='pass'){put(90,0,0,8,2.2,5,[.55,.56,.58]);put(-95,40,.2,7,2,4.5,[.5,.52,.54])}
   const pal=theme==='sand'||theme==='canyon'?{wall:[[.86,.8,.66],[.78,.7,.56]],roof:null}:theme==='snow'||theme==='arctic'?{wall:[[.62,.66,.7],[.74,.76,.78]],roof:[.92,.94,.97]}:theme==='ruins'?{wall:[[.48,.44,.4],[.38,.34,.32]],roof:[.32,.2,.16]}:theme==='jungle'?{wall:[[.5,.42,.28],[.36,.32,.22]],roof:[.22,.36,.18]}:theme==='harbor'?{wall:[[.5,.48,.44],[.32,.38,.46]],roof:[.28,.3,.34]}:theme==='castle'?{wall:[[.6,.58,.54],[.48,.46,.44]],roof:[.4,.2,.16]}:theme==='sunset'?{wall:[[.62,.38,.26],[.5,.3,.22]],roof:[.42,.2,.14]}:theme==='swamp'?{wall:[[.38,.36,.28],[.3,.32,.24]],roof:[.24,.28,.2]}:theme==='volcano'?{wall:[[.28,.22,.2],[.4,.18,.14]],roof:[.16,.12,.12]}:{wall:[[.62,.56,.48],[.6,.36,.28]],roof:[.5,.26,.2]};
   const hc=pal.wall,roof=pal.roof;
-  let tries=0;for(const t of towns){const n=floor(M.houses*1.45/towns.length)+2;let made=0;while(made<n&&tries++<5000){const a=R()*2*PI,d=R()*t[2]*.95;const x=t[0]+cos(a)*d,z=t[1]+sin(a)*d;
-      const hw=4+R()*4,hd=4+R()*5;if(!free(x,z,max(hw,hd)))continue;const yaw=floor(R()*4)*PI/2+(R()-.5)*.2;const y=groundH(x,z)-.5;const hh=(M.id==='sands'?3.5:4)+R()*(M.id==='sands'?5:3);
-      W.obs.push({x,z,yaw,hw,hd,h:hh,y});made++;
-      const Mx=m4yp(yaw,0,[x,y,z]);const c=hc[floor(R()*hc.length)];sm.box(-hw,0,-hd,hw,hh,hd,c,Mx);sm.box(-.55,0,hd-.06,.55,hh*.42,hd+.1,[c[0]*.45,c[1]*.4,c[2]*.35],Mx);sm.box(-.35,hh,-.35,.35,hh+1.1+.6*R(),.35,[c[0]*.7,c[1]*.65,c[2]*.6],Mx);
-      for(const s of [-1,1])for(let k=-1;k<=1;k++){sm.box(s*hw-.05,hh*.45,k*hd*.5-.6,s*hw+.05,hh*.45+1.3,k*hd*.5+.6,[.12,.12,.14],Mx);sm.box(k*hw*.5-.6,hh*.45,s*hd-.05,k*hw*.5+.6,hh*.45+1.3,s*hd+.05,[.12,.12,.14],Mx)}
-      if(roof)sm.hexa([[-hw-.4,hh,hd+.4],[hw+.4,hh,hd+.4],[hw+.4,hh,-hd-.4],[-hw-.4,hh,-hd-.4],[-.05,hh+hw*.75,hd+.4],[.05,hh+hw*.75,hd+.4],[.05,hh+hw*.75,-hd-.4],[-.05,hh+hw*.75,-hd-.4]],roof,Mx);
-      else sm.box(-hw-.2,hh,-hd-.2,hw+.2,hh+.5,hd+.2,[c[0]*.9,c[1]*.9,c[2]*.9],Mx)}}
+  const addHouse=(x,z,yaw,hw,hd,hh,kind)=>{if(waterInfo(x,z).depth>.55)return false;if(!free(x,z,max(hw,hd),3.2))return false;const y=groundH(x,z)-.5;const c=hc[floor(R()*hc.length)];
+    W.obs.push({x,z,yaw,hw,hd,h:hh,y,kind:kind||'house'});
+    const Mx=m4yp(yaw,0,[x,y,z]);sm.box(-hw,0,-hd,hw,hh,hd,c,Mx);sm.box(-.7,0,hd-.05,.7,hh*.46,hd+.12,[c[0]*.42,c[1]*.36,c[2]*.32],Mx);sm.box(-.4,hh,-.4,.4,hh+1.3+.4*R(),.4,[c[0]*.7,c[1]*.62,c[2]*.58],Mx);
+    for(const sd of [-1,1])for(const k of [-1,1]){sm.box(sd*hw-.06,hh*.48,k*hd*.42-.5,sd*hw+.06,hh*.48+1.2,k*hd*.42+.5,[.1,.11,.13],Mx);sm.box(k*hw*.38-.5,hh*.48,sd*hd-.06,k*hw*.38+.5,hh*.48+1.2,sd*hd+.06,[.1,.11,.13],Mx)}
+    if(roof)sm.hexa([[-hw-.5,hh,hd+.5],[hw+.5,hh,hd+.5],[hw+.5,hh,-hd-.5],[-hw-.5,hh,-hd-.5],[-.06,hh+hw*.72,hd+.5],[.06,hh+hw*.72,hd+.5],[.06,hh+hw*.72,-hd-.5],[-.06,hh+hw*.72,-hd-.5]],roof,Mx);
+    else sm.box(-hw-.25,hh,-hd-.25,hw+.25,hh+.5,hd+.25,[c[0]*.88,c[1]*.86,c[2]*.82],Mx);return true};
+  let tries=0;for(const t of towns){const cx=t[0],cz=t[1],road=9;const south=cz,north=cz+48;
+    const inSquare=(x,z)=>abs(x-cx)<22&&z>cz-18&&z<cz+30;
+    const row=(sz,sides)=>{for(const i of [-4,-3,-2,-1,1,2,3,4]){const x=cx+i*17;if(abs(x-cx)<road+12)continue;for(const sd of sides){const hd=3.5+R()*1.3,hw=4+R()*1.4;const z=sz+sd*(road+hd+.3);if(inSquare(x,z))continue;if(addHouse(x,z,sd>0?PI:0,hw,hd,4+R()*2.2,'house')){}}}};
+    row(south,[-1,1]);row(north,[-1,1]);
+    for(const i of [-3,-2,-1,1,2,3]){const z=cz+i*16;if(abs(z-south)<road+14||abs(z-north)<road+14)continue;for(const sd of [-1,1]){const hw=3.6+R()*1.2,hd=3.8+R()*1.1;const x=cx+sd*(road+hw+.3);if(inSquare(x,z))continue;addHouse(x,z,sd>0?-PI/2:PI/2,hw,hd,3.8+R()*2,'house')}}
+    addHouse(cx+92,north+4,0,7.4,5.4,5.6,'barn');
+    addHouse(cx-92,south-4,PI,6.8,5,5.1,'barn');
+    for(const i of [-2,0,2]){put(cx+i*20,south-(road+14),0,5.5,.45,2.15,hc[0],'wall',2.2);put(cx+i*18,north+(road+14),0,5,.45,2.05,hc[hc.length-1],'wall',2.2)}
+    put(cx-(road+16),cz+24,PI/2,4.5,.4,2.2,hc[0],'wall',2.2);put(cx+(road+16),cz+24,PI/2,4.5,.4,2.2,hc[0],'wall',2.2)}
   if(M.id==='sands'){for(let i=0;i<8;i++){const a=i/8*2*PI+.2;const x=cos(a)*105,z=20+sin(a)*105;if(!free(x,z,10))continue;const yaw=a+PI/2,y=groundH(x,z)-.5;W.obs.push({x,z,yaw,hw:14,hd:.8,h:3.2,y});sm.box(-14,0,-.8,14,3.2,.8,[.8,.72,.56],m4yp(yaw,0,[x,y,z]))}}
   if(M.id==='winter'){const x=150,z=30,y=groundH(x,z)-.5;W.obs.push({x,z,yaw:0,hw:6,hd:11,h:9,y});const Mx=m4yp(0,0,[x,y,z]);sm.box(-6,0,-11,6,9,11,[.85,.84,.8],Mx);sm.box(-3,0,7,3,20,11,[.85,.84,.8],Mx);sm.cylY(0,9,20,24,2.2,.2,8,[.3,.5,.35],Mx);sm.hexa([[-6.4,9,11.4],[6.4,9,11.4],[6.4,9,-11.4],[-6.4,9,-11.4],[-.05,13,11.4],[.05,13,11.4],[.05,13,-11.4],[-.05,13,-11.4]],[.3,.5,.35],Mx)}
   tries=0;while(W.rocks.length<M.rocks&&tries++<5000){const x=(R()*2-1)*(WS-90),z=(R()*2-1)*(WS-90);const r=2+R()*R()*7;if(!free(x,z,r))continue;if(abs(x)<30&&abs(z)<250&&R()<.6)continue;
@@ -1272,7 +1280,7 @@ let save=null;bootSave();
 function saveNow(){try{localStorage.setItem('iblitz_v1',JSON.stringify(save))}catch(e){}}
 /* ---- tanks ---- */
 function makeTank(id,team,name,isPlayer,opt){opt=opt||{};const mounts=opt.mounts||(isPlayer?mountOf(id):stockMount());const gi=opt.gun==null?(isPlayer?gunIdx(id):0):opt.gun|0;const s=specWith(TANK[id],gi,mounts),md=model(id,gi,mounts);const quiet=!!(isPlayer||opt.human||opt.remote);return {id,s,md,i:md.info,team,name,isPlayer:!!isPlayer,netHuman:!!opt.human,gunI:gi,mounts,x:0,z:0,y:0,yaw:0,ty:0,gp:0,vel:0,hp:s.hp,maxhp:s.hp,alive:true,rl:1+random()*2,rlMax:s.rl,mag:s.clip||0,burstLeft:0,bloom:3,
-  M:ID,Mt:ID,Mg:ID,thr:0,str:0,aim:null,seen:[0,0],fired:-99,dmg:0,kills:0,hits:0,rec:0,flash:0,shell:s.he?'he':'ap',ammo:isPlayer?{ap:36,apcr:10,heat:8,he:12}:null,switchUntil:0,adrenUntil:0,adrenCd:0,nitroUntil:0,nitroCd:0,ai:quiet?null:{t:0,stuck:0,rev:0,wp:0,lane:0,target:null,react:0,off:[0,0,0],holdYaw:null},lastHitBy:null,spotN:0,yawRate:0,turnRate:0,air:false,vy:0,drown:null,fallFrom:0}}
+  M:ID,Mt:ID,Mg:ID,thr:0,str:0,aim:null,seen:[0,0],fired:-99,dmg:0,kills:0,hits:0,rec:0,flash:0,shell:s.he?'he':'ap',ammo:isPlayer?{ap:36,apcr:10,heat:8,he:12}:null,switchUntil:0,adrenUntil:0,adrenCd:0,nitroUntil:0,nitroCd:0,ai:quiet?null:{t:0,stuck:0,rev:0,wp:0,lane:0,target:null,react:0,off:[0,0,0],holdYaw:null,role:'peek',mode:'cruise',cover:null,seenAt:-9,hideUntil:0,side:1,shots:0,hist:[]},lastHitBy:null,spotN:0,yawRate:0,turnRate:0,air:false,vy:0,drown:null,fallFrom:0}}
 function tankRadius(t){return (t.i.L+t.i.W)*.27}
 function supportH(t){const L=t.i.L,Ww=t.i.W,f0=[sin(t.yaw),0,cos(t.yaw)],r0=[-cos(t.yaw),0,sin(t.yaw)];
   const hF=groundH(t.x+f0[0]*L*.45,t.z+f0[2]*L*.45),hB=groundH(t.x-f0[0]*L*.45,t.z-f0[2]*L*.45),hR=groundH(t.x+r0[0]*Ww*.45,t.z+r0[2]*Ww*.45),hL=groundH(t.x-r0[0]*Ww*.45,t.z-r0[2]*Ww*.45);
@@ -1430,44 +1438,84 @@ function spotting(){for(const t of G.tanks){t.bush=t.alive&&inBush(t)}
 const spotted=(t,team)=>t.team===team||t.seen[team]>G.now;
 /* ---- AI ---- */
 const LANES=[-400,0,400];
-function aiWaypoints(t){const s=t.team===0?1:-1,lx=LANES[t.ai.lane];return [[lx,-150*s],[lx,0],[lx*.6,170*s],[W.bases[1-t.team][0]+(random()-.5)*20,W.bases[1-t.team][1]]]}
-function aiThink(t,dt){const ai=t.ai;ai.t-=dt;
-  if(ai.t<=0){ai.t=.3+random()*.25;let best=null,bd=1e9;const eye=[t.x,t.y+t.i.H+t.i.th,t.z];
-    for(const e of G.tanks){if(!e.alive||e.team===t.team||!spotted(e,t.team))continue;const d=hypot(e.x-t.x,e.z-t.z);if(d>820)continue;const sc=d-(e===ai.target?40:0)+(e.hp/e.maxhp)*30;if(sc<bd&&los(eye,[e.x,e.y+e.i.H*.7,e.z])){bd=sc;best=e}}
-    // retaliation: an enemy that just shot us takes priority unless a much closer threat is in sight
+function roleFor(c){const bag={HT:['peek','peek','ridge','push','ridge','peek'],MT:['peek','ridge','flank','snipe','push','peek'],LT:['flank','flank','peek','snipe','flank'],TD:['snipe','snipe','ridge','peek','snipe']}[c]||['peek','flank','snipe','ridge','push'];return bag[floor(random()*bag.length)]}
+function balanceRoles(list){const bots=list.filter(t=>t.ai);const all=['peek','snipe','flank','ridge','push'];const tally=()=>{const m={};for(const t of bots)m[t.ai.role]=(m[t.ai.role]||0)+1;return m};let m=tally();
+  for(const t of bots){if((m[t.ai.role]||0)>2){const open=all.filter(r=>(m[r]||0)<2);if(!open.length)break;m[t.ai.role]--;t.ai.role=open[floor(random()*open.length)];m[t.ai.role]=(m[t.ai.role]||0)+1}}}
+function nearestTown(x,z){const ts=(W.map&&W.map._towns)||[];let b=null,bd=1e9;for(const tn of ts){const d=hypot(tn[0]-x,tn[1]-z);if(d<bd){bd=d;b=tn}}return bd<780?b:null}
+function aiWaypoints(t){const s=t.team===0?1:-1,role=t.ai.role||'peek';let lx=LANES[t.ai.lane]||0;if(role==='flank')lx=clamp(lx+(t.ai.side||1)*240,-WS+130,WS-130);const town=(role==='peek'||role==='push')?nearestTown(lx,0):null;const pts=[[lx,-220*s]];if(town)pts.push([town[0],town[1]]);pts.push([lx,30*s],[lx*.45,240*s],[W.bases[1-t.team][0],W.bases[1-t.team][1]]);return pts}
+function eyeOf(t){return [t.x,t.y+t.i.H+t.i.th*.55,t.z]}
+function safeSpot(t,x,z){if(max(abs(x),abs(z))>WS-86)return false;if(waterInfo(x,z).deep)return false;if(obstacleAt(x,z,tankRadius(t)*.85))return false;if(t.y-groundH(x,z)>4.2)return false;for(const b of W.bases)if(hypot(x-b[0],z-b[1])<W.baseR+6)return false;return true}
+function coverFor(t,e){const near=[];for(const o of W.obs){if(max(o.hw,o.hd)<2.1)continue;const d=hypot(o.x-t.x,o.z-t.z);if(d<100)near.push([d,o])}near.sort((a,b)=>a[0]-b[0]);const tr=tankRadius(t)+2.6;let best=null,bs=1e9;
+  for(let i=0;i<near.length&&i<8;i++){const o=near[i][1];const ex=e.x-o.x,ez=e.z-o.z,el=hypot(ex,ez)||1,nx=ex/el,nz=ez/el,px=-nz,pz=nx,reach=max(o.hw,o.hd)+tr;
+    const hide=[o.x-nx*reach,o.z-nz*reach];if(!safeSpot(t,hide[0],hide[1]))continue;let peek=null;
+    for(const sg of [t.ai.side||1,-(t.ai.side||1)]){const p=[o.x+px*sg*reach-nx*reach*.3,o.z+pz*sg*reach-nz*reach*.3];if(!safeSpot(t,p[0],p[1]))continue;const eye=[p[0],groundH(p[0],p[1])+t.i.H+1.3,p[1]];if(los(eye,[e.x,e.y+e.i.H*.65,e.z])){peek=p;break}}
+    if(!peek)continue;const sc=hypot(hide[0]-t.x,hide[1]-t.z)+near[i][0]*.12;if(sc<bs){bs=sc;best={hide,peek,until:G.now+2.4}}}
+  if(!best){let bd=1e9,bush=null;for(const b of W.bushes){const d=hypot(b.x-t.x,b.z-t.z);if(d<55&&d<bd){bd=d;bush=b}}
+    if(bush){const el=hypot(e.x-bush.x,e.z-bush.z)||1;best={hide:[bush.x,bush.z],peek:[bush.x+(e.x-bush.x)/el*(bush.r+5),bush.z+(e.z-bush.z)/el*(bush.r+5)],bush:true,until:G.now+2}}}
+  return best}
+function ridgeFor(t,e){const dx=e.x-t.x,dz=e.z-t.z,L=hypot(dx,dz)||1,nx=dx/L,nz=dz/L;
+  for(let d=12;d<=52;d+=8){const x=t.x+nx*d,z=t.z+nz*d;if(!safeSpot(t,x,z))continue;const h=groundH(x,z),hf=groundH(x+nx*10,z+nz*10),hb=groundH(x-nx*8,z-nz*8);if(h<hf+1.5||h+0.8<hb)continue;
+    const peek=[x+nx*4,z+nz*4],hide=[x-nx*12,z-nz*12];if(!safeSpot(t,hide[0],hide[1])||!safeSpot(t,peek[0],peek[1]))continue;const eye=[peek[0],groundH(peek[0],peek[1])+t.i.H+1.5,peek[1]];if(los(eye,[e.x,e.y+e.i.H*.7,e.z]))return {peek,hide,ridge:true,until:G.now+2.6}}
+  return null}
+function snipeFor(t,e){const dx=t.x-e.x,dz=t.z-e.z,L=hypot(dx,dz)||1,ax=e.x+dx/L*230,az=e.z+dz/L*230;let best=null,bs=1e9,n=0;
+  for(const b of W.bushes){if(hypot(b.x-ax,b.z-az)>90)continue;if(++n>8)break;const eye=[b.x,groundH(b.x,b.z)+t.i.H+1.8,b.z];if(!los(eye,[e.x,e.y+e.i.H*.75,e.z]))continue;const sc=hypot(b.x-t.x,b.z-t.z);if(sc<bs){bs=sc;best={hide:[b.x,b.z],peek:[b.x,b.z],bush:true,until:G.now+3.2}}}
+  return best||ridgeFor(t,e)}
+function setMode(ai,m){if(ai.mode===m)return;ai.mode=m;(ai.hist||(ai.hist=[])).push(m);if(ai.hist.length>18)ai.hist.shift()}
+function aiThink(t,dt){const ai=t.ai;if(!ai.role)ai.role='peek';if(ai.side!==-1&&ai.side!==1)ai.side=random()<.5?-1:1;ai.t-=dt;
+  if(ai.t<=0){ai.t=.26+random()*.2;let best=null,bd=1e9;const eye=eyeOf(t);const role=ai.role;
+    for(const e of G.tanks){if(!e.alive||e.team===t.team)continue;const remembered=ai.target===e&&G.now-ai.seenAt<8;if(!spotted(e,t.team)&&!remembered)continue;const d=hypot(e.x-t.x,e.z-t.z);if(d>900)continue;
+      const exposed=los(eye,[e.x,e.y+e.i.H*.7,e.z]);if(exposed)ai.seenAt=G.now;if(!exposed&&!remembered&&e.seen[t.team]<=G.now)continue;
+      let crowd=0;for(const a of G.tanks)if(a!==t&&a.ai&&a.team===t.team&&a.ai.target===e)crowd++;
+      const finish=e.hp<t.s.dmg*.95?80:0;let sc=d*.5+(e.hp/e.maxhp)*85-(exposed?32:0)-finish-(e===ai.target?40:0)+crowd*30;
+      if(role==='snipe')sc+=abs(d-230)*.4;if(role==='push')sc-=d<140?24:0;if(role==='flank'){const ef=[sin(e.yaw),cos(e.yaw)],to=vnorm([t.x-e.x,t.z-e.z]);sc-=(1-abs(ef[0]*to[0]+ef[1]*to[1]))*20}
+      if(sc<bd){bd=sc;best=e}}
     ai.look=null;const hb=ai.hitBy;if(hb&&(!hb.src.alive||G.now>hb.until))ai.hitBy=null;
     else if(hb&&G.now>=hb.at){const r=hb.src,dr=hypot(r.x-t.x,r.z-t.z),db=best?hypot(best.x-t.x,best.z-t.z):1e9;
-      if(!(best&&best!==r&&db<dr*.4&&db<120)){if(spotted(r,t.team)&&dr<520&&los(eye,[r.x,r.y+r.i.H*.7,r.z])){if(ai.target!==r){ai.target=r;ai.react=.15+random()*.2;ai.off=[(random()-.5)*1.2,(random()-.5)*.6,0]}best=r}else{best=null;ai.target=null;ai.look=r}}}
-    if(best!==ai.target){ai.target=best;ai.react=.5+random()*.7;ai.off=[(random()-.5)*1.2,(random()-.5)*.6,0]}
-    // defend home if it is being captured and we are close
-    ai.defend=G.cap[t.team]>5&&hypot(t.x-W.bases[t.team][0],t.z-W.bases[t.team][1])<320}
-  const e=ai.target;let goal=null,stop=false,face=null;const hpF=t.hp/t.maxhp;
+      if(!(best&&best!==r&&db<dr*.45&&db<140)){if(r.alive&&r.team!==t.team&&(spotted(r,t.team)||G.now-ai.seenAt<8)&&dr<700){best=r;ai.seenAt=G.now}else if(!best)ai.look=r}}
+    if(best&&best!==ai.target){ai.target=best;ai.react=.18+random()*.28;ai.off=[(random()-.5)*.35,(random()-.5)*.16,0];ai.cover=null}
+    else if(!best&&!(ai.target&&ai.target.alive&&G.now-ai.seenAt<8))ai.target=null;
+    ai.defend=G.cap[t.team]>5&&hypot(t.x-W.bases[t.team][0],t.z-W.bases[t.team][1])<360}
+  const e=ai.target,role=ai.role||'peek';let goal=null,stop=false,face=null,back=false;const hpF=t.hp/t.maxhp;
+  const exposed=e&&e.alive&&los(eyeOf(t),[e.x,e.y+e.i.H*.65,e.z]);
+  if(e&&e.alive&&(!ai.cover||G.now>ai.cover.until)){ai.cover=role==='snipe'?snipeFor(t,e):role==='ridge'? (ridgeFor(t,e)||coverFor(t,e)):coverFor(t,e)}
+  const cov=ai.cover;const reloading=t.rl>.4||G.now<ai.hideUntil;const dE=e?hypot(e.x-t.x,e.z-t.z):1e9;
+  let mode='cruise';
+  if(e&&e.alive){if(role==='snipe')mode=(dE<85||hpF<.4)?'reloc':(reloading&&cov?'hide':'hold');
+    else if(role==='flank'&&dE>75)mode='flank';
+    else if(role==='push'&&!reloading&&hpF>.42)mode='push';
+    else if(reloading||t.flash>.05)mode='hide';
+    else mode='peek';
+    if(role==='ridge'&&mode==='peek'&&!(cov&&cov.ridge)&&ridgeFor(t,e)){ai.cover=ridgeFor(t,e)}}
+  setMode(ai,mode);
   if(ai.defend&&!e)goal=W.bases[t.team];
-  else if(e){const d=hypot(e.x-t.x,e.z-t.z);const R={LT:210,MT:170,HT:85,TD:290}[t.s.c]*(G.time>200?.6:1)*(ai.push>0?.3:1);ai.push=max(0,(ai.push||0)-dt);
-    if(hpF<.3&&d<250){const b=W.bases[t.team];goal=[t.x+(t.x-e.x)*.6+(b[0]-t.x)*.2,t.z+(t.z-e.z)*.6+(b[1]-t.z)*.2]}
-    else if(d>R+40)goal=[e.x,e.z];else{stop=true;face=atan2(e.x-t.x,e.z-t.z)+(t.s.c==='HT'?(t.s.hs>40?0:(ai.lane-1||1)*.42):0)}}
-  else if(G.time>150&&(ai.hunt||(ai.hunt=G.tanks.find(x=>x.alive&&x.team!==t.team&&x.spotN>=0&&x.seen[t.team]>0)))&&ai.hunt.alive){goal=[ai.hunt.x,ai.hunt.z]}
-  else if(G.time>240&&!ai.defend){goal=W.bases[1-t.team];if(hypot(goal[0]-t.x,goal[1]-t.z)<W.baseR*.6)stop=true}
-  else{ai.hunt=null;const wps=ai.wps||(ai.wps=aiWaypoints(t));while(ai.wp<wps.length-1&&hypot(wps[ai.wp][0]-t.x,wps[ai.wp][1]-t.z)<22)ai.wp++;goal=wps[ai.wp];if(ai.wp===wps.length-1&&hypot(goal[0]-t.x,goal[1]-t.z)<W.baseR*.6)stop=true}
-  if(t.s.tt===0&&e){stop=hypot(e.x-t.x,e.z-t.z)<330;face=atan2(e.x-t.x,e.z-t.z)}
-  else if(!e&&ai.look&&ai.look.alive){const L=ai.look;if(t.s.tt===0||abs(angDiff(t.yaw,atan2(L.x-t.x,L.z-t.z)))>2.6&&t.s.tt<14){stop=true;face=atan2(L.x-t.x,L.z-t.z)}}
-  // steering
+  else if(e&&e.alive&&mode==='hide'&&cov){goal=cov.hide;back=true;if(hypot(cov.hide[0]-t.x,cov.hide[1]-t.z)<4.2){stop=true;back=false;face=atan2(e.x-t.x,e.z-t.z)}}
+  else if(e&&e.alive&&mode==='peek'&&cov){goal=cov.peek;const pd=hypot(cov.peek[0]-t.x,cov.peek[1]-t.z);if(pd<5||exposed){stop=true;const ang=t.s.tt===0?0:(role==='peek'||role==='ridge'?0.4:0.2)*ai.side;face=atan2(e.x-t.x,e.z-t.z)+ang}
+    if(pd<5&&!exposed){ai.bad=(ai.bad||0)+dt;if(ai.bad>.7){ai.bad=0;ai.side*=-1;ai.cover=null}}}
+  else if(e&&e.alive&&mode==='hold'){if(cov){goal=cov.hide;if(hypot(goal[0]-t.x,goal[1]-t.z)<6){stop=true;face=atan2(e.x-t.x,e.z-t.z)}}else{stop=true;face=atan2(e.x-t.x,e.z-t.z)}}
+  else if(e&&e.alive&&mode==='flank'){const dx=e.x-t.x,dz=e.z-t.z,L=hypot(dx,dz)||1;const ring=t.s.c==='LT'?78:52;goal=[clamp(e.x+(-dz/L)*ai.side*ring,-WS+100,WS-100),clamp(e.z+(dx/L)*ai.side*ring,-WS+100,WS-100)];if(dE<48&&!reloading){mode='peek';setMode(ai,'peek');if(cov)goal=cov.peek}}
+  else if(e&&e.alive&&mode==='push'){goal=[e.x,e.z];if(dE<36){stop=true;face=atan2(e.x-t.x,e.z-t.z)+(t.s.tt===0?0:.28*ai.side)}}
+  else if(e&&e.alive&&mode==='reloc'){const b=W.bases[t.team];goal=[t.x+(t.x-e.x)*.5+(b[0]-t.x)*.15,t.z+(t.z-e.z)*.5+(b[1]-t.z)*.15];ai.cover=null}
+  else if(e&&e.alive){goal=[e.x,e.z]}
+  else if(role==='push'&&G.time>90){goal=W.bases[1-t.team];if(hypot(goal[0]-t.x,goal[1]-t.z)<W.baseR*.6)stop=true}
+  else if(G.time>160&&(ai.hunt||(ai.hunt=G.tanks.find(x=>x.alive&&x.team!==t.team&&x.seen[t.team]>0)))&&ai.hunt.alive){goal=[ai.hunt.x,ai.hunt.z]}
+  else{ai.hunt=null;const wps=ai.wps||(ai.wps=aiWaypoints(t));while(ai.wp<wps.length-1&&hypot(wps[ai.wp][0]-t.x,wps[ai.wp][1]-t.z)<26)ai.wp++;goal=wps[ai.wp];if(ai.wp===wps.length-1&&hypot(goal[0]-t.x,goal[1]-t.z)<W.baseR*.6)stop=true}
+  if(t.s.tt===0&&e&&e.alive&&(mode==='peek'||mode==='hold'||mode==='push')){face=atan2(e.x-t.x,e.z-t.z);if(mode!=='push')stop=dE<360}
   t.thr=0;t.str=0;
-  if(ai.rev>0){ai.rev-=dt;t.thr=-1;t.str=ai.revStr;}
-  else if(!stop&&goal){let h=atan2(goal[0]-t.x,goal[1]-t.z);const blocked=a=>{for(const dd of [9,17]){const px=t.x+sin(a)*dd,pz=t.z+cos(a)*dd;if(max(abs(px),abs(pz))>WS-76)return true;if(obstacleAt(px,pz,tankRadius(t)*.9))return true;if(abs(groundH(px,pz)-t.y)>dd*.55)return true}return false};
-    const wetAhead=a=>waterInfo(t.x+sin(a)*16,t.z+cos(a)*16).deep;
-    if(blocked(h)||wetAhead(h)){for(const o of [.5,-.5,1,-1,1.6,-1.6]){if(!blocked(h+o*(ai.side||1))&&!wetAhead(h+o*(ai.side||1))){h+=o*(ai.side||1);break}}}
-    const dA=angDiff(t.yaw,h);t.str=clamp(dA*2.2,-1,1);t.thr=abs(dA)>1.1?.15:1;
-    if(wetAhead(t.yaw)||(groundH(t.x,t.z)-groundH(t.x+sin(t.yaw)*12,t.z+cos(t.yaw)*12))>4){t.thr=-.7;t.str=(ai.lane%2?1:-1)}
-    if(abs(t.vel)<.6&&t.thr>.5){ai.stuck+=dt;if(ai.stuck>2.2){ai.stuck=0;ai.rev=1.3+random();ai.revStr=random()<.5?-1:1;ai.side=-(ai.side||1)}}else ai.stuck=max(0,ai.stuck-dt)}
-  else if(face!==null){const dA=angDiff(t.yaw,face);t.str=abs(dA)>.08?clamp(dA*2,-1,1):0}
-  // aim + fire
-  if(e){ai.react-=dt;const ef=[sin(e.yaw),0,cos(e.yaw)];const to=vnorm([t.x-e.x,0,t.z-e.z]);const frontal=vdot(ef,to)>.55;
-    const y=frontal?(e.s.ar[3]>e.s.ar[0]*1.6?e.i.trH*.75:e.i.H*.55):e.i.H*.6;const pt=[e.x+ai.off[0],e.y+y+ai.off[1],e.z];const yw=aimTank(t,pt,dt);
-    const err=abs(angDiff(t.yaw+t.ty,yw));if(ai.react<=0&&t.rl<=0&&err<.03&&t.bloom<(hypot(e.x-t.x,e.z-t.z)<90?2.4:1.7)){const r=raycast(muzzle(t),gunDir(t),600,t);const de=hypot(e.x-t.x,e.z-t.z);
-      if(r.kind==='tank'&&r.tank.team===t.team&&r.tank.alive){}else if(r.kind!=='tank'&&r.t<de-6){ai.block=(ai.block||0)+dt;if(ai.block>2.5){ai.block=0;ai.push=6}}else{ai.block=0;fire(t);ai.off=[(random()-.5)*1.4,(random()-.5)*.7,0]}}}
-  else if(ai.look&&ai.look.alive){const L=ai.look;aimTank(t,[L.x,L.y+L.i.H*.6,L.z],dt)}
-  else{const h=[t.x+sin(t.yaw)*50,t.y+2,t.z+cos(t.yaw)*50];aimTank(t,h,dt)}}
+  const steer=(h)=>{const blocked=a=>{for(const dd of [9,16]){const px=t.x+sin(a)*dd,pz=t.z+cos(a)*dd;if(max(abs(px),abs(pz))>WS-76)return true;if(obstacleAt(px,pz,tankRadius(t)*.85))return true;if(t.y-groundH(px,pz)>dd*.45)return true}return false};const wet=a=>waterInfo(t.x+sin(a)*14,t.z+cos(a)*14).deep;
+    if(blocked(h)||wet(h)){for(const o of [.45,-.45,.9,-.9,1.5,-1.5]){if(!blocked(h+o*ai.side)&&!wet(h+o*ai.side)){h+=o*ai.side;break}}}
+    const dA=angDiff(t.yaw,h);t.str=clamp(dA*2.3,-1,1);t.thr=abs(dA)>1.05?.2:1;if(wet(t.yaw)||t.y-groundH(t.x+sin(t.yaw)*12,t.z+cos(t.yaw)*12)>4){t.thr=-.65;t.str=ai.side}};
+  if(ai.rev>0){ai.rev-=dt;t.thr=-1;t.str=ai.revStr||ai.side}
+  else if(!stop&&goal&&back&&hypot(goal[0]-t.x,goal[1]-t.z)>4){const h=atan2(goal[0]-t.x,goal[1]-t.z);if(abs(angDiff(t.yaw,h))>1.2){const bx=t.x-sin(t.yaw)*8,bz=t.z-cos(t.yaw)*8;if(waterInfo(bx,bz).deep||t.y-groundH(bx,bz)>3.6)steer(h);else{t.thr=-.9;t.str=clamp(angDiff(t.yaw+PI,h)*1.7,-1,1)}}else steer(h)}
+  else if(!stop&&goal){steer(atan2(goal[0]-t.x,goal[1]-t.z));if(abs(t.vel)<.55&&t.thr>.45){ai.stuck+=dt;if(ai.stuck>1.35){ai.stuck=0;ai.rev=.9+random()*.5;ai.revStr=ai.side;ai.side*=-1;ai.cover=null}}else ai.stuck=max(0,ai.stuck-dt)}
+  else if(face!=null){const dA=angDiff(t.yaw,face);t.str=abs(dA)>.06?clamp(dA*2.1,-1,1):0}
+  const canShoot=e&&e.alive&&(mode==='peek'||mode==='hold'||(mode==='push'&&exposed)||(mode==='flank'&&exposed));
+  if(e&&e.alive){ai.react-=dt;const dist=hypot(e.x-t.x,e.z-t.z),flight=dist/max(t.s.v,40);let lx=sin(e.yaw)*e.vel*flight,lz=cos(e.yaw)*e.vel*flight;const ll=hypot(lx,lz);if(ll>12){lx*=12/ll;lz*=12/ll}
+    const aimY=e.y+e.i.H*(e.s&&e.s.ar&&e.s.ar[3]>e.s.ar[0]*1.5?.45:.58);const pt=[e.x+lx+ai.off[0],aimY+ai.off[1],e.z+lz];const yw=aimTank(t,pt,dt);
+    const err=abs(angDiff(t.yaw+t.ty,yw));const bloomOk=t.bloom<(dist<110?2.15:1.55);
+    if(canShoot&&ai.react<=0&&t.rl<=0&&err<.022&&bloomOk){const r=raycast(muzzle(t),gunDir(t),700,t);
+      if(r.kind==='tank'&&r.tank.team===t.team&&r.tank.alive){}else if(r.kind!=='tank'&&r.t<dist-5){ai.block=(ai.block||0)+dt;if(ai.block>1.6){ai.block=0;ai.side*=-1;ai.cover=null;if(role==='peek'||role==='push')ai.push=3}}else if(fire(t)){ai.block=0;ai.shots=(ai.shots||0)+1;ai.hideUntil=G.now+max(1,min(t.rl,7)*.82);ai.off=[(random()-.5)*.3,(random()-.5)*.14,0];if(role!=='snipe'||!cov||!cov.bush)setMode(ai,'hide')}}}
+  else if(ai.look&&ai.look.alive)aimTank(t,[ai.look.x,ai.look.y+ai.look.i.H*.6,ai.look.z],dt);
+  else aimTank(t,[t.x+sin(t.yaw)*60,t.y+2,t.z+cos(t.yaw)*60],dt)}
 function obstacleAt(x,z,r){for(const b of W.obs){const c=cos(b.yaw),s=sin(b.yaw);const px=x-b.x,pz=z-b.z;const lx=-c*px+s*pz,lz=s*px+c*pz;if(abs(lx)<b.hw+r&&abs(lz)<b.hd+r)return true}for(const o of W.rocks)if(hypot(x-o.x,z-o.z)<o.r*.8+r)return true;return false}
 /* ---- matchmaking + battle start ---- */
 function tierSpread(tier){
@@ -1496,7 +1544,7 @@ function startBattle(mapId){const me=TANK[save.sel]||TANKS[0];const spread=tierS
   const ally=[me],enemy=[];for(let i=0;i<6;i++)ally.push(pick());for(const a of ally){const same=pool.filter(p=>p.t===a.t&&p.c===a.c);const same2=pool.filter(p=>p.t===a.t);const c=same.length&&random()<.6?same:same2.length?same2:pool;enemy.push(c[floor(random()*c.length)])}
   G.spread=spread.slice();
   ally.forEach((s,k)=>{const t=makeTank(s.id,0,k===0?'You':takeCall(names),k===0);G.tanks.push(t)});enemy.forEach(s=>G.tanks.push(makeTank(s.id,1,takeCall(names),false)));
-  for(const team of [0,1]){const list=G.tanks.filter(t=>t.team===team);const b=W.bases[team],dir=team===0?1:-1;list.forEach((t,k)=>{t.x=b[0]+(k-3)*17+(random()-.5)*4;t.z=b[1]+dir*(30+(k%2)*14);t.yaw=team===0?0:PI;if(t.ai){t.ai.lane=k%3;if(t.s.c==='HT'&&random()<.5)t.ai.lane=1}collide(t);updateMatrices(t)})}
+  for(const team of [0,1]){const list=G.tanks.filter(t=>t.team===team);const b=W.bases[team],dir=team===0?1:-1;list.forEach((t,k)=>{t.x=b[0]+(k-3)*17+(random()-.5)*4;t.z=b[1]+dir*(30+(k%2)*14);t.yaw=team===0?0:PI;if(t.ai){t.ai.lane=k%3;if(t.s.c==='HT'&&random()<.5)t.ai.lane=1;t.ai.role=roleFor(t.s.c);t.ai.side=random()<.5?-1:1;t.ai.mode='cruise'}collide(t);updateMatrices(t)});balanceRoles(list)}
   G.player=G.tanks[0];cam.yaw=0;cam.pitch=-.12;cam.dist=14;cam.sniper=0;G.mapName=M.n;G.state='battle';G.paused=false;buildMinimap();showScreen(null);hud.style.display='block';G.countdown=3;sound('start')}
 let resultTimer=0;
 function endBattle(win,reason){if(G.result)return;if(platoon.friend)noteRecent(platoon.friend);G.result={win,reason};const p=G.player;save.battles++;if(win===1)save.wins++;save.dmg+=p.dmg;save.kills+=p.kills;const earn=battleReward(p,win);addTankXp(p.id,earn.xp);save.fxp=(save.fxp|0)+earn.fxp;save.cr=(save.cr|0)+earn.cr;consumeBoosters();if(win===1&&random()<.28){const pool=['xp2','xp3','cr2','fxp3'];const id=pool[floor(random()*pool.length)];save.bag[id]=(save.bag[id]||0)+1;earn.drop=BOOST[id].n}G.earn=earn;G.unlockName=null;saveNow();if(G.netRole==='host')netTellEnd(win,reason);clearTimeout(resultTimer);resultTimer=setTimeout(()=>{if(G.state==='battle'&&G.result)showResults()},1600)}
@@ -2430,7 +2478,7 @@ function startPlatoonBattle(){
   for(const b of bots)G.tanks.push(makeTank(b.id,0,takeCall(names),false));
   for(const e of enemy)G.tanks.push(makeTank(e.id,1,takeCall(names),false));
   G.tanks.forEach((t,i)=>t.netSlot=i);
-  for(const team of [0,1]){const list=G.tanks.filter(t=>t.team===team);const b=W.bases[team],dir=team===0?1:-1;list.forEach((t,k)=>{t.x=b[0]+(k-3)*17+(random()-.5)*4;t.z=b[1]+dir*(30+(k%2)*14);t.yaw=team===0?0:PI;if(t.ai){t.ai.lane=k%3;if(t.s.c==='HT'&&random()<.5)t.ai.lane=1}collide(t);updateMatrices(t)})}
+  for(const team of [0,1]){const list=G.tanks.filter(t=>t.team===team);const b=W.bases[team],dir=team===0?1:-1;list.forEach((t,k)=>{t.x=b[0]+(k-3)*17+(random()-.5)*4;t.z=b[1]+dir*(30+(k%2)*14);t.yaw=team===0?0:PI;if(t.ai){t.ai.lane=k%3;if(t.s.c==='HT'&&random()<.5)t.ai.lane=1;t.ai.role=roleFor(t.s.c);t.ai.side=random()<.5?-1:1;t.ai.mode='cruise'}collide(t);updateMatrices(t)});balanceRoles(list)}
   G.player=G.tanks[0];cam.yaw=0;cam.pitch=-.12;cam.dist=14;cam.sniper=0;G.mapName=M.n;G.netRole='host';G.state='battle';G.paused=false;G.countdown=3;
   buildMinimap();
   const spec=G.tanks.map(t=>({id:t.id,team:t.team,name:t.name,human:t.netHuman?1:0,player:t.isPlayer?1:0,gun:t.gunI|0,mounts:t.mounts||null,x:Math.round(t.x*10)/10,z:Math.round(t.z*10)/10,yaw:Math.round(t.yaw*1000)/1000}));
