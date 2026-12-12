@@ -944,24 +944,20 @@ function buildTank(t){const m=t.m,L=m.L,W=m.W,H=m.H,Tw=m.T,camo=camoFn(t.nat,t.i
   const era=t.t<=5?0:t.t<=8?1:2,fut=!!(m.kt||(t.nat==='ne'&&t.t>=6)||(t.prem&&t.nat==='hy')),sd=(t.id.length*13+t.t*7+(t.id.charCodeAt(1)||0))%7;
   const hb=new MB();hb.sub=3;
   const trH=m.churchill?H*.86:clamp(H*.52,.75,1.05);
-  // Open track belt. Wheels, sprockets and the moving cleats are drawn later so they
-  // stay inside this loop and can spin with each track. The outer 7 cm is left open
-  // for the cleats, so the drive gear never pokes past the side, top, front or rear.
-  const yLo=.06,yHi=trH-.06,rad=(yHi-yLo)*.5,yc=(yLo+yHi)*.5;
-  const zcF=L/2-.08-rad-.1,zcR=-L/2+.08+rad+.1;
+  // Smooth belt. Tread is a scrolling texture, not boxes. Wheels sit on the bottom run.
+  const thk=Math.max(.09,trH*.12),botC=.02+thk*.5,topC=trH-thk*.5,yC=(botC+topC)*.5,rC=Math.max(.12,(topC-botC)*.5);
+  const zcF=L/2-.08-rC,zcR=-L/2+.08+rC;
+  const yBotIn=botC+thk*.5,yTopIn=topC-thk*.5,open=Math.max(.2,yTopIn-yBotIn);
+  const rWheel=open*.47;
   const nw=m.wh||Math.max(4,Math.round((L-1.2)/(m.churchill?.55:.85)));
-  const rWheel=Math.min(m.churchill?.2:(m.wr||clamp(trH*.28,.16,.34)),rad*.42);
   const gearWheels=[];
-  for(let i=0;i<nw;i++){const z=m.wh?-L/2+1.35+(L-2.7)*(i/(nw-1)):zcR+rad*1.05+(zcF-zcR-rad*2.1)*(i/(nw-1));gearWheels.push({z,y:yc,r:rWheel})}
-  const trackGear={trH,Tw,zcF,zcR,yLo,yHi,rad,yc,inset:.07,wheels:gearWheels,
-    sprocket:{z:zcF-rad*.35,y:yc,r:Math.min(rad*.4,rWheel*1.15)},
-    idler:{z:zcR+rad*.35,y:yc,r:Math.min(rad*.36,rWheel)}};
+  const zA=zcR+rC*.72,zB=zcF-rC*.72;
+  for(let i=0;i<nw;i++){const z=nw<2?(zA+zB)*.5:zA+(zB-zA)*(i/(nw-1));gearWheels.push({z,y:yBotIn+rWheel,r:rWheel})}
+  const rEnd=open*.49;
+  const trackGear={trH,Tw,thk,y1:trH,yC,rC,zcF,zcR,yBotIn,pitch:.18,wheels:gearWheels,
+    sprocket:{z:zcF-rEnd*.06,y:yBotIn+rEnd,r:rEnd},
+    idler:{z:zcR+rEnd*.1,y:yBotIn+rEnd*.9,r:rEnd*.9}};
   for(const s of [-1,1]){const x0=s*(W/2-Tw),x1=s*W/2;const xa=min(x0,x1),xb=max(x0,x1);
-    const xIn=s>0?xa:xa+trackGear.inset,xOut=s>0?xb-trackGear.inset:xb;
-    hb.box(xIn,.02,zcR,xOut,yLo+.04,zcF,TRACK);
-    hb.box(xIn,yHi-.04,zcR,xOut,trH,zcF,TRACK);
-    for(let k=1;k<6;k++){const a=-PI/2+k/6*PI,th=.07;const y=yc+sin(a)*rad;const zf=zcF+cos(a)*rad,zr=zcR-cos(a)*rad;
-      hb.box(xIn,y-th,zf-th,xOut,y+th,zf+th,TRACK);hb.box(xIn,y-th,zr-th,xOut,y+th,zr+th,TRACK)}
     if(m.sk&&!m.churchill)hb.box(s>0?xb-.02:xa,trH*.55,-L/2+.5,s>0?xb:xa+.02,trH+.02,L/2-.6,camo);
     if(!m.sp&&!m.fe&&!m.churchill){hb.box(xa,trH,-L/2+.05,xb,trH+.05,L/2-.05,camo);
       hb.off=BT_LITE;hb.hexa([[xa,trH*.74,L/2+.08],[xb,trH*.74,L/2+.08],[xb,trH,L/2-.06],[xa,trH,L/2-.06],[xa,trH*.78,L/2+.1],[xb,trH*.78,L/2+.1],[xb,trH+.05,L/2-.04],[xa,trH+.05,L/2-.04]],camo);
@@ -1491,7 +1487,8 @@ function updateCamera(){const p=G.player;const i=p.i;const sn=cam.sniper&&p.aliv
 /* ===== render ===== */
 let DPR=1,VW=1,VH=1;function resize(){DPR=min(devicePixelRatio||1,1.5);VW=innerWidth;VH=innerHeight;cv.width=VW*DPR|0;cv.height=VH*DPR|0;ov.width=VW*DPR|0;ov.height=VH*DPR|0;gl.viewport(0,0,cv.width,cv.height)}addEventListener('resize',resize);resize();
 gl.enable(gl.DEPTH_TEST);gl.enableVertexAttribArray(A3.p);
-function begin3D(VP,eye,fog,fogD){gl.useProgram(P3);gl.enableVertexAttribArray(A3.p);gl.enableVertexAttribArray(A3.n);gl.enableVertexAttribArray(A3.c);curFogD=fogD;gl.uniformMatrix4fv(U.uVP,false,VP);gl.uniform3fv(U.uL,SUN);gl.uniform3fv(U.uFog,fog);gl.uniform3fv(U.uEye,eye);gl.uniform1f(U.uFogD,fogD);gl.uniformMatrix4fv(U.uLVP,false,litVP);gl.uniform1f(U.uShOn,shReady&&gfxHigh()?1:0);gl.uniform1f(U.uAmb,1);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shReady&&gfxHigh()?shTex:dummyTex());gl.uniform1i(U.uSh,0)}
+let curFog=[.6,.7,.8],curEye=[0,2,8];
+function begin3D(VP,eye,fog,fogD){gl.useProgram(P3);gl.enableVertexAttribArray(A3.p);gl.enableVertexAttribArray(A3.n);gl.enableVertexAttribArray(A3.c);curFogD=fogD;curFog=fog;curEye=eye;gl.uniformMatrix4fv(U.uVP,false,VP);gl.uniform3fv(U.uL,SUN);gl.uniform3fv(U.uFog,fog);gl.uniform3fv(U.uEye,eye);gl.uniform1f(U.uFogD,fogD);gl.uniformMatrix4fv(U.uLVP,false,litVP);gl.uniform1f(U.uShOn,shReady&&gfxHigh()?1:0);gl.uniform1f(U.uAmb,1);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shReady&&gfxHigh()?shTex:dummyTex());gl.uniform1i(U.uSh,0)}
 function castShadows(center,rad,draw){if(!gfxHigh()){litVP=ID;return}initShadow();if(!shReady)return;litVP=lightMatrix(center,rad);gl.bindFramebuffer(gl.FRAMEBUFFER,shFbo);gl.viewport(0,0,1024,1024);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(PSH);gl.uniformMatrix4fv(USH.vp,false,litVP);gl.enableVertexAttribArray(ASH);gl.disableVertexAttribArray(A3.n);gl.disableVertexAttribArray(A3.c);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.6,2.5);draw();gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height)}
 let skyBuf=null,curFogD=800;
 function skyMesh(){if(skyBuf)return skyBuf;const mb=new MB(),n=32,rings=14,R=520,rows=[];
@@ -1501,25 +1498,64 @@ function skyMesh(){if(skyBuf)return skyBuf;const mb=new MB(),n=32,rings=14,R=520
   skyBuf=upload(mb);return skyBuf}
 function drawSky(eye){gl.depthMask(false);gl.uniform1f(U.uShOn,0);gl.uniform1f(U.uAmb,3.2);gl.uniform1f(U.uFogD,9000);drawMesh(skyMesh(),m4yp(0,0,[eye[0],0,eye[2]]),[1,1,1]);gl.uniform1f(U.uAmb,1);gl.uniform1f(U.uFogD,curFogD);gl.uniform1f(U.uShOn,shReady&&gfxHigh()?1:0);gl.depthMask(true)}
 const _GM=new Float32Array(16),_GL=new Float32Array(16);
-let _gearMesh=null;
-function gearMesh(){if(_gearMesh)return _gearMesh;const cleat=new MB();cleat.box(-.5,-.5,-.5,.5,.5,.5,[.16,.15,.13]);const wheel=new MB();wheel.cylX(-.5,.5,0,0,1,10,[.18,.18,.16]);const hub=new MB();hub.cylX(-.5,.5,0,0,.28,8,[.28,.28,.26]);const spoke=new MB();spoke.box(-.5,-.1,-1,.5,.1,1,[.55,.54,.48]);_gearMesh={cleat:upload(cleat),wheel:upload(wheel),hub:upload(hub),spoke:upload(spoke)};return _gearMesh}
+let _gearMesh=null,_treadTex=null,_beltCache={};
+const PT=prog(`attribute vec3 aP,aN;attribute vec2 aUV;uniform mat4 uVP,uM;uniform float uScroll;varying vec3 vN,vW;varying vec2 vUV;
+void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=mat3(uM)*aN;vUV=vec2(aUV.x+uScroll,aUV.y);gl_Position=uVP*w;}`,
+`precision mediump float;varying vec3 vN,vW;varying vec2 vUV;uniform sampler2D uTex;uniform vec3 uL,uFog,uEye;uniform float uFogD;
+void main(){vec3 n=normalize(vN);float nd=max(dot(n,uL),0.);vec3 tex=texture2D(uTex,vUV).rgb;vec3 lit=tex*(.38+.78*nd);float f=clamp((length(vW-uEye)-uFogD*.28)/(uFogD*.72),0.,1.);gl_FragColor=vec4(mix(lit,uFog,f*f),1.);}`);
+const UT={vp:gl.getUniformLocation(PT,'uVP'),m:gl.getUniformLocation(PT,'uM'),scroll:gl.getUniformLocation(PT,'uScroll'),tex:gl.getUniformLocation(PT,'uTex'),l:gl.getUniformLocation(PT,'uL'),fog:gl.getUniformLocation(PT,'uFog'),eye:gl.getUniformLocation(PT,'uEye'),fogD:gl.getUniformLocation(PT,'uFogD')};
+const AT={p:gl.getAttribLocation(PT,'aP'),n:gl.getAttribLocation(PT,'aN'),uv:gl.getAttribLocation(PT,'aUV')};
+function treadTex(){if(_treadTex)return _treadTex;const c=document.createElement('canvas');c.width=64;c.height=32;const g=c.getContext('2d');
+  g.fillStyle='#161410';g.fillRect(0,0,64,32);
+  g.fillStyle='#3c3a34';g.fillRect(2,3,46,26);
+  g.fillStyle='#d5ccb4';g.fillRect(48,1,10,30);
+  g.fillStyle='#070706';g.fillRect(60,0,4,32);
+  g.fillStyle='#4a463e';g.fillRect(0,0,64,3);g.fillRect(0,29,64,3);
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  _treadTex=t;return t}
+function beltMesh(g){const key=[g.zcF.toFixed(3),g.zcR.toFixed(3),g.yC.toFixed(3),g.rC.toFixed(3),g.thk.toFixed(3),g.Tw.toFixed(3),g.pitch].join('|');
+  if(_beltCache[key])return _beltCache[key];
+  const {zcF,zcR,yC,rC,thk,Tw,pitch}=g,half=Tw*.5,straight=zcF-zcR,arc=PI*rC;
+  const nS=Math.max(8,Math.round(straight/.28)),nA=10,pts=[];
+  for(let i=0;i<=nS;i++){const u=i/nS;pts.push({y:yC-rC,z:zcF-u*straight,ny:-1,nz:0,s:u*straight})}
+  for(let i=1;i<=nA;i++){const a=i/nA*PI;pts.push({y:yC-cos(a)*rC,z:zcR-sin(a)*rC,ny:-cos(a),nz:-sin(a),s:straight+a*rC})}
+  const s1=straight+arc;
+  for(let i=1;i<=nS;i++){const u=i/nS;pts.push({y:yC+rC,z:zcR+u*straight,ny:1,nz:0,s:s1+u*straight})}
+  const s2=s1+straight;
+  for(let i=1;i<nA;i++){const a=i/nA*PI;pts.push({y:yC+cos(a)*rC,z:zcF+sin(a)*rC,ny:cos(a),nz:sin(a),s:s2+a*rC})}
+  const buf=[];
+  const push=(p,n,u,v)=>buf.push(p[0],p[1],p[2],n[0],n[1],n[2],u,v);
+  const quad=(a,b,c,d,n,ua,ub,va,vb)=>{push(a,n,ua,va);push(b,n,ub,va);push(c,n,ub,vb);push(a,n,ua,va);push(c,n,ub,vb);push(d,n,ua,vb)};
+  const total=straight*2+arc*2;
+  for(let i=0;i<pts.length;i++){const A=pts[i],B=pts[(i+1)%pts.length];
+    const oA=[0,A.y+A.ny*thk*.5,A.z+A.nz*thk*.5],iA=[0,A.y-A.ny*thk*.5,A.z-A.nz*thk*.5];
+    const oB=[0,B.y+B.ny*thk*.5,B.z+B.nz*thk*.5],iB=[0,B.y-B.ny*thk*.5,B.z-B.nz*thk*.5];
+    const ua=A.s/pitch,ub=(i===pts.length-1?total:B.s)/pitch;
+    const nO=[0,A.ny,A.nz];
+    quad([half,oA[1],oA[2]],[-half,oA[1],oA[2]],[-half,oB[1],oB[2]],[half,oB[1],oB[2]],nO,ua,ub,0,1);
+    quad([half,iA[1],iA[2]],[half,oA[1],oA[2]],[half,oB[1],oB[2]],[half,iB[1],iB[2]],[1,0,0],ua,ub,0,1);
+    quad([-half,oA[1],oA[2]],[-half,iA[1],iA[2]],[-half,iB[1],iB[2]],[-half,oB[1],oB[2]],[-1,0,0],ua,ub,0,1)}
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(buf),gl.STATIC_DRAW);
+  return _beltCache[key]={b,n:buf.length/8}}
+function gearMesh(){if(_gearMesh)return _gearMesh;const wheel=new MB();wheel.cylX(-.5,.5,0,0,1,10,[.2,.2,.18]);const hub=new MB();hub.cylX(-.5,.5,0,0,.28,8,[.42,.41,.38]);const spoke=new MB();spoke.box(-.5,-.1,-1,.5,.1,1,[.62,.6,.54]);_gearMesh={wheel:upload(wheel),hub:upload(hub),spoke:upload(spoke)};return _gearMesh}
 function gearLocal(x,y,z,ang,sx,sy,sz){const c=cos(ang),s=sin(ang);
   _GL[0]=sx;_GL[1]=0;_GL[2]=0;_GL[3]=0;_GL[4]=0;_GL[5]=c*sy;_GL[6]=s*sy;_GL[7]=0;_GL[8]=0;_GL[9]=-s*sz;_GL[10]=c*sz;_GL[11]=0;_GL[12]=x;_GL[13]=y;_GL[14]=z;_GL[15]=1}
 function drawGear(mesh,world){const a=world,b=_GL,o=_GM;for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}drawMesh(mesh,o)}
-function drawSpinWheel(world,xm,xw,w,ph,gm){const spin=ph/Math.max(.15,w.r);const ww=Math.max(.04,xw*.55);gearLocal(xm,w.y,w.z,spin,ww,w.r,w.r);drawGear(gm.wheel,world);gearLocal(xm,w.y,w.z,spin,ww*.55,w.r*.2,w.r*.2);drawGear(gm.hub,world);gearLocal(xm,w.y,w.z,spin,ww*.8,w.r*.12,w.r*.72);drawGear(gm.spoke,world);gearLocal(xm,w.y,w.z,spin+PI/2,ww*.8,w.r*.12,w.r*.72);drawGear(gm.spoke,world)}
-function loopLen(g){const straight=g.zcF-g.zcR,arc=PI*g.rad;return {straight,arc,len:straight*2+arc*2}}
-function loopAt(g,d){const L=loopLen(g);d=((d%L.len)+L.len)%L.len;const {straight,arc}=L,{zcF,zcR,yLo,yHi,rad,yc}=g;
-  if(d<straight){const u=d/straight;return [yLo,zcF-u*straight,0]}
-  d-=straight;if(d<arc){const a=d/arc*PI;return [yc-cos(a)*rad,zcF+sin(a)*rad,a]}
-  d-=arc;if(d<straight){const u=d/straight;return [yHi,zcR+u*straight,PI]}
-  d-=straight;const a=d/arc*PI;return [yc+cos(a)*rad,zcR-sin(a)*rad,PI+a]}
-function drawRunningGear(t,world){const i=t.i,g=i&&i.gear;if(!g||!world)return;const gm=gearMesh();const W=i.W,Tw=g.Tw,n=Math.max(10,Math.min(18,Math.round(i.L/.42)));
-  const Lp=loopLen(g),step=Lp.len/n;const detail=!t._far;
-  for(const s of [-1,1]){const x0=s*(W/2-Tw),x1=s*W/2,xa=min(x0,x1),xb=max(x0,x1);
-    const ph=s>0?(t.phR||0):(t.phL||0);const xC=s>0?xb-g.inset*.5:xa+g.inset*.5;
-    for(let k=0;k<n;k++){const p=loopAt(g,ph+k*step);gearLocal(xC,p[0],p[1],p[2],g.inset*.95,.08,.16);drawGear(gm.cleat,world)}
-    if(!detail)continue;
-    const xLo=s>0?xa+.03:xa+g.inset+.02,xHi=s>0?xb-g.inset-.02:xb-.03,xw=(xHi-xLo),xm=(xLo+xHi)*.5;
+function drawSpinWheel(world,xm,xw,w,ph,gm){const spin=ph/Math.max(.15,w.r);const ww=Math.max(.05,xw*.72);gearLocal(xm,w.y,w.z,spin,ww,w.r,w.r);drawGear(gm.wheel,world);gearLocal(xm,w.y,w.z,spin,ww*.5,w.r*.18,w.r*.18);drawGear(gm.hub,world);gearLocal(xm,w.y,w.z,spin,ww*.75,w.r*.1,w.r*.7);drawGear(gm.spoke,world);gearLocal(xm,w.y,w.z,spin+PI/2,ww*.75,w.r*.1,w.r*.7);drawGear(gm.spoke,world)}
+function drawBelt(mesh,world,cx,scroll){const o=_GM;for(let i=0;i<12;i++)o[i]=world[i];o[12]=world[0]*cx+world[12];o[13]=world[1]*cx+world[13];o[14]=world[2]*cx+world[14];o[15]=world[3]*cx+world[15];
+  gl.uniformMatrix4fv(UT.m,false,o);gl.uniform1f(UT.scroll,scroll);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.b);
+  gl.vertexAttribPointer(AT.p,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(AT.n,3,gl.FLOAT,false,32,12);gl.vertexAttribPointer(AT.uv,2,gl.FLOAT,false,32,24);gl.drawArrays(gl.TRIANGLES,0,mesh.n)}
+function drawRunningGear(t,world){const i=t.i,g=i&&i.gear;if(!g||!world)return;const mesh=beltMesh(g),gm=gearMesh(),W=i.W,Tw=g.Tw,cx=W/2-Tw*.5;
+  gl.useProgram(PT);gl.uniformMatrix4fv(UT.vp,false,cam.VP);gl.uniform3fv(UT.l,SUN);gl.uniform3fv(UT.fog,curFog);gl.uniform3fv(UT.eye,curEye);gl.uniform1f(UT.fogD,curFogD);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,treadTex());gl.uniform1i(UT.tex,0);
+  gl.disableVertexAttribArray(A3.c);gl.enableVertexAttribArray(AT.p);gl.enableVertexAttribArray(AT.n);gl.enableVertexAttribArray(AT.uv);
+  drawBelt(mesh,world,cx,-(t.phR||0)/g.pitch);drawBelt(mesh,world,-cx,-(t.phL||0)/g.pitch);
+  gl.disableVertexAttribArray(AT.uv);gl.useProgram(P3);gl.enableVertexAttribArray(A3.p);gl.enableVertexAttribArray(A3.n);gl.enableVertexAttribArray(A3.c);
+  if(t._far)return;
+  const xw=Tw*.78;
+  for(const s of [-1,1]){const xm=s*cx,ph=s>0?(t.phR||0):(t.phL||0);
     for(let wi=0;wi<g.wheels.length;wi++)drawSpinWheel(world,xm,xw,g.wheels[wi],ph,gm);
     drawSpinWheel(world,xm,xw,g.sprocket,ph,gm);drawSpinWheel(world,xm,xw,g.idler,ph,gm)}}
 function drawTank(t){const hi=gfxHigh(),far=!hi||t!==G.player&&cam.eye&&hypot(t.x-cam.eye[0],t.z-cam.eye[2])>(cam.sniper?150:45);const md=far?liteOf(t):t.md;const tint=t.alive?[1,1,1]:[.28,.26,.24];const add=t.flash>0?[t.flash*1.6,t.flash*.6,0]:null;gl.uniform1f(U.uSpec,hi?(t.alive?1:.3):0);drawMesh(md.hull,t.M,tint,add);t._far=far&&t!==G.player;drawRunningGear(t,t.M);if(!(t===G.player&&cam.sniper&&t.alive)){drawMesh(md.turret,t.Mt,tint,add);drawMesh(md.gun,t.Mg,tint,add)}gl.uniform1f(U.uSpec,0)}
