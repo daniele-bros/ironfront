@@ -2242,7 +2242,7 @@ class World{
   generateChunk(cx,cz){
     let c=this.getChunk(cx,cz);if(!c){c=new Chunk(cx,cz);this.chunks.set(chunkKey(cx,cz),c)}
     if(c.generated)return c;
-    if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.sift)return this.generateSiftChunk(c);
+    if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.sift)return this.generateSiftChunk(c);if(this._wt===undefined)wtInit(this);
     const bl=c.blocks,mt=c.meta;const wx=cx*16,wz=cz*16;const rng=mulberry32(hashInt(cx,cz,0,this.seed));
     const g2=this.gen>=2,GHO=g2?GEN2_H:GH;const pre=[];
     if(g2)for(let x=0;x<16;x++)for(let z=0;z<16;z++)pre[x*16+z]=this.columnInfo(wx+x,wz+z);
@@ -2283,7 +2283,7 @@ class World{
     if(this.war2)this.war2Surface(c,infos,rng);
     this.decorate(c,infos,rng);
     if(this.war2)this.war2Post(c,infos,rng);else this.placeStructures(c,infos,rng);
-    hzDecorate(this,c,infos);
+    hzDecorate(this,c,infos);if(this._wt)wtApplyChunk(this,c);
     // pending writes from neighbours' trees etc.
     const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0&&!BLOCKS[bl[i]].leaves)continue;bl[i]=id;mt[i]=meta}}
     // saved modifications
@@ -9655,7 +9655,173 @@ function ctfSeekTick(dt){const c=game.ctf;if(!c||c.phase!=='hunt'||MP.public||ga
 function ctfCommand(args,say){const c=game.ctf;if(!world||!world.war2){say('Capture the flag runs on Jungle War worlds');return}if(MP.active&&!MP.host){say('Only the host can restart the match');return}
   if(args[0]==='restart'||args[0]==='reset'){if(c)for(const t of ['blue','red']){const f=c.flags[t];if(f.x!==null&&world.getBlock(f.x,f.y,f.z)===CTF_BLOCK[t])world.setBlock(f.x,f.y,f.z,0,0)}for(const m of CTF_SEEKERS)m.dead=true;CTF_SEEKERS=[];ctfStart(false);say('New match: hide your flag');return}
   if(!c){say('No match yet');return}say('Phase '+c.phase+(c.phase==='hide'?' ('+ctfFmt(c.hideT)+' left)':c.phase==='hunt'?' (day '+((world.day|0)-(c.day0|0))+' of '+CTF_DAYS+')':'')+'. Teams: '+Object.values(c.teams).filter(t=>t==='blue').length+' blue, '+Object.values(c.teams).filter(t=>t==='red').length+' red')}
-function findSpawn(){if(game.mods&&game.mods.war2)return [CTF_BASE.blue[0]+0.5,world.columnInfo(CTF_BASE.blue[0],CTF_BASE.blue[1]).height+2,CTF_BASE.blue[1]-7.5];/* Jungle War: inside the blue depot, by the flag pole */if(typeof lifePlace==='function'&&lifePlace()==='island'){for(let r=48;r<130;r+=3){for(let a=0;a<PI*2;a+=0.28){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>=SEA+1&&info.height<=SEA+5&&info.biome===BI.beach)return [x+0.5,info.height+1,z+0.5]}}return [80.5,SEA+4,0.5]}if(typeof lifePlace==='function'&&lifePlace()==='ocean'){for(let r=0;r<400;r+=4){for(let a=0;a<PI*2;a+=0.5){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>SEA+1)return [x+0.5,info.height+1,z+0.5]}}return [0.5,SEA+4,0.5]}for(let r=0;r<400;r+=8){for(let a=0;a<PI*2;a+=0.7){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=world.columnInfo(x,z);if(info.height>SEA+1&&info.biome!==BI.mountains&&info.biome!==BI.ocean)return [x+0.5,info.height+1,z+0.5]}}return [0.5,80,0.5]}
+/* ===================== WATCHTOWERS =====================
+   Every Realistic Life world (Alaskan Wilderness, Amazon Jungle, Desert, Ocean Only, Deserted Island) and every Jungle War world
+   has ONE 50-block watchtower, at least 100 blocks from the world spawn. Nothing random: the spot comes from the world seed, so it is the
+   same every time and for every player in a multiplayer world. One blueprint (wtBlueprint) builds all of them, and each biome just
+   brings its own palette (WT_THEMES). /tower says where it is and /tower tp takes you to its door. */
+const WT_H=50;                   // layers 0..49 above baseY: topY-baseY+1 === 50
+const WT_MIN_DIST=100;           // never closer than this to the world spawn
+const WT_RINGS=[126,134,143,153,165,179,195,214,238,266,300];
+const WT_THEMES={
+  alaska:{name:'Alaskan Watchtower',found:52,plinth:52,floor:51,wallLo:52,wallMid:51,wallHi:52,loTop:11,hiFrom:36,bands:[12,24,36],band:46,post:46,core:52,stair:181,slab:182,astair:60,trim:46,merlon:52,rail:183,roofStair:181,roofBlock:80,plate:80,apex:93,snow:true},
+  amazon:{name:'Jungle Watchtower',found:30,plinth:30,floor:5,wallLo:168,wallMid:5,wallHi:168,loTop:11,hiFrom:36,bands:[12,24],band:15,post:15,core:30,stair:58,slab:55,astair:59,trim:15,merlon:168,rail:61,roofStair:58,roofBlock:15,plate:5,apex:53,vines:true},
+  desert:{name:'Desert Watchtower',found:19,plinth:19,floor:19,wallLo:19,wallMid:19,wallHi:19,loTop:11,hiFrom:36,bands:[9,10,21,22,33,34],band:27,post:19,postAcc:[8,24],core:19,stair:58,slab:55,astair:58,trim:24,merlon:19,rail:61,roofStair:0,roofSolid:27,roofBlock:24,plate:24,apex:53},
+  ocean:{name:'Lighthouse Watchtower',found:92,plinth:91,floor:52,wallFn:t=>t<5?91:(Math.floor((t-5)/5)%2===0?20:27),bands:[],post:0,core:52,stair:60,slab:57,astair:60,trim:91,merlon:52,rail:170,roofStair:60,roofBlock:92,plate:93,apex:93},
+  island:{name:'Castaway Watchtower',found:19,plinth:19,floor:5,wallLo:19,wallMid:5,wallHi:5,loTop:7,hiFrom:99,bands:[8,20,32],band:15,post:15,core:19,stair:58,slab:55,astair:58,trim:15,merlon:5,rail:61,roofStair:0,roofSolid:144,roofBlock:15,plate:144,apex:53,vines:true},
+  war:{name:'Jungle War Lookout',found:4,plinth:30,floor:5,wallLo:4,wallMid:168,wallHi:4,loTop:11,hiFrom:36,bands:[18,30],band:25,post:15,core:4,stair:59,slab:56,astair:59,trim:4,merlon:4,rail:170,roofStair:59,roofBlock:25,plate:25,apex:53}
+};
+/* where a world spawns: the same search findSpawn() has always used, but it can run for any World (the watchtower needs it before the player exists) */
+function wtScore(W,place,x,z,sx,sz,wet,cab){
+  const d=Math.hypot(x+0.5-sx,z+0.5-sz);if(d<WT_MIN_DIST+25)return null; // 25 blocks of slack: the real spawn is nudged to open ground (a few blocks), so the tower stays 100+ from it
+  if(place==='war'){ // Jungle War: a finite map, so stay on the blue half and out of the two bases
+    if(abs(x)>205||z<110||z>470)return null;
+    for(const b of [[-24,416,24,464],[110,360,190,440]])if(x>b[0]-22&&x<b[2]+22&&z>b[1]-22&&z<b[3]+22)return null}
+  if(cab&&Math.hypot(x-cab.x,z-cab.z)<34)return null; // keep clear of the Alaskan cabin
+  let hmin=1e9,hmax=-1e9,wetN=0;
+  for(let dx=-6;dx<=6;dx+=2)for(let dz=-6;dz<=6;dz+=2){const i=W.columnInfo(x+dx,z+dz);if(i.wvoid)return null;const h=i.height;if(h<hmin)hmin=h;if(h>hmax)hmax=h;if(h<=SEA+1)wetN++}
+  const spread=hmax-hmin;
+  if(wet){if(spread>14||hmax>118)return null}else if(wetN||spread>7||hmax>118)return null;
+  const ci=W.columnInfo(x,z);const pen=(place==='alaska'&&ci.biome===BI.mountains)?15:0;
+  return {score:100-spread*3-wetN*0.6-pen-(d-125)*0.1,G:Math.max(hmax,wet?SEA+1:hmax),dist:d,spread,wet:wetN>0}
+}
+function wtSpotFor(W){
+  if(W.nether||W.end||W.sift)return null;
+  const place=W.war2?'war':(typeof lifePlace==='function'?lifePlace():'');
+  if(!place||!WT_THEMES[place])return null;
+  const sp=findSpawnFor(W),sx=sp[0],sz=sp[2];
+  const rng=mulberry32(hashInt(floor(sx),floor(sz),2112,W.seed)),a0=rng()*PI*2;
+  const cab=(place==='alaska'&&W.cabinSpot)?W.cabinSpot():null;
+  for(const wet of [false,true]){
+    let best=null;
+    for(let ri=0;ri<WT_RINGS.length;ri++){
+      const r=WT_RINGS[ri],n=12+ri*2;
+      for(let k=0;k<n;k++){
+        const a=a0+k*(PI*2/n)+ri*0.37,x=floor(sx+Math.cos(a)*r),z=floor(sz+Math.sin(a)*r);
+        const s=wtScore(W,place,x,z,sx,sz,wet,cab);if(!s)continue;
+        if(!best||s.score>best.score)best={x,z,G:s.G,score:s.score,dist:s.dist,wet:s.wet,spread:s.spread};
+        if(s.score>=92)break}
+      if(best&&best.score>=92)break}
+    if(best){const T=WT_THEMES[place];return {place,name:T.name,x:best.x,z:best.z,G:best.G,baseY:best.G+1,topY:best.G+WT_H,height:WT_H,dist:Math.hypot(best.x+0.5-sx,best.z+0.5-sz),spawn:[sx,sz],wet:best.wet,spread:best.spread}}
+  }
+  return null // nowhere sensible within 300 blocks (not expected): this world simply has no tower
+}
+function wtInit(W){
+  W._wt=null;
+  try{const s=wtSpotFor(W);if(s&&s.topY<CH-8){W._wt=s;(W.keepClear||(W.keepClear=[])).push([s.x-10,s.z-10,s.x+10,s.z+22,s.G])}} // no trees or tall grass grow into the tower
+  catch(e){console.warn('watchtower spot',e)}
+}
+/* the blueprint: every block of the tower as [dx,t,dz,id,meta], dx/dz from the tower's centre column, t = layers above baseY (negative = foundation) */
+function wtBlueprint(W,s){
+  if(s.bp)return s.bp;
+  const T=WT_THEMES[s.place],X=s.x,Z=s.z,G=s.G,y0=G+1;
+  const M=new Map(),K=(dx,t,dz)=>((dx+40)<<16)|((t+100)<<8)|(dz+40);
+  const put=(dx,t,dz,id,m)=>{M.set(K(dx,t,dz),[dx,t,dz,id,m|0])};
+  const has=(dx,t,dz)=>{const e=M.get(K(dx,t,dz));return !!(e&&e[3])};
+  const box=(x0,t0,z0,x1,t1,z1,id,m)=>{for(let x=x0;x<=x1;x++)for(let t=t0;t<=t1;t++)for(let z=z0;z<=z1;z++)put(x,t,z,id,m)};
+  const wallAt=t=>T.wallFn?T.wallFn(t):T.bands.includes(t)?T.band:t<=T.loTop?T.wallLo:t>=T.hiFrom?T.wallHi:T.wallMid;
+  const postAt=t=>!T.post?wallAt(t):(T.postAcc&&t%T.postAcc[0]===T.postAcc[0]-1)?T.postAcc[1]:T.post;
+  const LAMP=158,TORCH=32,CHEST=39;
+  // 1. clear the whole footprint (and a path in front of the door) so no hill, tree or bush is left poking through
+  box(-7,0,-7,7,WT_H+2,7,0);box(-2,0,7,2,5,15,0);
+  // 2. foundation: a 13 x 13 plinth that goes down to the ground in every column, so the tower never floats on a hill or a shore
+  for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++){
+    const th=W.columnInfo(X+dx,Z+dz).height,lo=Math.max(Math.min(th,G),G-60),m=Math.max(abs(dx),abs(dz));
+    for(let y=lo;y<=G;y++)put(dx,y-y0,dz,y===G?(m<=3?T.floor:T.plinth):T.found,0)}
+  // 3. the shaft (t 0..38): 9 x 9 outside, corner posts, and a solid 5 x 5 core for the stairs to wind around
+  for(let t=0;t<=38;t++)for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++){
+    const m=Math.max(abs(dx),abs(dz));if(m<4)continue;
+    put(dx,t,dz,(abs(dx)===4&&abs(dz)===4)?postAt(t):wallAt(t),0)}
+  box(-2,0,-2,2,38,2,T.core,0);
+  // 4. the spiral: 24 cells around the core, 20 stairs + 4 corner landings per lap, two laps = exactly 40 blocks up to the deck.
+  //    stair meta = the side its tall back faces = the way you walk up (0 +z, 1 -x, 2 -z, 3 +x)
+  const ring=[];for(let x=1;x<=3;x++)ring.push([x,3]);for(let z=2;z>=-3;z--)ring.push([3,z]);for(let x=2;x>=-3;x--)ring.push([x,-3]);for(let z=-2;z<=3;z++)ring.push([-3,z]);for(let x=-2;x<=0;x++)ring.push([x,3]);
+  const path=[];let B=0;
+  for(let lap=0;lap<2;lap++)for(const [x,z] of ring){
+    const corner=abs(x)===3&&abs(z)===3;
+    if(corner){put(x,B,z,T.slab,0);path.push({x,z,b:B,lap,corner:true})}
+    else{put(x,B,z,T.stair,z===3?3:x===3?2:z===-3?1:0);path.push({x,z,b:B,lap});B++}}
+  const hatch=new Set();for(const c of path){for(let h=c.b+1;h<=c.b+3;h++)if(h===39)hatch.add(c.x+','+c.z);if(c.b===39)hatch.add(c.x+','+c.z)} // the stairwell stays open under the deck (3 blocks of headroom so the last steps never bump your head)
+  // 5. the door: one wide, three high, with a lantern post on each side
+  box(0,0,4,0,2,4,0);put(0,3,4,T.trim,0);
+  for(const sx of [-1,1]){for(let t=0;t<=1;t++)put(sx,t,5,T.post||T.plinth,0);put(sx,2,5,LAMP,0)}
+  for(const [cx,cz] of [[-5,-5],[5,-5],[-5,5],[5,5]]){put(cx,0,cz,T.plinth,0);put(cx,1,cz,T.plinth,0);put(cx,2,cz,LAMP,0)}
+  // 6. arrow-slit windows on every side, every six blocks
+  for(const ws of [6,12,18,24,30,36])for(const a of [-2,2]){for(const t of [ws,ws+1]){put(a,t,-4,0,0);put(a,t,4,0,0);put(-4,t,a,0,0);put(4,t,a,0,0)}}
+  // 7. six balconies (landings with a view) spiralling up the outside, each reached by a doorway where the stairs pass
+  const sides={N:[0,-1,1,0],S:[0,1,1,0],E:[1,0,0,1],W:[-1,0,0,1]};
+  for(const [sd,lap] of [['N',0],['W',0],['S',0],['E',1],['N',1],['W',1]]){
+    const [ux,uz,ax,az]=sides[sd],cx=ux*3,cz=uz*3,pc=path.filter(c=>c.x===cx&&c.z===cz)[lap];if(!pc)continue;
+    const b=pc.b,at=(d,a)=>[ux*d+ax*a,uz*d+az*a];
+    let p=at(4,0);put(p[0],b,p[1],T.floor,0);put(p[0],b+1,p[1],0,0);put(p[0],b+2,p[1],0,0);
+    for(let a=-2;a<=2;a++){
+      for(const d of [5,6]){p=at(d,a);put(p[0],b,p[1],T.floor,0)}
+      p=at(5,a);put(p[0],b-1,p[1],wallAt(b-1),0);
+      p=at(6,a);put(p[0],b+1,p[1],T.rail,0)}
+    for(const a of [-2,2]){p=at(5,a);put(p[0],b+1,p[1],T.rail,0);p=at(6,a);put(p[0],b+2,p[1],LAMP,0)}}
+  // 8. torches on the inside of the outer wall (meta = which wall they lean on); never on top of a stair
+  for(const t of [7,15,23,31,37])for(const a of [-1,1]){
+    for(const [x,z,m] of [[3,a,2],[-3,a,4],[a,3,3],[a,-3,1]])if(!has(x,t,z))put(x,t,z,TORCH,m)}
+  // 9. the lookout deck: 13 x 13 floor (the stairwell stays open), stepped corbels under it, battlements round the edge
+  for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++){
+    const m=Math.max(abs(dx),abs(dz));if(hatch.has(dx+','+dz))continue;
+    put(dx,39,dz,m===6?T.trim:T.floor,0);
+    if(m===5){const corner=abs(dx)===5&&abs(dz)===5;
+      put(dx,38,dz,corner?T.trim:T.stair,corner?0:(abs(dx)===5?(dx>0?1:3):(dz>0?2:0))|4)}
+    if(m===6){put(dx,40,dz,T.merlon,0);put(dx,41,dz,((dx+dz)&1)===0?T.merlon:T.rail,0);if(T.snow&&((dx+dz)&1)===0)put(dx,42,dz,40,0)}}
+  for(const cx of [-6,6])for(const cz of [-6,6]){box(cx,40,cz,cx,43,cz,T.post||T.merlon,0);put(cx,44,cz,LAMP,0)} // corner turrets with a lantern on top
+  for(const cx of [-4,4])for(const cz of [-4,4])box(cx,40,cz,cx,44,cz,T.post||T.merlon,0);                     // pavilion pillars
+  for(const [x,z] of [[-5,0],[5,0],[0,-5],[0,5]])put(x,43,z,LAMP,1);                                            // hanging lanterns
+  // 10. the roof: six rings climbing one block per ring (stairs, or solid steps for the desert pyramid and the thatch), a plate, and the lit apex
+  for(let k=0;k<=5;k++){
+    const h=5-k,t=44+k;
+    if(h===0){put(0,t,0,T.apex,0);continue}
+    for(let dx=-h;dx<=h;dx++)for(let dz=-h;dz<=h;dz++){
+      if(Math.max(abs(dx),abs(dz))!==h)continue;
+      const corner=abs(dx)===h&&abs(dz)===h;
+      if(corner)put(dx,t,dz,T.roofBlock,0);
+      else if(!T.roofStair)put(dx,t,dz,T.roofSolid,0);
+      else put(dx,t,dz,T.roofStair,abs(dx)===h?(dx>0?1:3):(dz>0?2:0))}}
+  put(0,48,0,T.plate,0);
+  // 11. a supply chest on the deck (torches, bread, cooked meat, arrows, a bow, a golden apple)
+  put(0,40,-3,CHEST,0);
+  // 12. the stone stairs down from the door to the ground, three wide, as long as the ground is low
+  for(let j=1;j<=14;j++){
+    const zz=6+j,th=W.columnInfo(X,Z+zz).height,ys=G+1-j,stop=s.wet?Math.max(th,SEA-1):th;
+    if(ys<=stop)break;
+    for(let dx=-1;dx<=1;dx++){
+      put(dx,ys-y0,zz,T.astair,2);
+      for(let y=Math.max(th+1,ys-40);y<ys;y++)put(dx,y-y0,zz,T.found,0)}}
+  // 13. jungle vines on the outside of the walls
+  if(T.vines){
+    const rng=mulberry32(hashInt(X,Z,31,W.seed)),VM={'1,0':3,'-1,0':1,'0,1':0,'0,-1':2};
+    for(let t=14;t<=37;t++)for(let i=-3;i<=3;i++)for(const [ux,uz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      if(rng()>0.07)continue;
+      const wx=ux?ux*4:i,wz=uz?uz*4:i,vx=wx+ux,vz=wz+uz,len=2+floor(rng()*4);
+      if(!has(wx,t,wz))continue;
+      for(let q=0;q<len&&!has(vx,t-q,vz);q++)put(vx,t-q,vz,148,VM[ux+','+uz])}}
+  // flatten into typed arrays for fast per-chunk writes
+  const ent=[...M.values()];const n=ent.length;
+  const bp={n,x:new Int32Array(n),y:new Int32Array(n),z:new Int32Array(n),id:new Uint8Array(n),m:new Uint8Array(n),G,y0,tmin:0,tmax:0};
+  for(let i=0;i<n;i++){const e=ent[i];bp.x[i]=X+e[0];bp.y[i]=y0+e[1];bp.z[i]=Z+e[2];bp.id[i]=e[3];bp.m[i]=e[4];if(e[3]){if(e[1]<bp.tmin)bp.tmin=e[1];if(e[1]>bp.tmax)bp.tmax=e[1]}}
+  s.bp=bp;return bp;
+}
+const WT_CHEST=[[32,16],[272,6],[277,4],[284,16],[301,1],[308,1]];
+/* write this chunk's slice of the tower. Runs while the chunk is generated (so trees and terrain are already there to be replaced) and
+   before saved edits are applied, so anything a player changed stays changed. */
+function wtApplyChunk(W,c){
+  const s=W._wt;if(!s)return;const x0=c.cx*16,z0=c.cz*16;
+  if(x0>s.x+7||x0+15<s.x-7||z0>s.z+21||z0+15<s.z-7)return;
+  const bp=wtBlueprint(W,s),bl=c.blocks,mt=c.meta;
+  for(let i=0;i<bp.n;i++){
+    const x=bp.x[i],z=bp.z[i];if(x<x0||x>x0+15||z<z0||z>z0+15)continue;
+    const y=bp.y[i];if(y<0||y>=CH)continue;
+    const lx=x-x0,lz=z-z0,k=cidx(lx,y,lz);bl[k]=bp.id[i];mt[k]=bp.m[i];
+    if(bp.id[i]===39){const items=new Array(27).fill(null);WT_CHEST.forEach((it,j)=>{items[j]={id:it[0],count:it[1]}});c.bents.set(k,{items})}
+    if(y===bp.G&&c.heights[lx*16+lz]<y)c.heights[lx*16+lz]=y}
+}
+function findSpawn(){return findSpawnFor(world)}
+function findSpawnFor(W){if(game.mods&&game.mods.war2)return [CTF_BASE.blue[0]+0.5,W.columnInfo(CTF_BASE.blue[0],CTF_BASE.blue[1]).height+2,CTF_BASE.blue[1]-7.5];/* Jungle War: inside the blue depot, by the flag pole */if(typeof lifePlace==='function'&&lifePlace()==='island'){for(let r=48;r<130;r+=3){for(let a=0;a<PI*2;a+=0.28){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>=SEA+1&&info.height<=SEA+5&&info.biome===BI.beach)return [x+0.5,info.height+1,z+0.5]}}return [80.5,SEA+4,0.5]}if(typeof lifePlace==='function'&&lifePlace()==='ocean'){for(let r=0;r<400;r+=4){for(let a=0;a<PI*2;a+=0.5){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>SEA+1)return [x+0.5,info.height+1,z+0.5]}}return [0.5,SEA+4,0.5]}for(let r=0;r<400;r+=8){for(let a=0;a<PI*2;a+=0.7){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>SEA+1&&info.biome!==BI.mountains&&info.biome!==BI.ocean)return [x+0.5,info.height+1,z+0.5]}}return [0.5,80,0.5]}
 /* ---- world lifecycle ---- */
 const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion',hazards:'Hazards',nomobs:'No Mobs'};
 function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,hazards:true,nomobs:false},m);const g=game.mods;if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;if(g.nomobs&&typeof purgeMobs==='function')purgeMobs();
@@ -12195,6 +12361,7 @@ function hzCommand(cmd,args,say){
 // ---- worldgen: natural quicksand, mud, thin ice and geysers (writes only inside the chunk; its own random stream so the rest of the terrain is unchanged) ----
 function hzDecorate(w,c,infos){
   if(w.nether||w.end||w.sift||w.war2)return;
+  if(w._wt&&Math.abs(c.cx*16+8-w._wt.x)<40&&Math.abs(c.cz*16+8-w._wt.z)<40)return; // no hazard ponds round the watchtower
   const wx=c.cx*16,wz=c.cz*16;if(Math.abs(wx)<48&&Math.abs(wz)<48)return; // keep the spawn area safe
   const r=mulberry32(hashInt(c.cx,c.cz,1717,w.seed)),bl=c.blocks,hts=c.heights;const bi=infos[8*16+8].biome;
   const disc=(px,pz,R,f)=>{for(let x=Math.max(0,floor(px-R-1));x<=Math.min(15,Math.ceil(px+R+1));x++)for(let z=Math.max(0,floor(pz-R-1));z<=Math.min(15,Math.ceil(pz+R+1));z++){const d=Math.hypot(x-px,z-pz)+(r()-0.5)*0.9;if(d<=R)f(x,z,d,hts[x*16+z],R)}};
@@ -12972,7 +13139,15 @@ function spawnTpTick(dt){const T=game.spawnTp;if(!T)return;const p=player;if(!wo
 function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,'');const parts=raw.split(/\s+/);const cmd=(parts[0]||'').toLowerCase();const args=parts.slice(1);const say=showMessage;
   if(publicCheatBlocked(cmd,args)){say('Cheats are off on public servers: no /'+cmd+(cmd==='spawn'&&args.length?' '+args.join(' '):'')+' here'+(/^(build|place|structure)$/.test(cmd)?' (use /spawn <structure> instead: one every 30 s)':'')+'. You can still /spawn, /spawn <mob or structure>, /tp spawn, /tp home and /seed. Host a private room or play solo to use cheats.');playSound('hurt',0.4,0.7);return}
   switch(cmd){
-    case 'help':if(onPublicServer())say('This is a public server: cheat commands are off (no /give, /kit, /build, /tp to places, /time, /gamemode, /disaster, /tornado, /heal, /xp). /spawn (back to the world spawn), /tp spawn, /tp home and /seed still work: they take 3 s, taking damage cancels them, then wait 10 s before the next one. /spawn <mob> [count] and /spawn <structure> work too: up to 10 mobs at a time, one mob spawn every 3 s, 30 of your mobs alive at once, one structure every 30 s.');say('/spawn <structure> builds any of these where you look (Tab completes names): '+spawnStructList());say('/give <item> [count] [enchant:lvl ...]  /kit <'+Object.keys(KITS).join('|')+'>  /build enchanting');say('/tp <x y z|spawn|home|any block|any mob|any biome|any structure|nether|the end|the sift|overworld>  e.g. /tp diamonds, /tp hisser, /tp jungle, /tp end city, /tp sift   /spawn (back to the world spawn)   /spawn nether portal   /spawn sift portal   /build <village|mansion|outpost|stronghold|...> builds it where you look   /stop');say('/time <day|night|n>  /gamemode <survival|creative>  /spawn <mob>  /heal  /xp <levels>  /seed  /kill  /tornado <1-5> (weather mod)  /disaster <earthquake|meteor|flood|tsunami|volcano|wildfire|blizzard|sinkhole|storm|lightning|tornado|random>');return;
+    case 'help':if(onPublicServer())say('This is a public server: cheat commands are off (no /give, /kit, /build, /tp to places, /time, /gamemode, /disaster, /tornado, /heal, /xp). /spawn (back to the world spawn), /tp spawn, /tp home and /seed still work: they take 3 s, taking damage cancels them, then wait 10 s before the next one. /spawn <mob> [count] and /spawn <structure> work too: up to 10 mobs at a time, one mob spawn every 3 s, 30 of your mobs alive at once, one structure every 30 s.');say('/spawn <structure> builds any of these where you look (Tab completes names): '+spawnStructList());say('/give <item> [count] [enchant:lvl ...]  /kit <'+Object.keys(KITS).join('|')+'>  /build enchanting');say('/tp <x y z|spawn|home|any block|any mob|any biome|any structure|nether|the end|the sift|overworld>  e.g. /tp diamonds, /tp hisser, /tp jungle, /tp end city, /tp sift   /spawn (back to the world spawn)   /spawn nether portal   /spawn sift portal   /build <village|mansion|outpost|stronghold|...> builds it where you look   /stop');say('/time <day|night|n>  /gamemode <survival|creative>  /spawn <mob>  /heal  /xp <levels>  /seed  /kill  /tornado <1-5> (weather mod)  /disaster <earthquake|meteor|flood|tsunami|volcano|wildfire|blizzard|sinkhole|storm|lightning|tornado|random>');say('/tower: where the watchtower is (Realistic Life and Jungle War worlds)   /tower tp: go to its door');return;
+    case 'tower':case 'watchtower':{if(!world||world.dimKey!=='over'){say('The watchtower is in the overworld');return}const s=world._wt;
+      if(!s){say('This world has no watchtower. They stand in Realistic Life worlds (Alaska, Amazon, Desert, Ocean, Island) and in Jungle War');return}
+      const wx=s.x+0.5-p.x,wz=s.z+0.5-p.z,dist=Math.round(Math.hypot(wx,wz)),dirs=['east','south-east','south','south-west','west','north-west','north','north-east'],dir=dirs[(Math.round(Math.atan2(wz,wx)/(PI/4))+8)%8];
+      say(s.name+', '+s.height+' blocks tall: x '+s.x+', z '+s.z+' ('+dist+' blocks '+dir+' of you, '+Math.round(s.dist)+' from the world spawn). The door is on its south side. Climb the spiral stairs to the lookout deck.');
+      const a0=(args[0]||'').toLowerCase();
+      if(a0==='tp'||a0==='go'){if(onPublicServer()){say('Teleporting is off on public servers: walk there');return}
+        ensureChunks(s.x,s.z+9,3);const spot=safeSpotNear(s.x+0.5,s.z+10.5);p.x=spot[0];p.y=spot[1];p.z=spot[2];p.yaw=Math.atan2(-(s.x+0.5-p.x),-(s.z+0.5-p.z));p.pitch=0.25;finishTp(say,'Teleported to the watchtower door')}
+      else say('/tower tp takes you to its door');return}
     case 'give':{if(args.length>=2&&/^(@[aprse]|me|self|you|play\w*|steve|alex)$/i.test(args[0]))args.shift();if(!args.length){say('Usage: /give [player] <item> [count] [enchant:lvl ...]   e.g. /give player anvil, /give @p netherite 5');return}const isEnch=a=>/[:=]/.test(a)||!!Object.keys(ENCH).find(k=>k===a.toLowerCase()||(a.length>=4&&k.startsWith(a.toLowerCase())));const nm=[args[0]||''];let i=1;while(i<args.length&&!/^\d+$/.test(args[i])&&!isEnch(args[i])){nm.push(args[i]);i++}
       const id=findItemId(nm.join('_'));if(id===null){say('Unknown item: '+nm.join(' '));return}
       const cnt=args.slice(i).find(a=>/^\d+$/.test(a));const ench=parseEnch(args.slice(i).filter(isEnch));giveItems(id,cnt?clamp(+cnt,1,2304):1,ench);say('Gave '+(cnt||1)+' x '+ITEMS[id].label+(ench?' ('+Object.keys(ench).map(k=>enchName(k,ench[k])).join(', ')+')':''));return}
