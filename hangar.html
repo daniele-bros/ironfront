@@ -1173,11 +1173,6 @@ function trackBelt(mb,xa,xb,sp,id,gz0,gz1,gy,pitch,th,col,col2){
     const P=[[xa,a[1],a[0]],[xb,a[1],a[0]],[xb,b[1],b[0]],[xa,b[1],b[0]],
              [xa,a[1]+ny*t,a[0]+nz*t],[xb,a[1]+ny*t,a[0]+nz*t],[xb,b[1]+ny*t,b[0]+nz*t],[xa,b[1]+ny*t,b[0]+nz*t]];
     mb.hexa(P,c);
-    if(k&1){ // cleat across the middle of the link
-      const m=.5,q=(u,v)=>[a[0]+dz*u+nz*v,a[1]+dy*u+ny*v];const u0=q(.25,t),u1=q(.75,t),w0=q(.25,t+.03),w1=q(.75,t+.03);
-      mb.hexa([[xa+.04,u0[1],u0[0]],[xb-.04,u0[1],u0[0]],[xb-.04,u1[1],u1[0]],[xa+.04,u1[1],u1[0]],
-               [xa+.04,w0[1],w0[0]],[xb-.04,w0[1],w0[0]],[xb-.04,w1[1],w1[0]],[xa+.04,w1[1],w1[0]]],col2);
-    }
   }
 }
 
@@ -1697,27 +1692,56 @@ function onPointer(e,type){
   }
 }
 
-const _HT=new Float32Array(16),_HL=new Float32Array(16);
-let _hangCleat=null;
-function _hangLocal(x,y,z,ang,sx,sy,sz){const c=Math.cos(ang),s=Math.sin(ang);
-  _HL[0]=sx;_HL[1]=0;_HL[2]=0;_HL[3]=0;_HL[4]=0;_HL[5]=c*sy;_HL[6]=s*sy;_HL[7]=0;_HL[8]=0;_HL[9]=-s*sz;_HL[10]=c*sz;_HL[11]=0;_HL[12]=x;_HL[13]=y;_HL[14]=z;_HL[15]=1}
-function _hangDraw(mesh,world){const a=world,b=_HL,o=_HT;for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}drawMesh(mesh,o)}
-function drawHangarTracks(world,info,phase){
-  const tr=info&&info.trk;if(!tr||!world)return;
-  if(!_hangCleat){const mb=new MB();mb.box(-.5,-.5,-.5,.5,.5,.5,[.15,.14,.12]);_hangCleat=upload(mb)}
-  const L=tr.L,W=tr.W,T=tr.T||.6,trH=tr.trH||1,yLo=.08,yHi=Math.max(yLo+.3,trH-.08),rad=(yHi-yLo)*.5,yc=(yLo+yHi)*.5;
-  const zcF=L/2-.2-rad,zcR=-L/2+.2+rad,straight=zcF-zcR,arc=Math.PI*rad,len=straight*2+arc*2;
-  const n=Math.max(12,Math.min(22,Math.round(L/.34))),step=len/n;
-  const at=d=>{d=((d%len)+len)%len;
-    if(d<straight)return [yLo,zcF-d,0];
-    d-=straight;if(d<arc){const a=d/arc*Math.PI;return [yc-Math.cos(a)*rad,zcF+Math.sin(a)*rad,a]}
-    d-=arc;if(d<straight)return [yHi,zcR+d,Math.PI];
-    d-=straight;const a=d/arc*Math.PI;return [yc+Math.cos(a)*rad,zcR-Math.sin(a)*rad,Math.PI+a]};
-  for(const side of [-1,1]){
-    const xEdge=side*(W/2)-side*(T*.35);
-    const ph=phase;
-    for(let i=0;i<n;i++){const p=at(ph+i*step);_hangLocal(xEdge,p[0],p[1],p[2],T*.55,.05,.09);_hangDraw(_hangCleat,world)}
-  }
+let _hTread=null,_hProg=null,_hBelt=null;const _hMat=new Float32Array(16);
+function hangTread(){
+  if(_hTread)return _hTread;
+  const c=document.createElement('canvas');c.width=64;c.height=32;const g=c.getContext('2d');
+  g.fillStyle='#161410';g.fillRect(0,0,64,32);g.fillStyle='#3c3a34';g.fillRect(2,3,46,26);g.fillStyle='#8d8778';g.fillRect(50,2,8,28);g.fillStyle='#070706';g.fillRect(60,0,4,32);
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  _hProg=prog(`attribute vec3 aP,aN;attribute vec2 aUV;uniform mat4 uVP,uM;uniform float uScroll;varying vec3 vN,vW;varying vec2 vUV;
+void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=mat3(uM)*aN;vUV=vec2(aUV.x+uScroll,aUV.y);gl_Position=uVP*w;}`,
+`precision mediump float;varying vec3 vN,vW;varying vec2 vUV;uniform sampler2D uTex;uniform vec3 uL;
+void main(){float nd=max(dot(normalize(vN),uL),0.);gl_FragColor=vec4(texture2D(uTex,vUV).rgb*(.4+.75*nd),1.);}`);
+  _hTread={tex:t,p:_hProg,u:{vp:gl.getUniformLocation(_hProg,'uVP'),m:gl.getUniformLocation(_hProg,'uM'),s:gl.getUniformLocation(_hProg,'uScroll'),t:gl.getUniformLocation(_hProg,'uTex'),l:gl.getUniformLocation(_hProg,'uL')},a:{p:gl.getAttribLocation(_hProg,'aP'),n:gl.getAttribLocation(_hProg,'aN'),uv:gl.getAttribLocation(_hProg,'aUV')}};
+  return _hTread;
+}
+function hangBelt(tr){
+  const L=tr.L,T=tr.T||.6,trH=tr.trH||1,key=L.toFixed(2)+'|'+T.toFixed(2)+'|'+trH.toFixed(2);
+  if(_hBelt&&_hBelt.key===key)return _hBelt;
+  const y0=.04,y1=Math.max(.4,trH-.02),yC=(y0+y1)*.5,rC=(y1-y0)*.5,thk=Math.max(.08,trH*.12);
+  const zcF=L/2-.15-rC,zcR=-L/2+.15+rC,straight=zcF-zcR,arc=Math.PI*rC,half=T*.5,pitch=.2;
+  const nS=Math.max(6,Math.round(straight/.3)),nA=8,pts=[];
+  for(let i=0;i<=nS;i++){const u=i/nS;pts.push({y:yC-rC,z:zcF-u*straight,ny:-1,nz:0,s:u*straight})}
+  for(let i=1;i<=nA;i++){const a=i/nA*Math.PI;pts.push({y:yC-Math.cos(a)*rC,z:zcR-Math.sin(a)*rC,ny:-Math.cos(a),nz:-Math.sin(a),s:straight+a*rC})}
+  const s1=straight+arc;
+  for(let i=1;i<=nS;i++){const u=i/nS;pts.push({y:yC+rC,z:zcR+u*straight,ny:1,nz:0,s:s1+u*straight})}
+  const s2=s1+straight;
+  for(let i=1;i<nA;i++){const a=i/nA*Math.PI;pts.push({y:yC+Math.cos(a)*rC,z:zcF+Math.sin(a)*rC,ny:Math.cos(a),nz:Math.sin(a),s:s2+a*rC})}
+  const buf=[],total=straight*2+arc*2;
+  const push=(p,n,u,v)=>buf.push(p[0],p[1],p[2],n[0],n[1],n[2],u,v);
+  const quad=(a,b,c,d,n,ua,ub)=>{push(a,n,ua,0);push(b,n,ub,0);push(c,n,ub,1);push(a,n,ua,0);push(c,n,ub,1);push(d,n,ua,1)};
+  for(let i=0;i<pts.length;i++){const A=pts[i],B=pts[(i+1)%pts.length],ua=A.s/pitch,ub=(i===pts.length-1?total:B.s)/pitch;
+    const oAy=A.y+A.ny*thk*.5,oAz=A.z+A.nz*thk*.5,iAy=A.y-A.ny*thk*.5,iAz=A.z-A.nz*thk*.5;
+    const oBy=B.y+B.ny*thk*.5,oBz=B.z+B.nz*thk*.5,iBy=B.y-B.ny*thk*.5,iBz=B.z-B.nz*thk*.5;
+    quad([half,oAy,oAz],[-half,oAy,oAz],[-half,oBy,oBz],[half,oBy,oBz],[0,A.ny,A.nz],ua,ub);
+    quad([half,iAy,iAz],[half,oAy,oAz],[half,oBy,oBz],[half,iBy,iBz],[1,0,0],ua,ub);
+    quad([-half,oAy,oAz],[-half,iAy,iAz],[-half,iBy,iBz],[-half,oBy,oBz],[-1,0,0],ua,ub)}
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(buf),gl.STATIC_DRAW);
+  return _hBelt={key,b,n:buf.length/8,cx:(tr.W||2)/2-T*.5};
+}
+function drawHangarTracks(world,info,phase,VP){
+  const tr=info&&info.trk;if(!tr||!world||!VP)return;
+  const prog=hangTread(),mesh=hangBelt(tr);
+  gl.useProgram(prog.p);gl.uniformMatrix4fv(prog.u.vp,false,VP);gl.uniform3fv(prog.u.l,vnorm([.55,.95,.4]));
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,prog.tex);gl.uniform1i(prog.u.t,0);
+  gl.enableVertexAttribArray(prog.a.p);gl.enableVertexAttribArray(prog.a.n);gl.enableVertexAttribArray(prog.a.uv);
+  const place=(cx,scroll)=>{const o=_hMat;for(let i=0;i<12;i++)o[i]=world[i];o[12]=world[0]*cx+world[12];o[13]=world[1]*cx+world[13];o[14]=world[2]*cx+world[14];o[15]=world[15];
+    gl.uniformMatrix4fv(prog.u.m,false,o);gl.uniform1f(prog.u.s,scroll);gl.bindBuffer(gl.ARRAY_BUFFER,mesh.b);
+    gl.vertexAttribPointer(prog.a.p,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(prog.a.n,3,gl.FLOAT,false,32,12);gl.vertexAttribPointer(prog.a.uv,2,gl.FLOAT,false,32,24);gl.drawArrays(gl.TRIANGLES,0,mesh.n)};
+  place(mesh.cx,-phase/.2);place(-mesh.cx,-phase/.2);
+  gl.disableVertexAttribArray(prog.a.uv);gl.useProgram(P3);gl.enableVertexAttribArray(A3.p);gl.enableVertexAttribArray(A3.n);gl.enableVertexAttribArray(A3.c);
 }
 function frame(t){
   requestAnimationFrame(frame);
@@ -1756,7 +1780,7 @@ function frame(t){
     const Mt=m4mul(M,m4yp(-ty,0,[0,info.ty,info.tz]));
     const Mg=m4mul(Mt,m4yp(0,gp,info.gp));
     drawMesh(mesh.hull,M);
-    drawHangarTracks(M,mesh.info,now*0.0014);
+    drawHangarTracks(M,mesh.info,now*0.0014,VP);
     drawMesh(mesh.turret,Mt);
     drawMesh(mesh.gun,Mg,[1,1,1],[0,0,0]);
   }
