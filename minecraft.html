@@ -2154,7 +2154,7 @@ class World{
     if(y<0||y>=CH)return false;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return false;
     const i=cidx(x&15,y,z&15);const old=c.blocks[i],oldMeta=c.meta[i];if(old===id&&oldMeta===meta)return true;
     c.blocks[i]=id;c.meta[i]=meta;if(id&&y>c.topY)c.topY=y;
-    if(!opt.gen)c.mods.set(i,id|(meta<<8));if(!opt.gen&&!opt.remote&&MP.active&&!(BLOCKS[id]&&BLOCKS[id].custom))mpSend({t:'b',x,y,z,id,meta});
+    if(!opt.gen)c.mods.set(i,id|(meta<<8));if(!opt.gen&&!opt.remote&&MP.active&&!joinFloodGuard(this)&&!(BLOCKS[id]&&BLOCKS[id].custom))mpSend({t:'b',x,y,z,id,meta});
     if(old===86&&id!==86)this.spawners.delete(x+','+y+','+z);
     if(id===156&&old!==156&&typeof campReg==='function')campReg(x,y,z);if(old===157&&id!==157&&typeof tentBroke==='function')tentBroke(x,y,z,oldMeta,opt);
     if(id===147&&!c.bents.has(i))c.bents.set(i,{items:new Array(5).fill(null),cd:0}); // a hopper works from the moment it is placed
@@ -4666,7 +4666,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
       else if(this.prey){target=[this.prey.x,this.prey.z];speed*=1.25}
       else if(this.tamed&&!p.dead&&dist>3){target=[p.x,p.z];if(dist>6)speed*=1.3}
       else if(this.tamed&&dist<=3){target=null;this.moveDir=null;this.wanderT=0.5}}
-    if(this.panicT>0){const ang=this.panicYaw;target=[this.x-Math.sin(ang)*5,this.z-Math.cos(ang)*5];speed*=1.6}
+    if(this.panicT>0){const ang=isFinite(this.panicYaw)?this.panicYaw:0;target=[this.x-Math.sin(ang)*5,this.z-Math.cos(ang)*5];speed*=1.6}
     // wandering
     if(!target){this.wanderT-=dt;if(this.wanderT<=0){if(this.moveDir){this.moveDir=null;this.wanderT=1+Math.random()*4}else{const a=Math.random()*PI*2;this.moveDir=[-Math.sin(a),-Math.cos(a)];this.wanderT=1+Math.random()*3;this.yaw=a}}
       if(this.moveDir){ // avoid walking off cliffs / into water
@@ -8152,7 +8152,7 @@ function setVolume(){if(!AU.ctx)return;AU.master.gain.value=opts.volume/100;AU.m
 function noiseBuf(len){const c=AU.ctx;const b=c.createBuffer(1,c.sampleRate*len,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
 function playSoundAt(name,x,y,z,pitch,vol){const p=player;const dx=p.x-x,dy=p.y-y,dz=p.z-z;const d=sqrt(dx*dx+dy*dy+dz*dz);if(d>28)return;playSound(name,(vol||1)*Math.max(0,1-d/28),pitch)}
 function playSound(name,vol=1,pitch=1){
-  if(!AU.ctx||opts.volume===0||vol<=0.01)return;const c=AU.ctx;if(c.state==='suspended')c.resume();const t=c.currentTime;const g=c.createGain();g.connect(AU.master);
+  if(!AU.ctx||opts.volume===0||!(vol>0.01))return;if(!isFinite(pitch)||pitch<=0)pitch=1;const c=AU.ctx;if(c.state==='suspended')c.resume();const t=c.currentTime;const g=c.createGain();g.connect(AU.master);
   const env=(a,peak,dec)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak*vol,t+a);g.gain.exponentialRampToValueAtTime(0.001,t+a+dec)};
   const noise=(len,type,freq,q)=>{const s=c.createBufferSource();s.buffer=noiseBuf(len);const f=c.createBiquadFilter();f.type=type;f.frequency.value=freq*pitch;f.Q.value=q||1;s.connect(f);f.connect(g);s.start(t);s.stop(t+len);return s};
   const tone=(type,f0,f1,len)=>{const o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f0*pitch,t);if(f1)o.frequency.exponentialRampToValueAtTime(Math.max(1,f1*pitch),t+len);o.connect(g);o.start(t);o.stop(t+len);return o};
@@ -8879,7 +8879,7 @@ function akAnimalPre(m,dt,p,dx,dz,dist,dist3){
   if(m.def.swim){akFishTick(m,dt,p,dx,dz,dist3);return true}
   if(m.def.flyBird){akBirdTick(m,dt,p,dx,dz,dist);return true}
   if((m.type==='grizzly_bear'&&dist<7&&!p.dead)||(m.type==='moose'&&dist<5.5&&!p.dead)||(m.type==='jaguar'&&dist<6&&!p.dead)||(m.type==='anaconda'&&dist<5&&!p.dead))m.angry=true;
-  if(m.def.shy&&dist<9&&!p.dead&&!p.sneaking)m.panicT=Math.max(m.panicT||0,1.6);
+  if(m.def.shy&&dist<9&&!p.dead&&!p.sneaking){if(!(m.panicT>0)||!isFinite(m.panicYaw))m.panicYaw=Math.atan2(p.x-m.x,p.z-m.z);m.panicT=Math.max(m.panicT||0,1.6)} /* joinFloodGuard: a scared animal needs a direction to run, otherwise its position became NaN */
   if(m.def.lifePoison&&dist3<m.w+1.15&&!p.dead){
     m.stingT=(m.stingT||0)-dt;if(m.stingT<=0){lifeApplyPoison(p,m.def.lifePoison);if(m.def.dmg)damageEntity(p,m.def.dmg,{type:'mob',src:m});m.stingT=1.8;if(m.type==='poison_dart_frog')showMessage('The frog is poisonous! Back away.');else if(m.type==='jellyfish')showMessage('The jellyfish stings you.');else if(m.type==='scorpion'||m.type==='rattlesnake')showMessage('You have been bitten. Find somewhere safe.')}}
   return false;
@@ -9959,7 +9959,7 @@ function startWorld(meta,save){fuseReset();fuseLoad(save&&save.fusions);morphRes
     if(i<need.length)setTimeout(step,0);else{finishLoad()}};setTimeout(step,10);
 }
 function finishLoad(){const p=player;if(!game.pendingMobs.length&&player.spawn===null&&world.time===1000){}
-  if(game.freshWorld){const s=findSurfaceSpawn(p.x,p.z);game.worldSpawn=s;p.x=s[0];p.y=s[1];p.z=s[2];game.freshWorld=false;if(world.war2)war2Setup(s);
+  if(game.freshWorld){const s=findSurfaceSpawn(p.x,p.z);game.worldSpawn=s;p.x=s[0];p.y=s[1];p.z=s[2];game.freshWorld=false;if(world.war2&&!(MP.active&&!MP.host))war2Setup(s); /* joinFloodGuard: a guest gets the bases from the host's world data; building them again sent 200,000+ block packets to the host */
     if(typeof lifePlace==='function'&&lifePlace()){lifeFreshSpawn(s);if(typeof lifeKit==='function')lifeKit()}
     else for(const type of ['sheep','pig','cow','chicken','horse']){for(let t=0;t<12;t++){const a=Math.random()*PI*2,r=8+Math.random()*14;if(spawnPack(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),type==='chicken'?4:3,false)>0)break}}}else{const bx=floor(p.x),bz=floor(p.z);if(!feetHeadFree(bx,floor(p.y),bz,false)){const spot=safeSpotNear(p.x,p.z);p.x=spot[0];p.y=spot[1];p.z=spot[2]}}
   if(game.respawnOnLoad){game.respawnOnLoad=false;respawn()}
@@ -11609,8 +11609,10 @@ function mpHost(room,seed,mods,worldId,isPublic,code,keepWorld){const peer=newPe
   // while hosting, keep the room id registered: if the signalling link drops, reconnect so new players can still find and join this world
   peer.on('disconnected',()=>{let n=0;const again=()=>{if(MP.peer!==peer||peer.destroyed||!peer.disconnected)return;try{peer.reconnect()}catch(e){}if(++n<8)setTimeout(again,Math.min(30000,2000*n))};setTimeout(again,1000)})}
 function mpBecomeGuest(peer,conn,worldId){MP.peer=peer;MP.conns=[conn];MP.worldId=worldId;MP.public=!!worldId;MP.host=false;MP.myId=peer.id;MP.active=true;mpStatus('Connected! Receiving the world...');
+  MP.helloGot=false;clearTimeout(MP.helloT);MP.helloT=setTimeout(()=>{if(MP.active&&!MP.host&&MP.peer===peer&&!MP.helloGot){mpLeave(true);mpStatus('The world took too long to arrive: the connection is too slow or the host is busy. Please try again.')}},90000); // never wait forever for the world
   conn.on('data',d=>{if(MP.conns.includes(conn))mpOnData(conn,d)});conn.on('close',()=>{if(MP.active&&!MP.host&&MP.conns.includes(conn))mpHostLost()});conn.on('error',()=>{})}
-function mpHostLost(){const room=MP.room,worldId=MP.worldId,seed=game.seed,mods=game.mods;const ids=[MP.myId,...[...MP.remote.keys()].filter(id=>id!==MP.hostId)].sort();saveWorld();
+function mpHostLost(){if(!world){mpLeave(true);mpStatus('The connection to the host dropped before the world arrived. Please try again.');return} // nothing to take over yet
+  const room=MP.room,worldId=MP.worldId,seed=game.seed,mods=game.mods;const ids=[MP.myId,...[...MP.remote.keys()].filter(id=>id!==MP.hostId)].sort();saveWorld();
   if(ids[0]===MP.myId){showMessage('The host left: you are hosting this world now');mpLeave(true);MP.room=room;MP.worldId=worldId;MP.name=MP.name||mpName(!!worldId);mpHost(room,seed,mods,worldId,!!worldId,'',true)}
   else{showMessage('The host left: reconnecting to '+(MP.remote.get(ids[0])||{name:'the next host'}).name+'...');mpLeave(true);MP.room=room;MP.worldId=worldId;setTimeout(()=>{if(!MP.active&&MP.room===room)mpJoin(room,String(seed),mods,worldId,!!worldId,false)},3500)}}
 function mpWeatherState(){const W=game.wx;if(!W)return {t:'wx',off:true};return {t:'wx',storm:W.storm,I:W.I,tornado:W.tornado?{x:W.tornado.x,z:W.tornado.z,dir:W.tornado.dir,life:W.tornado.life,spin:W.tornado.spin,ef:W.tornado.ef||1}:null}}
@@ -11618,7 +11620,7 @@ function mpApplyWeather(d){const W=game.wx;if(!W||d.off||(MP.active&&MP.host))re
   if(d.tornado){if(!W.tornado){W.tornado={x:d.tornado.x,z:d.tornado.z,y:player.y,dir:d.tornado.dir,life:d.tornado.life,spin:d.tornado.spin,t:1,brk:0,ef:d.tornado.ef||1};showMessage(EF[W.tornado.ef].say);playSound('thunder',1,0.55)}else Object.assign(W.tornado,d.tornado)}else if(W.tornado){W.tornado=null;showMessage('The tornado dissipates.')}}
 function mpCollectBlocks(){const out={};const src=world.savedMods||{};for(const k in src)out[k]=src[k];for(const c of world.chunks.values()){if(c.mods.size)out[c.cx+','+c.cz]=Array.from(c.mods)}return out}
 function mpApplyBlocks(blocks){world.savedMods=world.savedMods||{};for(const k in blocks){world.savedMods[k]=blocks[k];const [cx,cz]=k.split(',').map(Number);const c=world.getChunk(cx,cz);if(c&&c.generated){for(const [i,v] of blocks[k]){world.setBlock(cx*16+(i>>13),i&511,cz*16+((i>>9)&15),v&255,v>>8,{remote:true,silent:true})}}}}
-async function mpHello(d){initAudio();const pub=MP.worldId&&PUBLIC_SERVERS.find(sv=>sv.room===MP.room);
+async function mpHello(d){MP.helloGot=true;clearTimeout(MP.helloT);initAudio();const pub=MP.worldId&&PUBLIC_SERVERS.find(sv=>sv.room===MP.room);
       const keep=world&&game.state==='playing'&&game.seed===d.seed&&(game.gen||1)===(d.gen||1)&&!!world.war2===!!(d.mods&&d.mods.war2)&&(game.worldId===MP.worldId||game.worldId==='mp-guest');
       if(keep){game.noSave=!MP.worldId;for(const r of MP.remote.values())r.dead=true;MP.remote.clear()}
       else if(MP.worldId){const list=worldList();let meta=list.find(w=>w.id===MP.worldId);if(!meta){meta={id:MP.worldId,name:'Public: '+(pub?pub.name:(d.worldName||'world')),seed:d.seed,mode:'survival',diff:2,drops:d.mods&&d.mods.random?'random':'normal',mods:d.mods||{},room:MP.room,gen:d.gen||1,created:Date.now(),played:Date.now()};list.push(meta);localStorage.setItem('ic_worlds',JSON.stringify(list))}else if(!meta.room){meta.room=MP.room;localStorage.setItem('ic_worlds',JSON.stringify(list))}meta.gen=d.gen||1;await loadWorld(meta);game.noSave=false}
@@ -11691,7 +11693,7 @@ function mpMobUnpack(e,o){if(o.ai)e.aiEnemy=true;if(o.hk){e.heroKey=o.hk;if(o.bs
   if(o.sz&&e.type==='slime'&&e.size!==o.sz)e.setSize(o.sz);if(o.w!==undefined)e.woolId=o.w;if(o.c!==undefined)e.color=o.c;if(o.p&&PROFS[o.p]&&(e.prof!==o.p||(o.ts!=null&&e.tradeSeed!==o.ts))){e.prof=o.p;if(o.ts!=null)e.tradeSeed=o.ts;e.trades=villagerTrades(o.p,mulberry32((e.tradeSeed!=null?e.tradeSeed:1)>>>0))}if(o.hs)e.hspeed=o.hs;if(o.hj)e.hjump=o.hj;e.remoteRider=o.rp||null;if(o.tm!==undefined)soldierUnpack(e,o);if(o.by&&e.bay)e.bay=o.by.slice();if(o.pt!==undefined){e.pitch=o.pt;e.bank=o.bk||0;e.throttle=o.th||0;e.netS=o.vs||null}}
 function mpMobsIn(conn,d){if(!world||!d.ms)return;const fromHost=!MP.host;if(d.dim!==world.dimKey){if(MP.host)mpRelay(conn,d);return}
   const byId=new Map();for(const e of entities)if(e instanceof Mob&&e.nid)byId.set(e.nid,e);
-  for(const o of d.ms){if(!MOBDEF[o.k])continue;let e=byId.get(o.n);
+  for(const o of d.ms){if(!MOBDEF[o.k]||typeof o.x!=='number'||typeof o.y!=='number'||typeof o.z!=='number'||!isFinite(o.x+o.y+o.z))continue;let e=byId.get(o.n);
     if(!e){if(MP.host)continue;e=new Mob(o.k,o.x,o.y,o.z);e.nid=o.n;e.remote=true;e.hasTarget=true;e.yaw=o.r;entities.push(e);byId.set(o.n,e)}
     if(o.si&&!MP.host&&e.def.vehicle)seatApply(e,o.si); // seat list from the host, also for a vehicle I drive
     const vh=MP.host&&e.def.vehicle;if(vh){seatInit(e);if(!conn.mpId||seatDriver(e)!==conn.mpId)continue} // only the player in the driver seat may steer a vehicle
@@ -11722,8 +11724,13 @@ function pvpOn(){return !!MP.active} // every multiplayer world is player-versus
 function mpMobsFromHost(){return MP.active&&!MP.host&&game.time-(MP.mobSyncT||-99)<3&&mpHostNear(player.x,player.z,96)}
 function mpHostNear(x,z,r){const h=MP.remote.get(MP.hostId);return !!(h&&!h.hidden&&h.hasTarget&&(h.x-x)**2+(h.z-z)**2<r*r)}
 function mpNearRemote(x,z,r){for(const h of MP.remote.values()){if(h.hidden||!h.hasTarget)continue;if((h.x-x)**2+(h.z-z)**2<r*r)return true}return false}
-function mpRelay(from,d){for(const c of MP.conns)if(c!==from&&c.open)c.send(d)}
-function mpSend(d){for(const c of MP.conns)if(c.open)c.send(d)}
+/* joinFloodGuard: a slow link must never make the send queue grow without limit. A guest never re-broadcasts blocks of a local bulk build (the host owns the world),
+   and the repeating position/mob/time packets are skipped for a connection whose send buffer is already backed up (the next one replaces them anyway) */
+function joinFloodGuard(w){return !!(w&&w.liveBuild&&MP.active&&!MP.host)}
+const MP_LOSSY={p:1,m:1,time:1,wx:1};
+function mpBacked(c){const dc=c&&c.dataChannel;return !!(dc&&dc.bufferedAmount>1500000)}
+function mpRelay(from,d){const lossy=d&&MP_LOSSY[d.t];for(const c of MP.conns)if(c!==from&&c.open){if(lossy&&mpBacked(c))continue;c.send(d)}}
+function mpSend(d){const lossy=d&&MP_LOSSY[d.t];for(const c of MP.conns)if(c.open){if(lossy&&mpBacked(c))continue;c.send(d)}}
 function mpRemote(id,name){if(!id)return null;if(MP.public)name=publicAlias(id);else name=String(name||'Player').replace(/[^a-z0-9 _-]/gi,'').slice(0,16)||'Player';let r=MP.remote.get(id);if(!r){r=new RemotePlayer(id,name);MP.remote.set(id,r);entities.push(r);if(game.state==='playing')showMessage(name+' joined')}else if(name)r.name=name;return r}
 function mpRemove(id){const r=MP.remote.get(id);if(!r)return;r.dead=true;MP.remote.delete(id);showMessage(r.name+' left');const el=$('nametags').querySelector('[data-id="'+id+'"]');if(el)el.remove()}
 function mpDrop(conn){const i=MP.conns.indexOf(conn);if(i>=0)MP.conns.splice(i,1);for(const e of entities)if(e instanceof Mob&&e.ownerConn===conn){e.remote=false;e.ownerConn=null;if(e.rider!==player)e.rider=null}if(conn.mpId){mpRemove(conn.mpId);mpSend({t:'leave',id:conn.mpId})}}
