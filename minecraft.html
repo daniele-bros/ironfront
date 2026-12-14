@@ -4198,7 +4198,7 @@ class Mob extends Entity{
       this.physics(dt,{step:1.05,friction:1,gravity:this.inWater?8:32,drag:1});if(this.inWater&&this.vy<2)this.vy+=20*dt;
       const sp=Math.hypot(this.vx,this.vz);this.speed=sp;this.walkT+=along*dt*3;this.throttle=fwd>0?1:0;
       if(this.engT<=0&&(fwd||sp>1)){this.engT=0.3;playSoundAt('engine',this.x,this.y,this.z,0.6+sp/22,0.5)}
-      if(jump&&!(this.hornT>0)){this.hornT=0.7;playSound('horn',0.5,1)}
+      if(jump&&!(this.hornT>0)){this.hornT=0.7;playSound('bugle',0.5,1)}
       this.ramMobs(sp);if(sp0-sp>9*vehSpd(this)&&grounded)this.crash(sp0-sp)}
     else{const jet=v==='jet'||v==='a10';const a10=v==='a10';const auto=v==='bomber'&&(p.seat|0)>0,ly=p.yaw,lp=p.pitch;if(auto){p.yaw=this.yaw;p.pitch=0;fwd=0}const kv=vehSpd(this),max=(a10?(sprint?40:34):jet?(sprint?60:44):26)*kv,takeoff=(a10?12:jet?14:10)*kv,turn=(a10?1.3:jet?1.7:0.8)*(kv>1?0.8:1);
       this.throttle=clamp(this.throttle+(fwd>0?dt*0.6:fwd<0?-dt*0.8:0),0,1);
@@ -5103,7 +5103,7 @@ function spawnEnemyAircraft(kind,x,z,opts){if(MP.active&&!MP.host)return null;if
   const sx=p.x+Math.cos(a)*100,sz=p.z+Math.sin(a)*100,gy=aeGround(sx,sz,p.y),m=new Mob(kind,sx,gy+40,sz);
   m.aiEnemy=true;m.team='enemy';m.yaw=Math.atan2(-(p.x-sx),-(p.z-sz));m.speed=kind==='bomber'?20:28;m.throttle=1;m.vx=-Math.sin(m.yaw)*m.speed;m.vz=-Math.cos(m.yaw)*m.speed;m.vy=0;
   m.ai={m:'orbit',t:0,nx:3+Math.random()*3,dir:Math.random()<0.5?-1:1,R:60+Math.random()*30,alt:35+Math.random()*10,bombs:0,bt:0,ft:0,st:0,gt:0,g:gy,g1:gy,g2:gy,gp:p.y};
-  entities.push(m);if(!opts.quiet){const dir=SOLDIER_COMPASS[(Math.round(((Math.atan2(sx-p.x,-(sz-p.z))+PI*2)%(PI*2))/(PI/4)))%8];showMessage('Enemy '+AE_NAME[kind]+' inbound from the '+dir);playSound('horn',0.4,1)}return m}
+  entities.push(m);if(!opts.quiet){const dir=SOLDIER_COMPASS[(Math.round(((Math.atan2(sx-p.x,-(sz-p.z))+PI*2)%(PI*2))/(PI/4)))%8];showMessage('Enemy '+AE_NAME[kind]+' inbound from the '+dir);playSound('bugle',0.4,1)}return m}
 // every second enemy patrol brings a jet; from 3 wins sometimes an A-10 or a bomber instead
 function warPatrolAir(){game.warPatrolN=(game.warPatrolN|0)+1;if(game.warPatrolN%2)return;const w=game.warWins|0,r=Math.random();spawnEnemyAircraft(w>=3&&r<0.2?'bomber':w>=3&&r<0.5?'a10':'jet')}
 // /spawn enemy jet | enemy a10 | enemy bomber
@@ -5113,10 +5113,10 @@ const SOLDIER_COMPASS=['north','north-east','east','south-east','south','south-w
 function spawnWarPatrol(){const p=player,wins=game.warWins|0,n=clamp(3+floor(Math.random()*2)+floor(wins/2),3,6);
   const kinds=[];for(let i=0;i<n;i++){const r=Math.random();kinds.push(wins>=2&&r<0.15?'sniper':wins>=1&&r<0.2+wins*0.05?'heavy':'rifle')}
   const w2=world.war2;if(w2&&MP.public)return;
-  if(w2&&typeof CTF_BASE!=='undefined'&&Math.hypot(p.x-CTF_BASE.red[0],p.z-CTF_BASE.red[1])<170){const gx=CTF_BASE.red[0],gz=CTF_BASE.red[1]+34;const mobs=spawnWarSquad('enemy',n,gx,gz,{nation:'enemy',kinds,elite:wins>=4&&Math.random()<0.5,march:true});if(mobs.length){game.warPatrol={mobs,t:0};showMessage('Enemy patrol leaving the red depot');playSound('horn',0.5,0.8);return mobs}} // near the red depot the red team sets out from its own gate
+  if(w2&&typeof CTF_BASE!=='undefined'&&Math.hypot(p.x-CTF_BASE.red[0],p.z-CTF_BASE.red[1])<170){const gx=CTF_BASE.red[0],gz=CTF_BASE.red[1]+34;const mobs=spawnWarSquad('enemy',n,gx,gz,{nation:'enemy',kinds,elite:wins>=4&&Math.random()<0.5,march:true});if(mobs.length){game.warPatrol={mobs,t:0};showMessage('Enemy patrol leaving the red depot');playSound('bugle',0.5,0.8);return mobs}} // near the red depot the red team sets out from its own gate
   for(let t=0;t<20;t++){const a=w2?(Math.random()-0.5)*0.9:Math.random()*PI*2,dd=40+Math.random()*20,x=p.x+Math.sin(a)*dd,z=p.z-Math.cos(a)*dd;if(soldierGround(x,z)<0||(w2&&(abs(x)>240||abs(z)>490)))continue;
     const mobs=spawnWarSquad('enemy',n,x,z,{nation:'enemy',kinds,elite:wins>=4&&Math.random()<0.5,march:true});if(!mobs.length)continue;
-    game.warPatrol={mobs,t:0};showMessage('Enemy patrol spotted to the '+SOLDIER_COMPASS[Math.round(a/(PI/4))%8]);playSound('horn',0.5,0.8);warPatrolAir();return mobs}
+    game.warPatrol={mobs,t:0};showMessage('Enemy patrol spotted to the '+SOLDIER_COMPASS[Math.round(a/(PI/4))%8]);playSound('bugle',0.5,0.8);warPatrolAir();return mobs}
   return null}
 // War mod: an enemy patrol every 3-5 minutes (single player and host); the patrols grow as you beat them
 function soldierWarTick(dt){const g=game;if(!g.mods||!g.mods.war||!world||world.dimKey!=='over'||(MP.active&&!MP.host)||player.dead)return;
@@ -5630,12 +5630,12 @@ function enchInWaterOrRain(p){if(!p)p=player;const inWater=world&&(world.getBloc
 function enchRiptideLaunch(st,bag){const p=player;const d=eyeDir();const rt=bag.riptide;const boost=12+rt*7;p.vx=d[0]*boost;p.vy=d[1]*boost+2;p.vz=d[2]*boost;p.onGround=false;p.fallDist=0;if(st&&ITEMS[st.id]&&ITEMS[st.id].dur)damageItem(st,1);playSound('swim',0.9,1.4);spawnParticles('splash',p.x,p.y,p.z,8);p.swing=0;p.exh+=0.1;showMessage('Riptide '+enchName('riptide',rt)+'!')}
 function enchOnImpact(ar,target){if(ar._enchHit)return;ar._enchHit=true;const b=ar.enchBag||enchBag(ar.stack);if(!enchBagHas(b))return;const x=ar.x,y=ar.y,z=ar.z;
   if(b.frost){freezeRadius(x,y,z,b.frost+1,3+b.frost*2);if(target&&target!==player)frostMob(target,b.frost)}
-  if(b.channeling&&game.wx&&game.wx.storm&&typeof lightningStrike==='function')lightningStrike(target?target.x:x,target?target.z:z);
+  if(b.channeling&&stormNow()&&typeof lightningStrike==='function')lightningStrike(target?target.x:x,target?target.z:z);
   if(b.blast)enchExplode(x,y,z,1+b.blast*0.75,ar.owner);
   if(b.wind&&ar.owner==='player'){const p=player;p.vy=9+b.wind*3.5;p.onGround=false;p.fallDist=0;if(typeof windBurst==='function')windBurst(x,y+0.5,z,true,true)}
   if(b.fire&&target&&target!==player){target.fireT=Math.max(target.fireT||0,4*b.fire);spawnParticles('fire',x,y,z,4)}
 }
-function enchOnMeleeHit(st,e,hit){const b=enchBag(st);if(!enchBagHas(b))return;if(b.blast)enchExplode(e.x,e.y+e.h*0.4,e.z,1+b.blast*0.6,'player');if(b.frost){freezeRadius(e.x,e.y,e.z,b.frost+1,3+b.frost*2);frostMob(e,b.frost)}if(b.channeling&&game.wx&&game.wx.storm&&typeof lightningStrike==='function')lightningStrike(e.x,e.z);if(b.wind){const p=player;p.vy=9+b.wind*3.5;p.onGround=false;p.fallDist=0;if(typeof windBurst==='function')windBurst(e.x,e.y+0.5,e.z,true,true)}}
+function enchOnMeleeHit(st,e,hit){const b=enchBag(st);if(!enchBagHas(b))return;if(b.blast)enchExplode(e.x,e.y+e.h*0.4,e.z,1+b.blast*0.6,'player');if(b.frost){freezeRadius(e.x,e.y,e.z,b.frost+1,3+b.frost*2);frostMob(e,b.frost)}if(b.channeling&&stormNow()&&typeof lightningStrike==='function')lightningStrike(e.x,e.z);if(b.wind){const p=player;p.vy=9+b.wind*3.5;p.onGround=false;p.fallDist=0;if(typeof windBurst==='function')windBurst(e.x,e.y+0.5,e.z,true,true)}}
 function enchArrowDmg(ar,t){const b=ar.enchBag||enchBag(ar.stack);let dmg=ar.dmg||0;if(enchBagHas(b))dmg=enchThrownDmg(ar.dmg||0,b,t);else if(ar.impale&&t&&((t.def&&t.def.aquatic)||(world&&world.getBlock(floor(t.x),floor(t.y),floor(t.z))===8)))dmg+=2.5*ar.impale;if(ar.vehMul&&t&&t.def&&t.def.vehicle)dmg*=ar.vehMul;return dmg}
 
 function throwTrident(){const p=player;if(p.bowCharge<0.25)return;const st=heldStack();if(!st)return;const it=ITEMS[st.id];if(!it||(it.tool!=='trident'&&it.tool!=='spear'))return;const bag=enchBag(st);
@@ -8218,7 +8218,7 @@ function playSound(name,vol=1,pitch=1){
     case 'gun':noise(0.09,'highpass',1800,1);tone('square',220,60,0.09);env(0.002,1,0.12);break;
     case 'engine':tone('sawtooth',62,58,0.34);tone('square',124,118,0.34);noise(0.34,'lowpass',380,1);env(0.01,0.45,0.32);break;
     case 'jet':noise(0.4,'bandpass',1100,1.2);noise(0.4,'lowpass',300,1);tone('sawtooth',90,96,0.4);env(0.02,0.6,0.38);break;
-    case 'horn':tone('square',415,415,0.5);tone('square',523,523,0.5);env(0.01,0.3,0.45);break;
+    case 'bugle':tone('square',415,415,0.5);tone('square',523,523,0.5);env(0.01,0.3,0.45);break; /* channelHornFix: was a second 'horn', hidden by the first case */
     case 'rifle':noise(0.07,'highpass',2400,1);tone('sawtooth',300,80,0.07);env(0.002,0.8,0.09);break;
     case 'shotgun':noise(0.35,'lowpass',900,1);noise(0.08,'highpass',2000,1);tone('sine',120,40,0.3);env(0.002,1.4,0.35);break;
     case 'bow':noise(0.2,'bandpass',1200,3);tone('triangle',400,900,0.15);env(0.005,0.5,0.2);break;
@@ -12280,9 +12280,10 @@ function updateWeatherLoops(){const W=game.wx;if(!AU.ctx||!W)return;if(!W.rainL)
   const outdoor=world.getSky(floor(player.x),floor(player.y+2),floor(player.z))>=12?1:0.35;W.rainL.g.gain.setTargetAtTime(0.16*W.I*outdoor*on*(W.snow?0.25:1),t,0.4);
   const ts=W.tornado?EF[W.tornado.ef||1].size:1;const wd=W.tornado?Math.hypot(W.tornado.x-player.x,W.tornado.z-player.z):999;W.windL.g.gain.setTargetAtTime(clamp(0.85-wd/(60*ts),0,0.8)*on,t,0.25);if(W.tornado)W.windL.f.frequency.setTargetAtTime((140+Math.random()*140)/Math.sqrt(ts),t,0.4)}
 function stopWeatherLoops(){const W=game.wx;if(!W||!AU.ctx)return;const t=AU.ctx.currentTime;if(W.rainL)W.rainL.g.gain.setTargetAtTime(0,t,0.1);if(W.windL)W.windL.g.gain.setTargetAtTime(0,t,0.1)}
-function lightningStrike(x,z,fromHost){const bx=floor(x),bz=floor(z);if(MP.active&&MP.host)mpSend({t:'bolt',x,z});if(!world.hasChunk(bx,bz))return;const y=findGround(bx,bz);const W=game.wx;const p=player;W.flash=1;
+function stormNow(){return !!((game.wx&&game.wx.storm)||(game.climate&&game.climate.state==='thunder'))} // Channeling works in a Weather-mod storm or the built-in thunder
+function lightningStrike(x,z,fromHost){const bx=floor(x),bz=floor(z);if(MP.active&&MP.host)mpSend({t:'bolt',x,z});if(!world.hasChunk(bx,bz))return;const y=findGround(bx,bz);const W=game.wx;const p=player;if(W)W.flash=1;else if(game.climate)game.climate.flash=1; // channelHornFix: no Weather mod means game.wx is null
   {const trace=(x0,z0,top,bottom,jag,branch)=>{let cx=x0,cz=z0;for(let yy=top;yy>bottom;yy-=0.8){cx+=(Math.random()-0.5)*jag;cz+=(Math.random()-0.5)*jag;spawnParticles('bolt',cx,yy,cz,1);if(branch&&Math.random()<0.06)trace(cx,cz,yy,Math.max(bottom,yy-6-Math.random()*8),jag*1.6,false)}};trace(bx+0.5,bz+0.5,y+52,y,0.55,true)}
-  setTimeout(()=>{if(game.wx)game.wx.flash=Math.max(game.wx.flash,0.7)},90);
+  setTimeout(()=>{if(game.wx)game.wx.flash=Math.max(game.wx.flash,0.7);else if(game.climate)game.climate.flash=Math.max(game.climate.flash||0,0.7)},90);
   const d=Math.hypot(bx-p.x,bz-p.z);setTimeout(()=>{if(game.state==='playing')playSound('thunder',clamp(1.3-d/90,0.15,1),0.8+Math.random()*0.4)},Math.min(2500,d*14));
   const below=world.getBlock(bx,y-1,bz);if(!fromHost&&world.getBlock(bx,y,bz)===0&&BLOCKS[below].opaque&&below!==8&&below!==9)world.setBlock(bx,y,bz,81,0,{silent:true});
   for(const e of entities){if(e.dead||!(e instanceof Mob))continue;if(Math.hypot(e.x-bx-0.5,e.z-bz-0.5)<3&&abs(e.y-y)<4){damageEntity(e,10,{type:'lightning'});e.fireT=Math.max(e.fireT||0,4)}}
@@ -12574,7 +12575,7 @@ function spawnWaveMob(type){if(typeof noMobsOn==='function'&&noMobsOn())return n
     const m=new Mob(type,bx+0.5,y,bz+0.5);m.def=Object.assign({},MOBDEF[type],{follow:140,noBurn:true,noDespawn:true});m.waveMob=true;m.angry=true;entities.push(m);spawnParticles('smoke',m.x,m.y+1,m.z,6);return m}return null}
 function waveHudText(A){return A.active?'WAVE '+A.wave+'  ·  '+A.left+' LEFT':'NEXT WAVE IN '+Math.max(0,Math.ceil(A.next))+'s'}
 function startWave(A,wave,roster){A.wave=wave;A.active=true;A.timeout=240;A.mobs=[];A.roster=roster;for(const t of roster){const m=spawnWaveMob(t);if(m)A.mobs.push(m)}A.left=A.mobs.length;
-  showMessage('WAVE '+wave+': '+A.mobs.length+' undead are coming!');playSound('horn',1,0.7);playSound('zombie',1,0.8)}
+  showMessage('WAVE '+wave+': '+A.mobs.length+' undead are coming!');playSound('bugle',1,0.7);playSound('zombie',1,0.8)}
 function endWave(A,timedOut){for(const m of A.mobs)m.dead=true;A.active=false;A.roster=null;A.next=45+Math.min(60,A.wave*4);A.warned={};const lv=Math.max(1,floor(A.wave/2));player.level+=lv;playSound('levelup',0.8);
   showMessage((timedOut?'Wave '+A.wave+' timed out.':'Wave '+A.wave+' cleared!')+' +'+lv+' levels. Next wave in '+floor(A.next)+'s');updateHUD&&updateHUD()}
 function tickApocalypse(dt){if(typeof noMobsOn==='function'&&noMobsOn()){const hud=$('waveHud');if(hud)hud.style.display='none';return}const A=game.ax;const p=player;if(world.dimKey!=='over'||game.paused||p.dead){return}const hud=$('waveHud');hud.style.display='block';const guest=MP.active&&!MP.host;
@@ -12586,7 +12587,7 @@ function tickApocalypse(dt){if(typeof noMobsOn==='function'&&noMobsOn()){const h
     if(A.left===0||A.timeout<=0){endWave(A,A.timeout<=0);if(MP.active)mpSend({t:'wave',wave:A.wave,active:false,next:A.next,left:0,ended:true})}
     else hud.textContent=waveHudText(A)}
   else{A.next-=dt;const n=Math.ceil(A.next);hud.textContent=waveHudText(A);
-    for(const w of [30,10,5,3]){if(n===w&&!A.warned[w]){A.warned[w]=true;showMessage('Wave '+(A.wave+1)+' in '+w+' seconds...');if(w===10)playSound('horn',0.9,0.9)}}
+    for(const w of [30,10,5,3]){if(n===w&&!A.warned[w]){A.warned[w]=true;showMessage('Wave '+(A.wave+1)+' in '+w+' seconds...');if(w===10)playSound('bugle',0.9,0.9)}}
     if(A.next<=0){const roster=waveRoster(A.wave+1);startWave(A,A.wave+1,roster);if(MP.active)mpSend({t:'wavestart',wave:A.wave,roster})}}
   if(MP.active){A.syncT=(A.syncT||0)-dt;if(A.syncT<=0){A.syncT=0.5;mpSend({t:'wave',wave:A.wave,active:A.active,next:A.next,left:A.left||0})}}}
 function tickHorror(dt){if(typeof noMobsOn==='function'&&noMobsOn())return;const H=game.hx;const p=player;if(world.dimKey!=='over'||game.paused||p.dead)return;const night=R.day<0.35;
