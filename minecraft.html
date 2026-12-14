@@ -1577,6 +1577,9 @@ defBlock(190,'birch_stairs',{tex:'birch_planks',model:'stairs',hard:2,tool:'axe'
 defBlock(191,'birch_slab',{tex:'birch_planks',model:'slab',hard:2,tool:'axe',sound:'wood',transparent:true,fuel:7.5});
 defBlock(192,'birch_fence',{tex:'birch_planks',model:'fence',hard:2,tool:'axe',sound:'wood',transparent:true,fuel:15});
 defBlock(193,'birch_door',{tex:{side:'birch_door_bottom',top:'birch_door_top'},model:'door',solid:true,hard:3,tool:'axe',sound:'wood',transparent:true,door:true,stack:64});
+defBlock(195,'oak_fence_gate',{tex:'oak_planks',model:'gate',hard:2,tool:'axe',sound:'wood',transparent:true,fuel:15});
+defBlock(196,'spruce_fence_gate',{tex:'spruce_planks',model:'gate',hard:2,tool:'axe',sound:'wood',transparent:true,fuel:15});
+defBlock(197,'birch_fence_gate',{tex:'birch_planks',model:'gate',hard:2,tool:'axe',sound:'wood',transparent:true,fuel:15});
 defBlock(62,'bed',{tex:{top:'bed_top_foot',side:'bed_side',bottom:'oak_planks'},model:'bed',hard:0.2,sound:'wool',transparent:true,stack:1,drop:(r,t,m)=>(m&4)?[[62,1]]:[]});
 defBlock(63,'dead_bush',{tex:'dead_bush',model:'cross',solid:false,hard:0,replaceable:true,sound:'grass',plant:true,drop:(r,t)=>t==='shears'?[[63,1]]:(r()<0.5?[[256,1]]:[])});
 defBlock(64,'red_mushroom',{tex:'red_mushroom',model:'cross',solid:false,hard:0,sound:'grass',plant:true});
@@ -2505,6 +2508,9 @@ const FACE_U=[[0,1,0],[0,0,1],[0,0,1],[1,0,0],[1,0,0],[0,1,0]];
 const FACE_V=[[0,0,1],[0,1,0],[1,0,0],[0,0,1],[0,1,0],[1,0,0]];
 const FACE_BASE=[[1,0,0],[0,0,0],[0,1,0],[0,0,0],[0,0,1],[0,0,0]];
 const FACE_SHADE=[0.6,0.6,1.0,0.5,0.8,0.8];
+function yawBox(b,ang){const c=Math.cos(ang),s=Math.sin(ang);const pts=[[b[0],b[2]],[b[3],b[2]],[b[0],b[5]],[b[3],b[5]]];let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of pts){const x=p[0]*c-p[1]*s,z=p[0]*s+p[1]*c;if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z}return [x0,b[1],z0,x1,b[4],z1]}
+const gateSwing=new Map();
+function gateOpenFrac(x,y,z,open){const k=x+'|'+y+'|'+z;let a=gateSwing.get(k);if(!a){a={v:open?1:0};gateSwing.set(k,a)}const t=open?1:0;a.v+=(t-a.v)*0.35;if(Math.abs(a.v-t)<0.03)a.v=t;return a.v}
 function rotBox(b,f){ // rotate box (local coords) around block centre by facing steps (0=south identity)
   let x0=b[0],z0=b[2],x1=b[3],z1=b[5];
   for(let i=0;i<f;i++){const nx0=1-z1,nz0=x0,nx1=1-z0,nz1=x1;x0=nx0;z0=nz0;x1=nx1;z1=nz1}
@@ -2526,13 +2532,15 @@ function blockBoxes(id,meta,mode,x,y,z){
     case 'slab':return (meta&1)?[[0,0.5,0,1,1,1]]:[[0,0,0,1,0.5,1]];
     case 'stairs':{const f=meta&3,up=meta&4;const boxes=up?[[0,0.5,0,1,1,1],rotBox([0,0,0.5,1,0.5,1],f)]:[[0,0,0,1,0.5,1],rotBox([0,0.5,0.5,1,1,1],f)];return boxes}
     case 'door':{const f=meta&3,open=meta&4;const b=open?(meta&16?[1-0.1875,0,0,1,1,1]:[0,0,0,0.1875,1,1]):[0,0,0,1,1,0.1875];return [rotBox(b,f)]}
-    case 'fence':{const h=mode==='c'?2:1;/* two blocks tall for collisions: nobody jumps a fence, even at a low frame rate */const bx=[[0.375,0,0.375,0.625,h,0.625]];
+    case 'fence':{const col=mode==='c';const h=col?1.5:0.82;const bx=[[0.4,0,0.4,0.6,h,0.6]];
       const W=typeof world!=='undefined'?world:null;if(W&&x!==undefined){
-        const con=(dx,dz)=>{const n=W.getBlock(x+dx,y,z+dz);const nd=BLOCKS[n];return nd.model==='fence'||(nd.opaque&&nd.model==='cube')};
-        if(con(1,0))bx.push([0.625,0.375,0.4375,1,0.5625,0.5625],[0.625,0.75,0.4375,1,0.9375,0.5625]);if(con(-1,0))bx.push([0,0.375,0.4375,0.375,0.5625,0.5625],[0,0.75,0.4375,0.375,0.9375,0.5625]);
-        if(con(0,1))bx.push([0.4375,0.375,0.625,0.5625,0.5625,1],[0.4375,0.75,0.625,0.5625,0.9375,1]);if(con(0,-1))bx.push([0.4375,0.375,0,0.5625,0.5625,0.375],[0.4375,0.75,0,0.5625,0.9375,0.375]);
-        if(mode==='c')for(const b of bx)b[4]=h}
+        const con=(dx,dz)=>{const n=W.getBlock(x+dx,y,z+dz);const nd=BLOCKS[n];return nd.model==='fence'||nd.model==='gate'||(nd.opaque&&nd.model==='cube')};
+        const lo=col?[0.32,0.46]:[0.2,0.32],hi=col?[0.7,0.86]:[0.46,0.6];
+        if(con(1,0))bx.push([0.6,lo[0],0.44,1,lo[1],0.56],[0.6,hi[0],0.44,1,hi[1],0.56]);if(con(-1,0))bx.push([0,lo[0],0.44,0.4,lo[1],0.56],[0,hi[0],0.44,0.4,hi[1],0.56]);
+        if(con(0,1))bx.push([0.44,lo[0],0.6,0.56,lo[1],1],[0.44,hi[0],0.6,0.56,hi[1],1]);if(con(0,-1))bx.push([0.44,lo[0],0,0.56,lo[1],0.4],[0.44,hi[0],0,0.56,hi[1],0.4])}
       return bx}
+    case 'gate':{const f=meta&3,open=(meta&4)!==0;if(mode==='c'&&open)return [];const col=mode==='c';const h=col?1.5:0.82;const swing=(typeof gateOpenFrac==='function'&&x!==undefined)?gateOpenFrac(x,y,z,open):(open?1:0);
+      let b=yawBox([0,0,0.42,0.92,h,0.58],-swing*PI/2);return [rotBox(b,f)]}
     case 'bed':return [[0,0,0,1,0.5625,1]];
     case 'chest':return [[0.0625,0,0.0625,0.9375,0.875,0.9375]];
     case 'hopper':return [[0,0.625,0,1,1,1],[0.25,0,0.25,0.75,0.625,0.75]];
@@ -2567,9 +2575,9 @@ function renderBoxes(id,meta,x,y,z){
     case 'slab':return [(meta&1)?[0,0.5,0,1,1,1,F]:[0,0,0,1,0.5,1,F]];
     case 'stairs':{const f=meta&3,up=meta&4;return up?[[0,0.5,0,1,1,1,F],rotBoxT([0,0,0.5,1,0.5,1,F],f)]:[[0,0,0,1,0.5,1,F],rotBoxT([0,0.5,0.5,1,1,1,F],f)]}
     case 'door':{const f=meta&3,open=meta&4,top=meta&8;const t=top?F[2]:F[0];const b=open?(meta&16?[1-0.1875,0,0,1,1,1,all(t)]:[0,0,0,0.1875,1,1,all(t)]):[0,0,0,1,1,0.1875,all(t)];return [rotBoxT(b,f)]}
-    case 'fence':return blockBoxes(id,meta,'r',x,y,z).map(b=>[b[0],b[1],b[2],b[3],b[4],b[5],F]);
+    case 'fence':case 'gate':return blockBoxes(id,meta,'r',x,y,z).map(b=>[b[0],b[1],b[2],b[3],b[4],b[5],F]);
     case 'bed':{const f=meta&3,head=meta&4;const top=head?TEX.bed_top_head:TEX.bed_top_foot;const side=TEX.bed_side;const tiles=[side,side,top,TEX.oak_planks,side,side];
-      const bx=[[0,0.1875,0,1,0.5625,1,tiles,(f+2)&3]];const leg=[TEX.oak_planks];const L=all(TEX.oak_planks);
+      const bx=[[0,0.1875,0,1,0.5625,1,tiles,[2,1,0,3][f]]];const leg=[TEX.oak_planks];const L=all(TEX.oak_planks);
       bx.push([0,0,0,0.1875,0.1875,0.1875,L],[0.8125,0,0,1,0.1875,0.1875,L],[0,0,0.8125,0.1875,0.1875,1,L],[0.8125,0,0.8125,1,0.1875,1,L]);return bx}
     case 'hopper':{const six=t=>[t,t,t,t,t,t];const rim=[F[0],F[0],F[2],F[3],F[0],F[0]];const out=[[0,0.625,0,1,1,1,rim],[0.25,0.25,0.25,0.75,0.625,0.75,six(F[0])]];
       if(meta===0)out.push([0.375,0,0.375,0.625,0.25,0.625,six(F[0])]);else out.push(rotBoxT([0.375,0.25,0.75,0.625,0.5,1,six(F[0])],(meta-1)&3));return out}
@@ -2905,6 +2913,8 @@ function renderFrame(dt){
   if(!underwater&&!inLava&&!world.nether&&headBlock!==185){const sk=world.getSky(floor(R.vch?ex:p.x),floor(eyeY),floor(R.vch?ez:p.z));const f=clamp(sk/15,0,1);const m=0.15+0.85*f;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m]}
   if(game.wx&&world.dimKey==='over'&&!underwater&&!inLava){const I=game.wx.I;if(I>0.01){const g=Math.max(sc.day,0.12);const st=[0.24*g,0.26*g,0.3*g];R.fogColor=[lerp(R.fogColor[0],st[0],I*0.85),lerp(R.fogColor[1],st[1],I*0.85),lerp(R.fogColor[2],st[2],I*0.85)];R.fogStart*=1-0.5*I;R.fogEnd*=1-0.45*I;R.day*=1-0.55*I}
     const f=game.wx.flash;if(f>0){R.fogColor=[lerp(R.fogColor[0],1,f*0.9),lerp(R.fogColor[1],1,f*0.9),lerp(R.fogColor[2],1,f*0.9)];R.day=Math.min(1,R.day+f);R.ambient+=f*0.6}}
+  if(game.climate&&world.dimKey==='over'&&!underwater&&!inLava){const C=game.climate,k=Math.max(C.cloud*0.85,C.I*0.95);if(k>0.02){const g=Math.max(sc.day,0.16);const st=[0.42*g,0.46*g,0.52*g];R.fogColor=[lerp(R.fogColor[0],st[0],k*0.75),lerp(R.fogColor[1],st[1],k*0.75),lerp(R.fogColor[2],st[2],k*0.75)];R.fogStart*=1-0.35*C.I;R.fogEnd*=1-0.28*C.I;R.day*=1-0.4*C.I}
+    const f=C.flash||0;if(f>0){R.fogColor=[lerp(R.fogColor[0],1,f*0.85),lerp(R.fogColor[1],1,f*0.85),lerp(R.fogColor[2],1,f*0.85)];R.day=Math.min(1,R.day+f*0.8);R.ambient+=f*0.45}}
   if(game.hz&&game.hz.fog>0.01&&world.dimKey==='over'&&!underwater&&!inLava)hzFog(sc);
   if(game.wardenNear>0&&!underwater&&!inLava){const k=game.wardenNear*(0.75+0.25*Math.sin(game.time*2.5));R.ambient*=1-0.75*k;R.fogStart*=1-0.7*k;R.fogEnd*=1-0.6*k;R.day*=1-0.6*k;const m=1-0.75*k;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m];game.wardenNear=Math.max(0,game.wardenNear-0.02)}
   if(typeof gfxFogTint==='function')gfxFogTint(sc,underwater,inLava);
@@ -3058,7 +3068,7 @@ function moveEntity(e,dx,dy,dz,stepH,airStep){if(world&&world.war2)[dx,dz]=war2E
   let r=run(box,dx,dy,dz);
   if(stepH>0&&(wasGround||r.ry!==ody&&ody<0||(airStep&&ody<0))&&(r.rx!==dx||r.rz!==dz)){
     const up=sweepAxis(box,boxes,1,stepH);let b2=box.slice();b2[1]+=up;b2[4]+=up;const rx=sweepAxis(b2,boxes,0,dx);b2[0]+=rx;b2[3]+=rx;const rz=sweepAxis(b2,boxes,2,dz);b2[2]+=rz;b2[5]+=rz;const down=sweepAxis(b2,boxes,1,-up-0.001);b2[1]+=down;b2[4]+=down;
-    const overFence=()=>{for(let x=floor(b2[0]);x<=floor(b2[3]);x++)for(let z=floor(b2[2]);z<=floor(b2[5]);z++)for(let y=floor(box[1])-1;y<=floor(b2[1]);y++){const id=world.getBlock(x,y,z);if(id&&BLOCKS[id].model==='fence'&&y+1.5>box[1]+0.01)return true}return false}; // fences are never stepped onto, so no animal, soldier or player jumps one
+    const overFence=()=>{for(let x=floor(b2[0]);x<=floor(b2[3]);x++)for(let z=floor(b2[2]);z<=floor(b2[5]);z++)for(let y=floor(box[1])-1;y<=floor(b2[1]);y++){const id=world.getBlock(x,y,z);if(!id)continue;const bm=BLOCKS[id];if(bm.model==='fence'&&y+1.5>box[1]+0.01)return true;if(bm.model==='gate'&&!(world.getMeta(x,y,z)&4)&&y+1.5>box[1]+0.01)return true}return false}; // fences and closed gates are never stepped onto
     if(rx*rx+rz*rz>r.rx*r.rx+r.rz*r.rz&&down<0&&!overFence()){r={b:b2,rx,ry:up+down,rz}}
   }
   e.onGround=ody<0&&r.ry!==ody;e.collidedH=(r.rx!==odx)||(r.rz!==odz);e.collidedUp=ody>0&&r.ry!==ody;
@@ -4628,14 +4638,14 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
       if(!this.prey&&!this.sitting){if(this.tamed){const t=game.petTarget;if(t&&!t.dead&&!t.dying&&t!==this&&t instanceof Mob&&!(t.type==='wolf'&&t.tamed)&&t.type!=='creeper'&&game.time-game.petTargetT<8&&Math.hypot(t.x-this.x,t.z-this.z)<16)this.prey=t}
         else if(Math.random()<dt*0.5){let best=null,bd=10;for(const o of entities){if(!(o instanceof Mob)||o===this||o.dead||o.dying)continue;if(o.type!=='sheep'&&o.type!=='skeleton'&&o.type!=='stray')continue;const od=Math.hypot(o.x-this.x,o.z-this.z);if(od<bd){bd=od;best=o}}this.prey=best}}
       if(this.inWater)this.shakeT=1.5;else if(this.shakeT>0){this.shakeT-=dt}}
-    if(this.type==='enderman'){ // provoked by staring at its head, hates water, teleports around
-      // staring: only the eyes count (a narrow cone on the head, not the body), and it takes two full seconds of eye contact; glancing away resets quickly
-      if(p===player&&!p.dead&&dist3<64&&!this.angry){const e=[p.x,p.y+p.eyeHeight,p.z];const dir=eyeDir();const hx=this.x-e[0],hy=(this.y+this.h-0.25)-e[1],hz=this.z-e[2];const l=sqrt(hx*hx+hy*hy+hz*hz)||1;const cos=(hx*dir[0]+hy*dir[1]+hz*dir[2])/l;
-        if(cos>Math.cos(Math.atan2(0.45,l))){const bh=raycast(e[0],e[1],e[2],hx,hy,hz,l-0.3,false);if(!bh||!bh.block){this.stareT+=dt;if(this.stareT>3){this.angry=true;playSoundAt('enderman',this.x,this.y,this.z,1,1.2);this.screamT=1.2}}}else this.stareT=Math.max(0,this.stareT-dt*3)} // three full seconds of eye contact, nothing else, makes one angry
+    if(this.type==='enderman'){ // angry only when the crosshair is on its body, or the player hits it in melee
+      if(p===player&&!p.dead&&dist3<40&&!this.angry){const e=[p.x,p.y+p.eyeHeight,p.z],dir=eyeDir();const hit=raycastEntities(e[0],e[1],e[2],dir[0],dir[1],dir[2],40);if(hit&&hit.e===this){this.stareT+=dt;if(this.stareT>0.2){this.angry=true;this.madAt=player;playSoundAt('enderman',this.x,this.y,this.z,1,1.2);this.screamT=1.2}}else this.stareT=Math.max(0,this.stareT-dt*4)}
       if(this.screamT>0)this.screamT-=dt;
-      if(this.inWater||(this.fireT>0)){this.teleport(false)}
-      this.tpT-=dt;if(this.tpT<=0){this.tpT=2+Math.random()*5;if(this.angry&&!p.dead&&dist3>4&&(dist3>10||this.collidedH||Math.random()<0.3))this.teleport(true);else if(!this.angry&&Math.random()<0.3)this.teleport(false)}
-      if(this.angry&&dist3>48)this.angry=false;}
+      const waitShore=this.angry&&p.inWater;
+      if(waitShore){this.shore=dryEdgeNear(p.x,p.y,p.z,this.x,this.z);this.tpT=2}else this.shore=null;
+      if(!waitShore&&(this.inWater||this.fireT>0)){if(game.time-(this.wetTp||0)>1.1){this.wetTp=game.time;this.teleport(false)}}
+      this.tpT-=dt;if(!waitShore&&this.tpT<=0){this.tpT=2+Math.random()*5;if(this.angry&&this.madAt===p&&!p.dead&&dist3>4&&(dist3>10||this.collidedH||Math.random()<0.3))this.teleport(true);else if(!this.angry&&Math.random()<0.15)this.teleport(false)}
+      if(this.angry&&(dist3>48||(this.madAt&&this.madAt!==p&&this.madAt.dead)))this.angry=false;}
     if(this.type==='witch'){this.drinkT-=dt;if(this.drinkT<=0&&this.hp<this.maxHp*0.6){this.drinkT=8;this.drinking=2;spawnParticles('happy',this.x,this.y+1.5,this.z,4)}
       if(this.drinking>0){this.drinking-=dt;if(this.drinking<=0){this.hp=Math.min(this.maxHp,this.hp+8);playSoundAt('eat',this.x,this.y,this.z)}}}
     if(this.type==='slime'){this.hopT-=dt}
@@ -4679,39 +4689,38 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
       if((this.type==='skeleton'||this.type==='stray'||this.type==='pillager')&&dist<8&&!this.panicT){ // keep distance and strafe
         if(dist<4){this.moveDir=[-tx/l,-tz/l]}else{const s=Math.sin(this.age*1.5);this.moveDir=[-tz/l*s,tx/l*s]}}
       if(this.type==='creeper'&&dist3<3&&!this.panicT){this.moveDir=null}
+      if(this.type==='enderman'&&this.angry&&p.inWater){if(this.shore){const sx=this.shore[0]+0.5-this.x,sz=this.shore[1]+0.5-this.z,sl=Math.hypot(sx,sz)||1;if(sl<1.5){this.moveDir=null;this.vx*=0.3;this.vz*=0.3}else this.moveDir=[sx/sl,sz/sl]}else{this.moveDir=null;this.vx*=0.3;this.vz*=0.3}}
     }
     // head look
     if((d.animal||(d.food&&d.food.length))&&d.passive&&!this.baby&&this.panicT<=0&&Math.hypot(this.vx,this.vz)<0.6){this.grazeT=(this.grazeT||0)-dt;if(this.grazeT<-3&&Math.random()<dt*0.4)this.grazeT=2+Math.random()*2.5}else if(this.grazeT>0&&this.panicT>0)this.grazeT=0;
     if(this.grazeT>0){this.moveDir=null;this.headYaw*=0.85;this.headPitch+=(0.9-this.headPitch)*Math.min(1,dt*6)}
     else if(dist3<8&&!p.dead){this.headYaw=Math.atan2(-dx,-dz)-this.yaw;this.headPitch=Math.atan2(dy,dist)}else{this.headYaw*=0.9;this.headPitch*=0.9}
-    if(d.flying){ // blazes hover above the ground and drift towards the player's height; vexes fly straight through blocks
+    if(!d.flying&&this.moveDir){ // every ground mob, hostile or passive, walks around fences, closed gates and tall walls
+      let gx,gz,gy=this.y;if(this.shore){gx=this.shore[0]+0.5;gz=this.shore[1]+0.5;gy=this.shore[2]}else if(target){gx=target[0];gz=target[1];gy=p.y}else{gx=this.x+this.moveDir[0]*6;gz=this.z+this.moveDir[1]*6}
+      const way=groundWay(this,gx,gy,gz);if(way==='stuck'){this.moveDir=null;this.vx*=0.15;this.vz*=0.15}else if(way)this.moveDir=way}
+    if(d.flying){ // blazes hover; flyers stay in the air but collide with walls instead of passing through them
       let mx=0,mz=0;if(this.moveDir){mx=this.moveDir[0]*speed;mz=this.moveDir[1]*speed}this.vx+=(mx-this.vx)*Math.min(1,dt*4);this.vz+=(mz-this.vz)*Math.min(1,dt*4);
       let wantY;if(d.ghost){wantY=hostile?p.y+1:this.y+Math.sin(this.age*2)*0.5}else{let g=0;while(g<6&&!BLOCKS[world.getBlockPhys(floor(this.x),floor(this.y)-1-g,floor(this.z))].solid)g++;wantY=hostile?Math.max(p.y+1.5,this.y-g+2.5):this.y-g+2+Math.sin(this.age)*0.5}
       this.vy+=((wantY-this.y)*2-this.vy)*Math.min(1,dt*3);this.vy=clamp(this.vy,-4,4);
-      if(d.ghost){this.x+=this.vx*dt;this.y+=this.vy*dt;this.z+=this.vz*dt;this.onGround=false;this.lifeT=(this.lifeT||0)+dt;if(this.lifeT>45&&Math.random()<dt*0.5)damageEntity(this,1,{type:'fade'})}
-      else{moveEntity(this,this.vx*dt,this.vy*dt,this.vz*dt,0);if(this.collidedUp)this.vy=0}this.fallDist=0;
+      moveEntity(this,this.vx*dt,this.vy*dt,this.vz*dt,0);if(this.collidedUp)this.vy=0;this.onGround=false;if(d.ghost){this.lifeT=(this.lifeT||0)+dt;if(this.lifeT>45&&Math.random()<dt*0.5)damageEntity(this,1,{type:'fade'})}this.fallDist=0;
       const hs=sqrt(this.vx*this.vx+this.vz*this.vz);this.walkAmp+=(Math.min(1,hs/2)-this.walkAmp)*Math.min(1,dt*8);this.walkT+=dt*6;
       if(this.type==='blaze'&&Math.random()<dt*3)spawnParticles('smoke',this.x+(Math.random()-0.5)*0.6,this.y+Math.random()*1.5,this.z+(Math.random()-0.5)*0.6,1);
     } else {
     // movement
     const inW=this.inWater;let mx=0,mz=0;if(this.moveDir){mx=this.moveDir[0]*speed;mz=this.moveDir[1]*speed}if(this.noticeT>0){this.noticeT-=dt;mx=mz=0} // a beat of surprise before the charge
     const acc=this.onGround?12:6;this.vx+=(mx-this.vx)*Math.min(1,acc*dt);this.vz+=(mz-this.vz)*Math.min(1,acc*dt);
-    if(this.type==='slime'){if(this.onGround){if(this.hopT<=0&&(this.moveDir||target)){this.vy=5+this.size*1.2;this.hopT=(target?0.4:1.5)+Math.random()*1.5;playSoundAt('slime',this.x,this.y,this.z,1,1.4-this.size*0.2)}else{this.vx*=0.6;this.vz*=0.6}}}
-    else if(this.moveDir&&this.collidedH&&this.onGround){this.vy=this.type==='spider'?4.5:9.4}
-    else if(this.moveDir&&this.onGround&&!inW){ // look ahead: hop up a one-block step before bumping into it
-      const ax=this.x+this.moveDir[0]*(this.w/2+0.2),az=this.z+this.moveDir[1]*(this.w/2+0.2);const fy=floor(this.y+0.05);const ahead=world.getBlock(floor(ax),fy,floor(az));
-      if(ahead!==0&&BLOCKS[ahead].solid&&world.getBlock(floor(ax),fy+1,floor(az))===0&&(this.h<=1||world.getBlock(floor(ax),fy+2,floor(az))===0))this.vy=this.type==='spider'?4.5:9.4}
-    if((this.type==='spider'||this.type==='cave_spider')&&this.collidedH&&this.moveDir){this.vy=Math.max(this.vy,3);this.fallDist=0}
+    if(this.type==='slime'){if(this.onGround){const bx=this.moveDir?floor(this.x+this.moveDir[0]*(this.w/2+0.3)):0,bz=this.moveDir?floor(this.z+this.moveDir[1]*(this.w/2+0.3)):0,fy=floor(this.y+0.05);const wall=this.moveDir&&(mobFence(bx,fy,bz)||mobFence(bx,fy+1,bz)||(mobCube(bx,fy,bz)&&mobCube(bx,fy+1,bz)));if(this.hopT<=0&&this.moveDir&&!wall){this.vy=5+this.size*1.2;this.hopT=(target?0.4:1.5)+Math.random()*1.5;playSoundAt('slime',this.x,this.y,this.z,1,1.4-this.size*0.2)}else{this.vx*=0.6;this.vz*=0.6}}}
+    else if(this.moveDir&&this.onGround&&!inW&&oneBlockStep(this))this.vy=8.2
     if(inW){if(this.moveDir||Math.random()<0.1)this.vy+=20*dt;if(this.vy>3)this.vy=3}
     if(this.type==='chicken'&&this.vy<-1.2&&!inW){this.vy=-1.2;this.fallDist=0}
     if((this.type==='spider'||this.type==='cave_spider'||this.type==='slime')&&this.fallDist>0)this.fallDist=Math.min(this.fallDist,2);
-    this.physics(dt,{step:this.type==='spider'||this.type==='horse'?1.05:0.6,friction:0.6,gravity:this.inWater?8:32,airStep:!!this.moveDir});
+    this.physics(dt,{step:this.type==='horse'?1.0:0.6,friction:0.6,gravity:this.inWater?8:32,airStep:!!this.moveDir});
     const hs=sqrt(this.vx*this.vx+this.vz*this.vz);this.walkAmp+=(Math.min(1,hs/2)-this.walkAmp)*Math.min(1,dt*8);this.walkT+=hs*dt*2.2;
     }
     if(this.type==='wolf'&&this.prey&&this.atkCd<=0){const o=this.prey;const od=Math.hypot(o.x-this.x,o.z-this.z);if(od<this.w/2+o.w/2+0.7&&abs(o.y-this.y)<2){this.atkCd=1;damageEntity(o,this.tamed?4:3,{x:this.x,y:this.y,z:this.z,type:'mob',mob:this});playSoundAt('wolf_growl',this.x,this.y,this.z,1,1.3);if(o.type==='sheep'||o.type==='wolf')o.panicT=2}}
     // attacks
     if(hostile&&!p.dead&&!playerHidden()&&!morphKin(this,p)){
-      if(this.type==='creeper'){const los=dist3<3;if(los){this.swell+=dt;if(this.swell>=1.5){this.dying=true;this.dead=true;explode(this.x,this.y+0.5,this.z,3);return}if(this.swell<0.05)playSoundAt('fuse',this.x,this.y,this.z)}else if(dist3>7){this.swell=Math.max(0,this.swell-dt*2)}else{this.swell=Math.max(0,this.swell-dt)}}
+      if(this.type==='creeper'){const way=groundWay(this,p.x,p.y,p.z);const los=dist3<5&&this.canSee(p)&&way!=='stuck';if(los){this.swell+=dt;if(this.swell>=1.5){this.dying=true;this.dead=true;explode(this.x,this.y+0.5,this.z,3);return}if(this.swell<0.05)playSoundAt('fuse',this.x,this.y,this.z)}else{this.swell=Math.max(0,this.swell-dt*(dist3>7?2:1))}}
       else if(d.ranged==='potion'){if(dist3<10*stealth&&this.atkCd<=0&&this.drinking<=0&&this.canSee(p)){this.atkCd=diff===3?2.5:3.5;throwPotion(this,p,diff)}}
       else if(d.ranged==='fireball'){if(dist3<24*stealth&&this.atkCd<=0&&this.canSee(p)){this.burst=(this.burst||0)+1;this.atkCd=this.burst>=3?(this.burst=0,4):0.35;if(this.type==='ichor_mage')this.castT=0.6;shootFireball(this,p,diff)}}
       else if(d.ranged==='spell'){if(this.atkCd<=0&&this.canSee(p)){this.atkCd=5;castSpell(this,p,diff)}}
@@ -4738,7 +4747,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
   onHurt(src){if(this.type==='shulker'&&Math.random()<0.45)this.tpReq=true;if(this.type==='guardian'&&src&&src.type==='player'&&this.spikes>0.5&&Math.random()<0.6){damageEntity(player,2,{type:'thorns'});showMessage('The guardian\'s spikes hurt you')}
     if(this.type==='wolf'){if(this.tamed){this.sitting=false;if(src&&src.mob&&src.mob!==this)this.prey=src.mob;this.angry=false;return}
       if(src&&src.type==='player'){for(const o of entities)if(o instanceof Mob&&o.type==='wolf'&&!o.tamed&&abs(o.x-this.x)<16&&abs(o.z-this.z)<16){o.angry=true;o.prey=null}playSoundAt('wolf_growl',this.x,this.y,this.z)}if(src&&src.mob)this.prey=src.mob;return}
-    if(this.type==='enderman'){if(src&&src.type==='arrow'){this.teleport(true);return}if(Math.random()<0.4)this.teleport(true)}
+    if(this.type==='enderman'){const shot=src&&(src.type==='arrow'||src.type==='bullet'||src.type==='trident'||src.type==='snowball'||src.type==='egg'||src.type==='potion'||src.type==='thrown');if(shot){this.angry=false;this.madAt=null;this.teleport(false);return}if(src&&src.type==='player'){this.angry=true;this.madAt=player;if(Math.random()<0.35)this.teleport(true);return}return}
     if((this.type==='zombified_piglin'||this.type==='piglin')&&src&&src.type==='player'){for(const o of entities)if(o instanceof Mob&&o.type===this.type&&abs(o.x-this.x)<16&&abs(o.z-this.z)<16)o.angry=true}
     if(this.def.passive){this.panicT=3;this.panicYaw=src&&src.x!==undefined?Math.atan2(src.x-this.x,src.z-this.z):Math.random()*PI*2}this.angry=true;
     if(src&&src.type==='player'&&this.def.passive){}
@@ -5317,7 +5326,7 @@ function renderSoldier(m,EB,part,s,roll,ex,ey,ez,swing,hp,hy,l,W){
     if(kick>0){const f=0.55+0.45*kick,mz=GB.zn,fc=[1.9,1.55,0.7],lt=[1,1]; // muzzle flash: core, two crossed blades and a hot centre
       EB.box(gt,-1.4,3.5,mz-13*f,1.4,6.1,mz-0.5,W,fc,lt,true);EB.box(gt,-6*f,4.5,mz-7*f,6*f,4.9,mz-0.5,W,fc,lt,true);EB.box(gt,-0.25,0.5,mz-7*f,0.25,8.8,mz-0.5,W,fc,lt,true);EB.box(gt,-2,3.1,mz-3,2,6.5,mz+0.5,W,[2,2,1.6],lt,true)}}}
 
-function damageEntity(e,amount,src){if(e===player&&MOD_RULES.noFall&&src&&src.type==='fall')return false;if(e===player&&src&&src.type&&customArmorPerks().has({fire:'fireproof',lava:'fireproof',fall:'feather'}[src.type]))return false;if(e===player&&src&&(src.type==='fire'||src.type==='lava'||src.type==='fireball')&&player.effects&&player.effects.fire_res>0)return false;if(e instanceof Mob&&e.def&&e.def.neutral&&src&&(src.type==='player'||src.type==='arrow'||src.type==='bullet')&&!e.tamed)e.angry=true;
+function damageEntity(e,amount,src){if(e===player&&MOD_RULES.noFall&&src&&src.type==='fall')return false;if(e===player&&src&&src.type&&customArmorPerks().has({fire:'fireproof',lava:'fireproof',fall:'feather'}[src.type]))return false;if(e===player&&src&&(src.type==='fire'||src.type==='lava'||src.type==='fireball')&&player.effects&&player.effects.fire_res>0)return false;if(e instanceof Mob&&e.type==='enderman'&&src&&(src.type==='arrow'||src.type==='bullet'||src.type==='trident'||src.type==='snowball'||src.type==='egg'||src.type==='potion'||src.type==='thrown')){e.angry=false;e.madAt=null}else if(e instanceof Mob&&e.def&&e.def.neutral&&src&&src.type==='player'&&!e.tamed){e.angry=true;if(e.type==='enderman')e.madAt=player}
   if(e.dead||e.dying)return false;src=src||{};if(e.invT>0&&amount<=e.lastDmg&&src.type!=='suffocate')return false;if(e===player&&game.hero)amount=heroDmgTaken(amount,src);if(e===player&&player.morph){amount=morphDmgTaken(amount,src);if(amount<=0)return false}
   if(e instanceof RemotePlayer){if((!pvpOn()&&src.type!=='mob'&&!src.fromMob)||e.hidden)return false;e.invT=0.5;e.lastDmg=amount;e.hurtT=0.5;wmpHitNote({to:e.pid,by:MP.myId});mpSend({t:'hit',to:e.pid,by:MP.myId,from:MP.name,amount,type:src.fromMob?'mob':(src.type||'player'),x:src.x,y:src.y,z:src.z,kb:src.kb||4,breach:src.breach||0});playSoundAt('hurt',e.x,e.y,e.z,0.8);return true}
   if(e instanceof Mob&&e.remote&&MP.active){if(src.type==='fire'||src.type==='fall'||src.type==='dry'||src.type==='fade')return false;e.invT=0.5;e.lastDmg=amount;e.hurtT=0.5;if(src.type==='player'&&!(e.type==='wolf'&&e.tamed)){game.petTarget=e;game.petTargetT=game.time}mpSend({t:'mh',nid:e.nid,amount,src:{type:src.type||'player',x:src.x,y:src.y,z:src.z,kb:src.kb,loot:src.loot}});playSoundAt(e.def?e.def.sound+'_hurt':'hurt',e.x,e.y,e.z);return true}
@@ -5347,6 +5356,18 @@ function heldDef(){const s=heldStack();return s?ITEMS[s.id]:null}
 /* ---- raycast ---- */
 // true when a solid block sits between two points (used so mobs cannot hit you through walls)
 function blockedLOS(ax,ay,az,bx,by,bz){const dx=bx-ax,dy=by-ay,dz=bz-az;const L=sqrt(dx*dx+dy*dy+dz*dz);const n=Math.max(2,Math.ceil(L*5));const sx=floor(ax),sy=floor(ay),sz=floor(az);for(let i=1;i<n;i++){const t=i/n;const cx=floor(ax+dx*t),cy=floor(ay+dy*t),cz=floor(az+dz*t);if(cx===sx&&cy===sy&&cz===sz)continue;const id=world.getBlock(cx,cy,cz);if(id!==0&&BLOCKS[id].solid)return true}return false}
+function mobFence(x,y,z){const id=world.getBlock(x,y,z);if(!id)return false;const b=BLOCKS[id];if(b.model==='fence')return true;if(b.model==='gate')return (world.getMeta(x,y,z)&4)===0;return false}
+function mobCube(x,y,z){const id=world.getBlock(x,y,z);if(!id||id===8||id===9)return false;const b=BLOCKS[id];return !!(b.solid&&(b.model==='cube'||b.opaque)&&b.model!=='fence'&&b.model!=='gate'&&b.model!=='door'&&b.model!=='slab'&&b.model!=='stairs')}
+function mobBlocked(x,y,z){if(mobFence(x,y,z)||mobFence(x,y+1,z))return true;if(mobCube(x,y,z)&&mobCube(x,y+1,z))return true;if(world.getBlock(x,y,z)===8||world.getBlock(x,y,z)===9)return true;return false}
+function mobStand(x,y,z){if(mobBlocked(x,y,z))return false;if(mobCube(x,y,z))return false;const id=world.getBlock(x,y,z);const openGate=id&&BLOCKS[id].model==='gate'&&(world.getMeta(x,y,z)&4);if(id&&!openGate&&BLOCKS[id].solid&&BLOCKS[id].model!=='slab'&&BLOCKS[id].model!=='stairs'&&BLOCKS[id].model!=='plate')return false;const g=world.getBlock(x,y-1,z);if(!g||g===8||g===9)return false;return !!(BLOCKS[g]&&BLOCKS[g].solid&&!mobFence(x,y-1,z))}
+function oneBlockStep(mob){const md=mob.moveDir;if(!md)return false;const bx=floor(mob.x+md[0]*(mob.w/2+0.3)),bz=floor(mob.z+md[1]*(mob.w/2+0.3)),fy=floor(mob.y+0.05);if(mobFence(bx,fy,bz)||mobFence(bx,fy+1,bz))return false;if(mobCube(bx,fy,bz)&&mobCube(bx,fy+1,bz))return false;const id=world.getBlock(bx,fy,bz);if(!id||!BLOCKS[id].solid)return false;const up=world.getBlock(bx,fy+1,bz);if(up&&BLOCKS[up].solid&&BLOCKS[up].model!=='slab')return false;return true}
+function groundWay(mob,px,py,pz){const ox=floor(mob.x),oy=floor(mob.y+0.05),oz=floor(mob.z),gx=floor(px),gy=floor(py),gz=floor(pz);if(Math.abs(gx-ox)>14||Math.abs(gz-oz)>14)return null;
+  const dx=px-mob.x,dz=pz-mob.z,L=Math.hypot(dx,dz)||1;let blocked=false;const n=Math.min(8,Math.ceil(L));for(let i=1;i<=n;i++){const x=floor(mob.x+dx/L*i),z=floor(mob.z+dz/L*i);if(mobBlocked(x,oy,z)){blocked=true;break}}if(!blocked)return null;
+  const key=(x,y,z)=>x+','+y+','+z;const prev=new Map(),q=[[ox,oy,oz,Math.abs(ox-gx)+Math.abs(oz-gz)]];prev.set(key(ox,oy,oz),null);let seen=0;const budget=Math.abs(ox-gx)+Math.abs(oz-gz)+18;
+  while(q.length&&seen<220){let bi=0;for(let i=1;i<q.length;i++)if(q[i][3]<q[bi][3])bi=i;const c=q.splice(bi,1)[0];seen++;if(c[0]===gx&&c[2]===gz&&Math.abs(c[1]-gy)<=1){let k=key(c[0],c[1],c[2]),first=null;while(prev.get(k)){first=k;k=prev.get(k)}if(!first)return null;const p=first.split(',');const vx=+p[0]+0.5-mob.x,vz=+p[2]+0.5-mob.z,l=Math.hypot(vx,vz)||1;return [vx/l,vz/l]}
+    for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=c[0]+d[0],nz=c[2]+d[1];if(Math.abs(nx-ox)>14||Math.abs(nz-oz)>14)continue;const cost=Math.abs(nx-gx)+Math.abs(nz-gz);if(cost>budget)continue;const opts=[];if(mobStand(nx,c[1],nz))opts.push(c[1]);else{if(c[1]<250&&mobStand(nx,c[1]+1,nz)&&!mobFence(nx,c[1],nz)&&!(mobCube(nx,c[1],nz)&&mobCube(nx,c[1]+1,nz)))opts.push(c[1]+1);if(c[1]>1&&mobStand(nx,c[1]-1,nz))opts.push(c[1]-1)}
+      for(const ny of opts){const nk=key(nx,ny,nz);if(prev.has(nk))continue;prev.set(nk,key(c[0],c[1],c[2]));q.push([nx,ny,nz,cost+Math.abs(ny-gy)])}}}return 'stuck'}
+function dryEdgeNear(x,y,z,ax,az){const cx=floor(x),cy=floor(y),cz=floor(z);const px=ax===undefined?x:ax,pz=az===undefined?z:az;let best=null,bd=1e9;for(let r=1;r<=10;r++){for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;for(let dy=-2;dy<=2;dy++){const wx=cx+dx,wy=cy+dy,wz=cz+dz;const id=world.getBlock(wx,wy,wz),g=world.getBlock(wx,wy-1,wz);if(id===8||id===9||!g||g===8||g===9||!BLOCKS[g].solid)continue;if(id&&BLOCKS[id].solid)continue;let wet=false;for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){const n=world.getBlock(wx+d[0],wy,wz+d[1]),n2=world.getBlock(wx+d[0],wy-1,wz+d[1]);if(n===8||n===9||n2===8||n2===9)wet=true}if(!wet)continue;const ddx=wx+0.5-px,ddz=wz+0.5-pz,dd=ddx*ddx+ddz*ddz;if(dd<bd){bd=dd;best=[wx,wz,wy]}}}if(best&&r>3)return best}return best}
 function raycast(ox,oy,oz,dx,dy,dz,maxDist,liquids){
   const len=sqrt(dx*dx+dy*dy+dz*dz);if(len===0)return null;dx/=len;dy/=len;dz/=len;
   let x=floor(ox),y=floor(oy),z=floor(oz);const sx=dx>0?1:-1,sy=dy>0?1:-1,sz=dz>0?1:-1;
@@ -5372,7 +5393,9 @@ function updatePlayer(dt){
   const p=player;if(p.dead)return;
   if(p.invT>0)p.invT-=dt;if(p.hurtT>0)p.hurtT-=dt;if(p.atkCd>0)p.atkCd-=dt;if(p.breakCooldown>0)p.breakCooldown-=dt;if(p.swing<1)p.swing=Math.min(1,p.swing+dt*3.2);
   const creative=p.mode==='creative';
-  if(p.sleeping>0){p.sleeping+=dt;if(p.sleeping>2.5){world.time=0;world.day++;p.sleeping=0;$('sleepfade').style.opacity=0;showMessage('Rise and shine!')}return}
+  if(p.sleeping>0){p.sleeping+=dt;const L=p.bedLie;if(L){p.x=L.x;p.y=L.y;p.z=L.z;p.vx=p.vy=p.vz=0;p.yaw=L.yaw;p.pitch=0.02;p.h=0.45;p.eyeHeight=0.35;p.crawling=true;p.onGround=true}
+    const fade=Math.min(1,Math.max(0,(p.sleeping-0.7)/1.1));if($('sleepfade'))$('sleepfade').style.opacity=fade;
+    if(p.sleeping>2.5){world.time=0;world.day++;p.sleeping=0;p.h=1.8;p.eyeHeight=1.62;p.pitch=0;p.crawling=false;if(L){p.y=L.stand;p.bedLie=null}$('sleepfade').style.opacity=0;showMessage('Rise and shine!')}return}
   // ---- input ----
   const guiOpen=game.gui!==null||game.paused;
   const ko=p.koT>0;if(ko){p.koT-=dt;p.pitch+=((-PI/2+0.2)-p.pitch)*Math.min(1,dt*1.2);
@@ -5924,6 +5947,7 @@ function useItem(){
     if(d.gui){openGui(d.gui,t.bx,t.by,t.bz,d.station);return}
     if(id===153||id===154){const m=world.getMeta(t.bx,t.by,t.bz);const on=id===153?true:!(m&8);world.setMeta(t.bx,t.by,t.bz,on?m|8:m&~8);mpSyncBlock(t.bx,t.by,t.bz);playSoundAt('click',t.bx,t.by,t.bz,on?1.3:0.9);switchSet(t.bx,t.by,t.bz,on,id===153?1.0:0);if(typeof rsNote==='function')rsNote(t.bx,t.by,t.bz);p.swing=0;return}
     if(BLOCKS[id]&&BLOCKS[id].door){if(BLOCKS[id].iron){showMessage('An iron door only opens from a pressure plate');playSoundAt('stone',t.bx,t.by,t.bz,0.6,0.5);p.swing=0;return}setDoorOpen(t.bx,t.by,t.bz,!(world.getMeta(t.bx,t.by,t.bz)&4));return}
+    if(BLOCKS[id]&&BLOCKS[id].model==='gate'){const m=world.getMeta(t.bx,t.by,t.bz);world.setMeta(t.bx,t.by,t.bz,m^4);playSoundAt('door',t.bx,t.by,t.bz,0.7,m&4?0.9:1.15);p.swing=0.35;return}
     if(id===62){trySleep(t.bx,t.by,t.bz);return}
     if(id===100&&hd&&hd.id===392&&!(world.getMeta(t.bx,t.by,t.bz)&4)){world.setMeta(t.bx,t.by,t.bz,world.getMeta(t.bx,t.by,t.bz)|4);consumeHeld();playSoundAt('click',t.bx,t.by,t.bz);p.swing=0;if(tryActivateEndPortal(t.bx,t.by,t.bz)){showMessage('The End portal opens!');playSound('portal')}return}
     if(hd&&hd.id===490){ // a Sift crystal lights a Sift stone frame into a portal to the Sift
@@ -5992,6 +6016,7 @@ function placeHeldBlock(hd,st,t){
       world.setBlock(px,py,pz,62,lf,{silent:true});world.setBlock(hx,py,hz,62,lf|4);consumeHeld();playSoundAt('place_wool',px,py,pz);p.swing=0;return}
     case 'lantern':{const up=world.getBlock(px,py+1,pz);if(face===3){if(!BLOCKS[up].opaque)return;meta=1}else if(BLOCKS[below].opaque||BLOCKS[below].model==='fence')meta=0;else if(BLOCKS[up].opaque)meta=1;else return;break}
     case 'tent':{placeTent(px,py,pz);return}
+    case 'gate':{meta=lf;break}
     case 'slab':{meta=(face===3||(face!==2&&t.fy>0.5))?1:0;break}
     case 'hopper':{meta=0;if(face!==2&&face!==3){const n=FACE_DIR[face];for(let f=0;f<4;f++){const dd=FACE_DIR[FACING_TO_FACE[f]];if(dd[0]===-n[0]&&dd[2]===-n[2])meta=1+f}}break}
     case 'stairs':{meta=lf|((face===3||(face!==2&&t.fy>0.5))?4:0);break}
@@ -6065,7 +6090,7 @@ function tentParts(m){const c=(m>>2)&1,r=(m>>3)&1,l=(m>>4)&1,out=[];const tx=c?'
     if(l===0){for(let k=0;k<4;k++){const u=ux(k);out.push([u[0],0,0.9375,u[1],(k+1)*0.25,1,tx])}out.push(c?[0,0,0.9375,0.5,1,1,tx]:[0.5,0,0.9375,1,1,1,tx])}
     else for(let k=4;k<8;k++){const u=ux(k);out.push([u[0],0,0.9375,u[1],(k-3)*0.25,1,tx])}}
   return out}
-function tentBoxes(m,mode){if(mode==='s')return [[0,0,0,1,1,1]];const f=m&3;return tentParts(m).map(b=>rotBox(b,f))}
+function tentBoxes(m,mode){if(mode==='s')return [[0,0,0,1,1,1]];const f=m&3,r=(m>>3)&1;let parts=tentParts(m);if(mode==='c')parts=parts.filter(b=>b[6]==='f'||b[2]>0.85||!!r);return parts.map(b=>rotBox(b,f))}
 function placeTent(px,py,pz){const p=player;const lf=lookFacing();const d=FACE_DIR[FACING_TO_FACE[lf]];const lx=-d[2],lz=d[0];
   const mx=Math.min(px,px+d[0],px+lx,px+d[0]+lx),mz=Math.min(pz,pz+d[2],pz+lz,pz+d[2]+lz);const cells=[];
   for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let k=0;k<2;k++){const rc=tentRot(a,b,lf);cells.push([mx+rc[0],py+k,mz+rc[1],lf|(a<<2)|(b<<3)|(k<<4)])}
@@ -6101,15 +6126,18 @@ function tickCamp(dt){if(!world)return;const G=game,p=player;
     if(c.left<=0){L.splice(i,1);const got={id:c.out,count:1};if(Math.hypot(p.x-c.x-0.5,p.z-c.z-0.5)>10||addToInventory(got)>0)spawnItem(c.x+0.5,c.y+0.8,c.z+0.5,got);
       playSoundAt('pop',c.x+0.5,c.y+0.5,c.z+0.5);spawnParticles('smoke',c.x+0.5,c.y+0.7,c.z+0.5,3);updateHotbar()}}}
 function campTentSleep(x,y,z){const m=world.getMeta(x,y,z);trySleep(x,y,z);if(player.sleeping>0)player.spawn=[x+0.5,y-((m>>4)&1)+0.6,z+0.5]}
+function lieDown(x,y,z,yaw,stand){player.bedLie={x,y,z,yaw,stand:stand===undefined?y+1.1:stand}}
 function bagSleep(){const p=player;if(p.sleeping>0)return;if(world.nether||world.end||world.sift){showMessage('You cannot sleep here');return}
   if(!(world.time>12540&&world.time<23460)){showMessage('You can only sleep at night');return}
-  for(const e of entities){if(e instanceof Mob&&!e.def.passive&&!e.dead){const dx=e.x-p.x,dz=e.z-p.z;if(dx*dx+dz*dz<64){showMessage('You may not rest now, there are monsters nearby');return}}}
-  p.sleeping=0.01;$('sleepfade').style.opacity=1;showMessage('You crawl into the sleeping bag')}
+  for(const e of entities){if(e instanceof Mob&&!e.def.passive&&!e.dead&&e.def){const dx=e.x-p.x,dz=e.z-p.z;if(dx*dx+dz*dz<64){showMessage('You may not rest now, there are monsters nearby');return}}}
+  lieDown(p.x,p.y+0.12,p.z,p.yaw,p.y);p.sleeping=0.01;if($('sleepfade'))$('sleepfade').style.opacity=0;showMessage('You crawl into the sleeping bag')}
+function placeSleepBag(x,y,z){const bag={x:x+0.5,y,z:z+0.5,w:0.9,h:0.15,dead:false,noCull:false,bag:true,update(){},render(EB){const l=lightAt(this.x,this.y,this.z);EB.box((a,b,c)=>[this.x+a,this.y+b,this.z+c],-0.42,0.02,-0.22,0.42,0.14,0.22,TEX.sleeping_bag,[1,1,1],l,true)}};entities.push(bag);return bag}
 function openBackpack(st){if(!st.items||st.items.length!==9){const old=st.items||[];st.items=new Array(9).fill(null);for(let i=0;i<9;i++)st.items[i]=old[i]||null}
   if(!$('bpGrid')._done){mkSlots($('bpGrid'),st.items,0,9,'bag');mkSlots($('bpMain'),player.inv,9,27);mkSlots($('bpHot'),player.inv,0,9);$('bpGrid')._done=true}else for(const el of $('bpGrid').children)el._slot.arr=st.items;
   openGui('backpack',0,0,0);game.gui.bag=st;playSound('click',0.5,0.8)}
 function campUseHook(st,hd,t){const p=player;const tb=t&&t.block;
-  if(tb&&!p.sneaking){if(t.id===157){campTentSleep(t.bx,t.by,t.bz);p.swing=0;return true}
+  if(tb&&!p.sneaking){if(t.id===157&&hd&&hd.bag_sleep){placeSleepBag(floor(p.x),p.y,floor(p.z));bagSleep();p.swing=0;return true}
+    if(t.id===157){campTentSleep(t.bx,t.by,t.bz);p.swing=0;return true}
     if(t.id===156&&hd&&campfireCook(t,st,hd)){p.swing=0;return true}}
   if(!hd||p.targetEntity)return false;
   const busy=tb&&!p.sneaking&&(BLOCKS[t.id].gui||BLOCKS[t.id].door||BLOCKS[t.id].switch||t.id===62||t.id===112||t.id===113);
@@ -6119,7 +6147,7 @@ function campUseHook(st,hd,t){const p=player;const tb=t&&t.block;
 function trySleep(bx,by,bz){const p=player;const t=world.time;
   if(world.nether){world.setBlock(bx,by,bz,0,0,{noDrop:true});explode(bx+0.5,by+0.5,bz+0.5,5);for(let i=0;i<6;i++){const x=bx+floor(Math.random()*5)-2,z=bz+floor(Math.random()*5)-2;let y=by;while(y>1&&world.getBlock(x,y-1,z)===0)y--;if(world.getBlock(x,y,z)===0&&BLOCKS[world.getBlock(x,y-1,z)].solid)world.setBlock(x,y,z,81,0)}return}if(!(t>12540&&t<23460)){showMessage('You can only sleep at night');return}
   for(const e of entities){if(e instanceof Mob&&!e.def.passive&&!e.dead){const dx=e.x-bx,dz=e.z-bz;if(dx*dx+dz*dz<64){showMessage('You may not rest now, there are monsters nearby');return}}}
-  p.spawn=[bx+0.5,by+0.6,bz+0.5];p.sleeping=0.01;$('sleepfade').style.opacity=1;showMessage('Respawn point set')}
+  p.spawn=[bx+0.5,by+0.6,bz+0.5];const id=world.getBlock(bx,by,bz),m=id===62?world.getMeta(bx,by,bz):0;const yaw=[PI,PI/2,0,-PI/2][m&3];lieDown(bx+0.5,by+0.58,bz+0.5,yaw,by+1);p.sleeping=0.01;if($('sleepfade'))$('sleepfade').style.opacity=0;showMessage('Respawn point set')}
 function playerDie(src){const p=player;p.dead=true;p.hp=0;playSound('death');if(MP.active&&MP.host&&src&&src.pid)wmpOnKill(src.pid,MP.myId,true);let msg='Player died';const t=src&&src.type;
   if(t==='fall')msg='Player fell from a high place';else if(t==='pvp')msg='Player was slain by '+(src.name||'another player');else if(t==='mob')msg='Player was slain by a monster';else if(t==='arrow')msg='Player was shot by a Bonewalker';else if(t==='explosion')msg='Player was blown up';else if(t==='lava')msg='Player tried to swim in lava';else if(t==='fire')msg='Player burned to death';else if(t==='drown')msg='Player drowned';else if(t==='starve')msg='Player starved to death';else if(t==='cactus')msg='Player was pricked to death';else if(t==='suffocate')msg='Player suffocated in a wall';else if(t==='lightning')msg='Player was struck by lightning';else if(t==='tornado')msg='Player was swept away by a tornado';else if(t==='sonic')msg='Player was obliterated by a sonically-charged shriek';else if(t==='breath')msg='Player was dissolved by dragon breath';else if(t==='quicksand')msg='Player was swallowed by quicksand';else if(t==='freeze')msg='Player froze to death';
   if(p.riding)p.riding.dismount();
@@ -7521,6 +7549,7 @@ shaped(['ppp','.s.','.s.'],{p:91,s:256},[468,1]);
 shaped(['# #',' # '],{'#':260},[296,1]);
 shaped(['# #','#C#',' # '],{'#':260,'C':39},[147,1]);
 shaped(['#|#','#|#'],{'#':5,'|':256},[61,3]);shaped(['#|#','#|#'],{'#':51,'|':256},[183,3]);shaped(['#|#','#|#'],{'#':50,'|':256},[192,3]);
+shaped(['|#|','|#|'],{'|':256,'#':5},[195,1]);shaped(['|#|','|#|'],{'|':256,'#':51},[196,1]);shaped(['|#|','|#|'],{'|':256,'#':50},[197,1]);
 shaped(['#  ','## ','###'],{'#':5},[58,4]);shaped(['#  ','## ','###'],{'#':51},[181,4]);shaped(['#  ','## ','###'],{'#':50},[190,4]);shaped(['#  ','## ','###'],{'#':4},[59,4]);shaped(['#  ','## ','###'],{'#':52},[60,4]);
 shaped(['###'],{'#':5},[55,6]);shaped(['###'],{'#':51},[182,6]);shaped(['###'],{'#':50},[191,6]);shaped(['###'],{'#':4},[56,6]);shaped(['###'],{'#':52},[57,6]);
 shaped(['##','##'],{'#':10},[19,1]);shaped(['##','##'],{'#':292},[27,1]);shaped(['##','##'],{'#':293},[80,1]);shaped(['##','##'],{'#':291},[43,1]);shaped(['##','##'],{'#':286},[20,1]);
@@ -12258,6 +12287,20 @@ function lightningStrike(x,z,fromHost){const bx=floor(x),bz=floor(z);if(MP.activ
   const below=world.getBlock(bx,y-1,bz);if(!fromHost&&world.getBlock(bx,y,bz)===0&&BLOCKS[below].opaque&&below!==8&&below!==9)world.setBlock(bx,y,bz,81,0,{silent:true});
   for(const e of entities){if(e.dead||!(e instanceof Mob))continue;if(Math.hypot(e.x-bx-0.5,e.z-bz-0.5)<3&&abs(e.y-y)<4){damageEntity(e,10,{type:'lightning'});e.fireT=Math.max(e.fireT||0,4)}}
   if(!p.dead&&Math.hypot(p.x-bx-0.5,p.z-bz-0.5)<3&&abs(p.y-y)<4&&p.mode!=='creative'){damageEntity(p,8,{type:'lightning'});p.fireT=Math.max(p.fireT||0,4);flashDamage()}}
+// Built-in sky, not a fun mod: clear, cloudy, rain, thunder. No tornadoes. The Weather and Hazards mods still run on their own.
+function climateEnsure(){if(game.climate&&game.climate.world===world)return game.climate;game.climate={world,state:'clear',t:90+Math.random()*60,I:0,cloud:0,flash:0,lt:8,snow:false};return game.climate}
+function climateNext(s){if(s==='clear')return 'cloudy';if(s==='cloudy')return Math.random()<0.7?'rain':'clear';if(s==='rain')return Math.random()<0.5?'thunder':'cloudy';return 'cloudy'}
+function climateDur(s){return s==='clear'?160+Math.random()*80:s==='cloudy'?80+Math.random()*50:s==='thunder'?70+Math.random()*40:100+Math.random()*50}
+function climateFlash(x,z){const C=game.climate;if(!C)return;C.flash=1;const bx=floor(x),bz=floor(z),y=findGround(bx,bz);let cx=bx+0.5,cz=bz+0.5;for(let yy=y+40;yy>y;yy-=0.9){cx+=(Math.random()-0.5)*0.5;cz+=(Math.random()-0.5)*0.5;spawnParticles('bolt',cx,yy,cz,1)}
+  const d=Math.hypot(bx-player.x,bz-player.z);setTimeout(()=>{if(game.state==='playing')playSound('thunder',clamp(1.1-d/80,0.2,1),0.75+Math.random()*0.3)},Math.min(2000,d*12))}
+function tickClimate(dt){if(!world||game.state!=='playing')return;const C=climateEnsure();const p=player;if(C.flash>0)C.flash=Math.max(0,C.flash-dt*8);
+  if(world.dimKey!=='over'||game.paused){C.I=Math.max(0,C.I-dt*0.4);C.cloud=Math.max(0,C.cloud-dt*0.4);return}
+  C.t-=dt;if(C.t<=0){C.state=climateNext(C.state);C.t=climateDur(C.state);if(C.state==='rain')showMessage(coldAt(p.x,p.z)?'Clouds thicken and snow begins to fall.':'Rain starts to fall.');if(C.state==='thunder'){showMessage('Thunder rolls across the sky.');playSound('thunder',0.6,0.8)}if(C.state==='clear')showMessage('The sky clears.')}
+  const rain=C.state==='rain'||C.state==='thunder',cloud=C.state!=='clear';
+  C.I+=( (rain?1:0)-C.I)*Math.min(1,dt*0.22);C.cloud+=((cloud?1:0)-C.cloud)*Math.min(1,dt*0.18);C.snow=coldAt(p.x,p.z);
+  if(C.I>0.08){const n=floor(28*C.I);for(let i=0;i<n;i++){const x=p.x+(Math.random()-0.5)*24,z=p.z+(Math.random()-0.5)*24,sy=floor(p.y)+6+floor(Math.random()*6);if(C.snow||coldAt(x,z)){if(snowInside(x,sy,z))continue;spawnParticles('rain',x,sy+Math.random(),z,1,{snow:true})}else{if(snowInside(x,sy,z)||world.getSky(floor(x),sy,floor(z))<15)continue;spawnParticles('rain',x,sy+Math.random(),z,1)}}
+    if(C.state==='thunder'){C.lt-=dt;if(C.lt<=0){C.lt=4+Math.random()*8;climateFlash(p.x+(Math.random()-0.5)*48,p.z+(Math.random()-0.5)*48)}}}
+}
 function tickWeather(dt){const W=game.wx;const p=player;if(W.flash>0)W.flash=Math.max(0,W.flash-dt*9);
   if(world.dimKey!=='over'||game.paused){W.I=Math.max(0,W.I-dt*0.5);if(world.dimKey!=='over'){W.tornado=null}updateWeatherLoops();return}
   const guest=MP.active&&!MP.host;
@@ -13282,7 +13325,7 @@ function loop(now){
     updateChunks(6);
     edgeLook(dt);keyLook(dt);updatePlayer(dt);if(typeof lifeTick==='function')lifeTick(dt);if(!player.dead)tickSuffocation(player,dt);
     for(let i=entities.length-1;i>=0;i--){const e=entities[i];if(typeof noMobsOn==='function'&&noMobsOn()&&hostileEntity(e)){if(e.rider&&e.dismount){try{e.dismount()}catch(err){}}e.dead=true}const dx=e.x-player.x,dz=e.z-player.z;if(!e.dead&&(dx*dx+dz*dz<96*96||e instanceof RemotePlayer||(MP.active&&MP.host&&e instanceof Mob&&mpNearRemote(e.x,e.z,96))||e instanceof FallingBlock||e instanceof NukeMissile||((e instanceof Mob||e instanceof ItemEntity)&&!e.onGround&&!e.inWater&&world.hasChunk(floor(e.x),floor(e.z))))){e.update(dt);if(e instanceof Mob)tickSuffocation(e,dt)}if(e.dead){entities[i]=entities[entities.length-1];entities.pop()}}
-    updateParticles(dt);if(game.nuke)tickNuke(dt);fusionTick(dt);if(game.wx)tickWeather(dt);hzTick(dt);if(game.hx)tickHorror(dt);if(game.ax)tickApocalypse(dt);if(game.disasters&&game.disasters.length)tickDisasters(dt);
+    updateParticles(dt);if(game.nuke)tickNuke(dt);fusionTick(dt);tickClimate(dt);if(game.wx)tickWeather(dt);hzTick(dt);if(game.hx)tickHorror(dt);if(game.ax)tickApocalypse(dt);if(game.disasters&&game.disasters.length)tickDisasters(dt);
     // fixed 20 tps
     game.tickAcc+=dt;let n=0;while(game.tickAcc>=0.05&&n<4){game.tickAcc-=0.05;n++;game.tick++;modAdvanceTime();
       world.runScheduledTicks();
