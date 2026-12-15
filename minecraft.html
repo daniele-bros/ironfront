@@ -3646,7 +3646,7 @@ const MOBDEF={
   sky_ray:{hp:22,w:1.2,h:0.7,speed:3.2,dmg:3,flying:true,neutral:true,noBurn:true,drops:r=>[[565,1+floor(r()*2)],[288,1]],xp:[3,5],sound:'vex',follow:20,needMod:'skyislands'},
   crystal_crawler:{hp:18,w:1.2,h:0.8,speed:4.4,dmg:4,noBurn:true,drops:r=>[[566,r()<0.5?1:0],[286,r()<0.5?1:0]],xp:[5,7],sound:'spider',follow:20,needMod:'crystalcaves'},
   gem_golem:{hp:60,w:1.2,h:2.4,speed:2.4,dmg:9,neutral:true,noBurn:true,drops:r=>[[566,2+floor(r()*3)],[252,r()<0.4?1:0]],xp:[10,14],sound:'golem',follow:24,needMod:'crystalcaves'},
-  gummy_bear:{hp:10,w:0.8,h:0.9,speed:2.2,passive:true,noBurn:true,food:[567],drops:r=>[[567,1+floor(r()*2)]],xp:[1,3],sound:'pig',needMod:'candyland'},
+  gummy_bear:{hp:10,w:0.8,h:0.9,speed:2.2,passive:true,noBurn:true,food:[567],drops:r=>[[567,1+floor(r()*2)]],xp:[1,3],sound:'gummy',needMod:'candyland'},
   jelly_blob:{hp:16,w:1.0,h:1.0,speed:2.6,dmg:3,noBurn:true,drops:r=>[[567,r()<0.7?1:0],[307,r()<0.5?1:0]],xp:[4,6],sound:'slime',follow:16,needMod:'candyland'},
   vindicator:{hp:24,w:0.6,h:1.95,speed:3.6,dmg:7,drops:r=>[[266,floor(r()*2)],[r()<0.1?I.iron_axe:0,1]],xp:[5,5],sound:'villager_no',follow:24,noDespawn:true},
   guardian:{hp:30,w:0.85,h:0.85,speed:3.5,dmg:2,ranged:'laser',drops:r=>[[91,floor(r()*3)],[310,r()<0.4?1:0],[311,floor(r()*2)]],xp:[10,10],sound:'guardian',follow:16,noDespawn:true,aquatic:true},
@@ -5043,9 +5043,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
       if(best){this.angry=false;this.goldLure=best;const dx=best.x-this.x,dz=best.z-this.z;const l=Math.sqrt(bd)||1;if(l>1.1){this.moveDir=[dx/l,dz/l];this.yaw=Math.atan2(-dx,-dz)}else{this.moveDir=null;best.stack.count--;if(best.stack.count<=0)best.dead=true;this.barterT=3.5;playSoundAt('pop',this.x,this.y,this.z,1,1.3);spawnParticles('happy',this.x,this.y+2,this.z,4);showMessage('A piglin snatches up the gold...')}}else this.goldLure=null}
     if(this.type==='piglin'&&!world.nether){this.zombT=(this.zombT||0)+dt;if(Math.random()<dt*1.5)spawnParticles('smoke',this.x,this.y+1.5,this.z,1);if(this.zombT>15){this.type='zombified_piglin';this.def=MOBDEF.zombified_piglin;this.maxHp=20;this.hp=Math.min(this.hp,20);this.barterT=0;spawnParticles('smoke',this.x,this.y+1,this.z,12);playSoundAt('zombie',this.x,this.y,this.z,1,0.8)}}
     if(this.def.undead&&!this.def.noBurn&&!this.inWater&&!(game.mods&&game.mods.horror)){const sk=world.getSky(floor(this.x),floor(this.y+this.h),floor(this.z));if(sk>=15&&R.day>0.75&&skyColors(world.time/24000).sunH>0.25){if(this.fireT<2)this.fireT=8;this.sunBurnT=game.time}}
-    // ambient sound
-    this.soundT-=dt;if(this.soundT<=0){const passive=this.def.passive;this.soundT=passive?20+Math.random()*40:8+Math.random()*20;
-      if(dist3<16&&this.type!=='creeper'&&game.time-(game.lastAmbient||0)>(passive?5:2)){game.lastAmbient=game.time;playSoundAt(this.def.sound,this.x,this.y,this.z,this.baby?1.5:1,passive?0.5:0.8)}}
+    mobAmbient(this,dt,dist3);
     const d=this.def;let target=null;let speed=d.speed*(this.baby?1.3:1);const diff=game.difficulty;
     const stealth=playerHidden()||morphKin(this,p)?0:(wearsGhillie(p)&&!(this.lastHit&&this.lastHit>game.time-15))?(p.crawling?0.04:p.sneaking?0.12:0.3):1;
     const hostile=!d.passive&&diff>0&&!(this.barterT>0)&&!this.goldLure&&(!d.neutral||this.angry||(d.goldNeutral&&!playerWearsGold())||(d.lightNeutral&&Math.max(world.getSky(floor(this.x),floor(this.y),floor(this.z))*R.day,world.getLight(floor(this.x),floor(this.y),floor(this.z)))<9));
@@ -5102,7 +5100,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     this.physics(dt,{step:this.type==='horse'?1.0:0.6,friction:0.6,gravity:this.inWater?8:32,airStep:!!this.moveDir});
     const hs=sqrt(this.vx*this.vx+this.vz*this.vz);this.walkAmp+=(Math.min(1,hs/2)-this.walkAmp)*Math.min(1,dt*8);this.walkT+=hs*dt*2.2;
     }
-    if(this.type==='wolf'&&this.prey&&this.atkCd<=0){const o=this.prey;const od=Math.hypot(o.x-this.x,o.z-this.z);if(od<this.w/2+o.w/2+0.7&&abs(o.y-this.y)<2){this.atkCd=1;damageEntity(o,this.tamed?4:3,{x:this.x,y:this.y,z:this.z,type:'mob',mob:this});playSoundAt('wolf_growl',this.x,this.y,this.z,1,1.3);if(o.type==='sheep'||o.type==='wolf')o.panicT=2}}
+    if(this.type==='wolf'&&this.prey&&this.atkCd<=0){const o=this.prey;const od=Math.hypot(o.x-this.x,o.z-this.z);if(od<this.w/2+o.w/2+0.7&&abs(o.y-this.y)<2){this.atkCd=1;damageEntity(o,this.tamed?4:3,{x:this.x,y:this.y,z:this.z,type:'mob',mob:this});playSoundAt('wolf_growl',this.x,this.y,this.z,1,0.75);if(o.type==='sheep'||o.type==='wolf')o.panicT=2}}
     // attacks
     if(hostile&&!p.dead&&!playerHidden()&&!morphKin(this,p)){
       if(this.type==='creeper'){const way=groundWay(this,p.x,p.y,p.z);const los=dist3<5&&this.canSee(p)&&way!=='stuck';if(los){this.swell+=dt;if(this.swell>=1.5){this.dying=true;this.dead=true;explode(this.x,this.y+0.5,this.z,3);return}if(this.swell<0.05)playSoundAt('fuse',this.x,this.y,this.z)}else{this.swell=Math.max(0,this.swell-dt*(dist3>7?2:1))}}
@@ -8628,7 +8626,52 @@ const AU={ctx:null,master:null,music:null,musicT:20};
 function initAudio(){if(AU.ctx)return;try{AU.ctx=new (window.AudioContext||window.webkitAudioContext)();AU.master=AU.ctx.createGain();AU.master.connect(AU.ctx.destination);AU.music=AU.ctx.createGain();AU.music.connect(AU.ctx.destination);setVolume()}catch(e){}}
 function setVolume(){if(!AU.ctx)return;AU.master.gain.value=opts.volume/100;AU.music.gain.value=opts.music/100*0.35}
 function noiseBuf(len){const c=AU.ctx;const b=c.createBuffer(1,c.sampleRate*len,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
-function playSoundAt(name,x,y,z,pitch,vol){const p=player;const dx=p.x-x,dy=p.y-y,dz=p.z-z;const d=sqrt(dx*dx+dy*dy+dz*dz);if(d>28)return;playSound(name,(vol||1)*Math.max(0,1-d/28),pitch)}
+function mobAmbient(m,dt,dist3){if(!m||!m.def||!m.def.sound||m.def.sound==='none')return;m.soundT-=dt;if(m.soundT>0)return;const calm=!!(m.def.animal||m.def.passive);m.soundT=calm?16+Math.random()*32:10+Math.random()*18;if(!(dist3<14)||m.type==='creeper')return;if(game.time-(game.lastAmbient||0)<=(calm?7:3.5))return;game.lastAmbient=game.time;playSoundAt(m.def.sound,m.x,m.y,m.z,m.baby?1.35:1,calm?0.36:0.62)}
+function playSoundAt(name,x,y,z,pitch,vol){const p=player;if(!p)return;const dx=p.x-x,dy=(p.y+1)-y,dz=p.z-z;const d=sqrt(dx*dx+dy*dy+dz*dz);if(d>26)return;let atten=Math.max(0,1-d/26);atten*=atten;if(d>1.5&&world&&world.getBlock){const steps=Math.min(6,Math.max(2,Math.round(d)));let blocked=0;for(let i=1;i<steps;i++){const t=i/steps;const id=world.getBlock(floor(x+dx*t),floor(y+dy*t),floor(z+dz*t));const b=BLOCKS[id];if(b&&b.opaque&&b.solid)blocked++}if(blocked)atten*=Math.pow(0.4,Math.min(4,blocked))}const v=(vol==null?1:vol)*atten;if(v<0.03)return;playSound(name,v,pitch)}
+// characteristic pitch for a short hurt cry and a falling death cry, so a hit is not the whole idle call
+const ANIMAL_TONE={pig:320,cow:140,sheep:270,chicken:760,horse:520,wolf:400,wolf_growl:90,wolf_whine:700,grizzly_bear:110,moose:85,caribou:260,arctic_fox:1100,snowy_owl:340,bald_eagle:1400,salmon:700,wolverine:190,mountain_goat:460,jaguar:150,anaconda:400,macaw:1400,howler_monkey:480,spider_monkey:1500,piranha:900,poison_dart_frog:620,capybara:900,toucan:420,camel:110,scorpion:1800,rattlesnake:500,vulture:520,fennec_fox:1900,roadrunner:680,shark:70,dolphin:1700,sea_turtle:200,whale:55,seagull:1100,jellyfish:360,wild_boar:160,monitor_lizard:350,coconut_crab:1400,hermit_crab:2000,pelican:230,parrotfish:1500,stingray:120,fruit_bat:2200,gummy:980};
+// one voice per animal. n is [delay, wave, startHz, endHz, dur, peak, lowpass]. p is a noise puff [delay, dur, freq, Q, peak]
+const ANIMAL_IDLE={
+  grizzly_bear:{w:'sawtooth',a:95,b:68,dur:0.85,peak:0.34,cut:360,trem:5.5,bias:0.62,depth:0.18,air:0.12,airF:160,atk:0.05,hold:0.8,holdAt:0.4},
+  moose:{w:'sawtooth',a:70,b:108,dur:1.15,peak:0.32,cut:320,air:0.08,airF:180,atk:0.1,m:92,mt:0.45,hold:0.85,holdAt:0.55},
+  caribou:{w:'sawtooth',a:280,b:160,dur:0.3,peak:0.32,cut:1200,air:0.15,airF:450,atk:0.012,hold:0.65,holdAt:0.1},
+  arctic_fox:{w:'sine',a:700,b:1500,dur:0.48,peak:0.22,cut:2600,atk:0.03,m:1100,mt:0.16,hold:0.7,holdAt:0.2},
+  snowy_owl:{n:[[0,'sine',370,300,0.22,0.16,900],[0.38,'sine',340,260,0.26,0.14,800]]},
+  bald_eagle:{w:'sawtooth',a:1700,b:520,dur:0.62,peak:0.24,cut:3000,air:0.2,airF:1600,atk:0.02,hold:0.75,holdAt:0.25},
+  salmon:{w:'sine',a:520,b:340,dur:0.18,peak:0.14,cut:1200,atk:0.01,p:[[0.02,0.08,800,0.8,0.06]]},
+  wolverine:{w:'sawtooth',a:240,b:150,dur:0.5,peak:0.3,cut:900,air:0.3,airF:400,atk:0.02,hold:0.7,holdAt:0.18},
+  mountain_goat:{w:'sawtooth',a:440,b:300,dur:0.58,peak:0.3,cut:1800,trem:9,bias:0.72,depth:0.12,atk:0.03,hold:0.75,holdAt:0.25},
+  jaguar:{w:'sawtooth',a:140,b:80,dur:0.78,peak:0.34,cut:550,air:0.12,airF:220,atk:0.04,m:200,mt:0.2,hold:0.88,holdAt:0.4},
+  anaconda:{p:[[0,0.7,1500,0.4,0.22],[0.1,0.4,700,0.5,0.08]]},
+  macaw:{n:[[0,'square',720,420,0.18,0.24,1600],[0.22,'square',540,320,0.2,0.2,1400]]},
+  howler_monkey:{w:'sawtooth',a:240,b:180,dur:0.75,peak:0.3,cut:1400,atk:0.05,m:640,mt:0.28,hold:0.8,holdAt:0.35},
+  spider_monkey:{n:[[0,'sine',2100,1700,0.05,0.14,3600],[0.1,'sine',1800,1500,0.05,0.12,3400],[0.2,'sine',2300,1600,0.05,0.12,3600],[0.32,'sine',1600,1300,0.06,0.1,3200]]},
+  piranha:{n:[[0,'square',900,700,0.03,0.16,2000],[0.05,'square',1100,800,0.03,0.14,2200],[0.1,'square',760,500,0.03,0.12,1800]]},
+  poison_dart_frog:{n:[[0,'sine',740,420,0.1,0.2,1800],[0.16,'sine',560,300,0.14,0.16,1500]]},
+  capybara:{n:[[0,'sine',2000,1600,0.12,0.16,3200],[0.16,'sawtooth',180,90,0.32,0.28,700,{hold:0.7,holdAt:0.12}]]},
+  toucan:{n:[[0,'square',340,220,0.16,0.24,900],[0.2,'square',260,150,0.22,0.22,800]]},
+  camel:{w:'sawtooth',a:115,b:70,dur:0.95,peak:0.3,cut:420,atk:0.08,air:0.08,airF:180,hold:0.85,holdAt:0.4},
+  scorpion:{n:[[0,'square',1800,900,0.08,0.22,3200]]},
+  rattlesnake:{p:[[0,0.28,2200,0.6,0.16],[0.3,0.04,3000,3,0.14],[0.36,0.04,2800,3,0.12],[0.42,0.04,3200,3,0.1]]},
+  vulture:{w:'sawtooth',a:300,b:140,dur:0.5,peak:0.28,cut:1100,air:0.2,airF:450,atk:0.02,hold:0.7,holdAt:0.18},
+  fennec_fox:{w:'sine',a:1600,b:2300,dur:0.16,peak:0.16,cut:3400,atk:0.01,m:2000,mt:0.06},
+  roadrunner:{n:[[0,'sine',480,360,0.14,0.18,1400],[0.2,'sine',560,320,0.16,0.16,1400]]},
+  shark:{w:'sine',a:64,b:40,dur:0.55,peak:0.2,cut:200,atk:0.03,hold:0.8,holdAt:0.2},
+  dolphin:{w:'sine',a:1800,b:2800,dur:0.36,peak:0.16,cut:4000,atk:0.02,m:2300,mt:0.14},
+  sea_turtle:{w:'sine',a:160,b:90,dur:0.7,peak:0.2,cut:500,atk:0.06,hold:0.8,holdAt:0.3},
+  whale:{w:'sine',a:52,b:36,dur:1.25,peak:0.22,cut:180,atk:0.12,hold:0.85,holdAt:0.6},
+  seagull:{n:[[0,'sawtooth',1200,600,0.28,0.2,2600,{hold:0.6,holdAt:0.1}],[0.36,'sawtooth',1000,500,0.22,0.16,2400]]},
+  jellyfish:{w:'sine',a:360,b:240,dur:0.16,peak:0.12,cut:800,atk:0.02,hold:0.6,holdAt:0.06},
+  wild_boar:{w:'sawtooth',a:130,b:80,dur:0.46,peak:0.3,cut:600,air:0.22,airF:220,atk:0.02,hold:0.7,holdAt:0.16},
+  monitor_lizard:{w:'sawtooth',a:190,b:120,dur:0.4,peak:0.22,cut:800,air:0.35,airF:700,atk:0.02,hold:0.6,holdAt:0.12},
+  coconut_crab:{n:[[0,'square',220,140,0.05,0.2,800],[0.22,'square',180,100,0.06,0.18,700]]},
+  hermit_crab:{n:[[0,'square',2200,1600,0.04,0.2,4000],[0.12,'square',1800,1200,0.04,0.16,3600]]},
+  pelican:{w:'sawtooth',a:200,b:110,dur:0.55,peak:0.26,cut:700,air:0.15,airF:300,atk:0.04,hold:0.75,holdAt:0.22},
+  parrotfish:{w:'sine',a:480,b:860,dur:0.36,peak:0.16,cut:1800,atk:0.02,hold:0.65,holdAt:0.14},
+  stingray:{w:'sine',a:96,b:60,dur:0.24,peak:0.16,cut:280,atk:0.02,hold:0.6,holdAt:0.08},
+  fruit_bat:{n:[[0,'sine',2800,2100,0.035,0.16,5000],[0.055,'sine',3400,2500,0.035,0.14,5200]]},
+  gummy:{w:'sine',a:880,b:1320,dur:0.14,peak:0.16,cut:2400,atk:0.01}
+};
 function playSound(name,vol=1,pitch=1){
   if(!AU.ctx||opts.volume===0||!(vol>0.01))return;if(!isFinite(pitch)||pitch<=0)pitch=1;const c=AU.ctx;if(c.state==='suspended'){const r=c.resume();if(r&&r.catch)r.catch(()=>{})}const t=c.currentTime;const g=c.createGain();g.connect(AU.master);
   // voiced animal call: pitch points are [seconds, hz], filter may sweep and tremolo
@@ -8651,6 +8694,11 @@ function playSound(name,vol=1,pitch=1){
     if(filter.air){const s=c.createBufferSource();s.buffer=noiseBuf(dur);const nf=c.createBiquadFilter();nf.type='bandpass';nf.frequency.value=(filter.airFreq||900)*pitch;nf.Q.value=0.6;const ng=c.createGain();ng.gain.value=filter.air;s.connect(nf);nf.connect(ng);ng.connect(trem);s.start(tt);s.stop(tt+dur)}
   };
   const puff=(delay,dur,freq,q,peak)=>{const tt=t+delay;const s=c.createBufferSource();s.buffer=noiseBuf(dur);const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=freq*pitch;f.Q.value=q||0.8;const gg=c.createGain();gg.gain.setValueAtTime(0.0001,tt);gg.gain.exponentialRampToValueAtTime(Math.max(0.001,peak*vol),tt+Math.min(0.025,dur*0.4));gg.gain.exponentialRampToValueAtTime(0.0001,tt+dur);s.connect(f);f.connect(gg);gg.connect(AU.master);s.start(tt);s.stop(tt+dur+0.01)};
+  const playNote=(delay,wave,f0,f1,dur,pk,cut,extra)=>{extra=extra||{};const pts=[[0,f0]];if(extra.m)pts.push([extra.mt,extra.m]);const endT=Math.max((extra.m?extra.mt:0)+0.02,dur*0.9);pts.push([endT,f1||f0,f1&&f1!==f0?'exp':0]);call(delay,wave,pts,dur,pk,{type:'lowpass',freq:cut||1800,q:0.7,attack:extra.atk==null?0.02:extra.atk,mid:extra.hold,midAt:extra.holdAt,trem:extra.trem,bias:extra.bias,depth:extra.depth,air:extra.air||0,airFreq:extra.airF||cut||900,vib:extra.vib})};
+  const hurtN=name.endsWith('_hurt'),deathN=name.endsWith('_death');
+  if(hurtN||deathN){const base=name.slice(0,name.length-(hurtN?5:6));if(base==='none')return;const f0=ANIMAL_TONE[base];if(f0){if(hurtN)call(0,'sawtooth',[[0,f0*1.18],[0.11,Math.max(40,f0*0.72),'exp']],0.14,0.32,{type:'lowpass',freq:Math.min(2800,f0*2+500),q:0.7,attack:0.006,air:0.1,airFreq:Math.max(200,f0)});else call(0,'sawtooth',[[0,f0*0.95],[0.32,Math.max(40,f0*0.42),'exp']],0.4,0.26,{type:'lowpass',freq:Math.min(2200,f0*2+300),q:0.7,attack:0.012,mid:0.5,midAt:0.1});return}}
+  const idle=ANIMAL_IDLE[name];
+  if(idle){const notes=idle.n||(idle.a?[[0,idle.w||'sawtooth',idle.a,idle.b,idle.dur,idle.peak,idle.cut,idle]]:[]);for(const n of notes)playNote(n[0],n[1],n[2],n[3],n[4],n[5],n[6],n[7]||idle);(idle.p||[]).forEach(p=>puff(p[0],p[1],p[2],p[3]||0.7,p[4]));return}
   const env=(a,peak,dec)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak*vol,t+a);g.gain.exponentialRampToValueAtTime(0.001,t+a+dec)};
   const noise=(len,type,freq,q)=>{const s=c.createBufferSource();s.buffer=noiseBuf(len);const f=c.createBiquadFilter();f.type=type;f.frequency.value=freq*pitch;f.Q.value=q||1;s.connect(f);f.connect(g);s.start(t);s.stop(t+len);return s};
   const tone=(type,f0,f1,len)=>{const o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f0*pitch,t);if(f1)o.frequency.exponentialRampToValueAtTime(Math.max(1,f1*pitch),t+len);o.connect(g);o.start(t);o.stop(t+len);return o};
@@ -8796,44 +8844,44 @@ function lifeRegItems(){
 function lifeRegMobs(){
   const meat=r=>[[612,1+floor(r()*3)],[625,1+floor(r()*2)]];
   const defs={
-    grizzly_bear:{hp:30,w:1.3,h:1.35,speed:2.8,dmg:7,neutral:true,follow:22,animal:true,noDespawn:true,akLife:true,drops:r=>[[612,2+floor(r()*3)],[625,2+floor(r()*2)]],xp:[3,5],sound:'cow'},
-    moose:{hp:28,w:1.4,h:2.15,speed:2.6,dmg:8,neutral:true,follow:18,animal:true,tall:true,noDespawn:true,akLife:true,drops:meat,xp:[3,5],sound:'cow'},
-    caribou:{hp:16,w:1.0,h:1.55,speed:3.0,passive:true,animal:true,noDespawn:true,akLife:true,food:[270,271],drops:meat,xp:[1,3],sound:'cow'},
-    arctic_fox:{hp:10,w:0.55,h:0.6,speed:3.6,passive:true,animal:true,noDespawn:true,akLife:true,shy:true,drops:r=>[[625,1],[612,floor(r()*2)]],xp:[1,3],sound:'wolf'},
-    snowy_owl:{hp:8,w:0.5,h:0.55,speed:3.4,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*3)]],xp:[1,2],sound:'chicken'},
-    bald_eagle:{hp:12,w:0.6,h:0.7,speed:4.2,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*3)]],xp:[1,3],sound:'chicken'},
-    salmon:{hp:6,w:0.45,h:0.3,speed:2.4,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,drops:r=>[[614,1]],xp:[1,1],sound:'splash'},
-    wolverine:{hp:18,w:0.7,h:0.55,speed:3.8,dmg:5,follow:16,animal:true,noDespawn:true,akLife:true,drops:r=>[[612,1],[625,1+floor(r()*2)]],xp:[3,5],sound:'wolf'},
-    mountain_goat:{hp:14,w:0.7,h:1.15,speed:2.8,passive:true,animal:true,noDespawn:true,akLife:true,food:[271],drops:r=>[[612,1+floor(r()*2)],[625,1]],xp:[1,3],sound:'sheep'},
-    jaguar:{hp:24,w:1.15,h:0.95,speed:3.6,dmg:6,neutral:true,follow:16,animal:true,noDespawn:true,akLife:true,drops:meat,xp:[3,5],sound:'cat'},
-    anaconda:{hp:22,w:1.3,h:0.4,speed:2.2,dmg:6,follow:12,animal:true,noDespawn:true,akLife:true,swim:true,lifeHunt:true,drops:r=>[[612,2],[625,1]],xp:[3,5],sound:'hiss'},
-    macaw:{hp:8,w:0.45,h:0.5,speed:3.8,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*3)]],xp:[1,2],sound:'chicken'},
-    howler_monkey:{hp:12,w:0.55,h:0.85,speed:3.2,passive:true,animal:true,noDespawn:true,akLife:true,shy:true,drops:r=>[[612,1],[625,1]],xp:[1,3],sound:'villager'},
-    spider_monkey:{hp:10,w:0.5,h:0.8,speed:3.5,passive:true,animal:true,noDespawn:true,akLife:true,shy:true,drops:r=>[[612,1],[625,1]],xp:[1,3],sound:'villager'},
-    piranha:{hp:6,w:0.4,h:0.28,speed:3.2,dmg:3,follow:10,animal:true,noDespawn:true,akLife:true,swim:true,lifeHunt:true,drops:r=>[[614,1]],xp:[1,2],sound:'splash'},
-    poison_dart_frog:{hp:4,w:0.28,h:0.22,speed:1.6,dmg:1,passive:true,animal:true,noDespawn:true,akLife:true,lifePoison:8,drops:r=>[],xp:[1,1],sound:'frog'},
-    capybara:{hp:16,w:1.05,h:0.85,speed:2.2,passive:true,animal:true,noDespawn:true,akLife:true,drops:meat,xp:[1,3],sound:'pig'},
-    toucan:{hp:8,w:0.45,h:0.5,speed:3.6,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*2)]],xp:[1,2],sound:'chicken'},
-    camel:{hp:22,w:1.35,h:1.85,speed:2.5,passive:true,animal:true,tall:true,noDespawn:true,akLife:true,lifeRide:true,food:[271,270],drops:r=>[[612,1],[625,1+floor(r()*2)]],xp:[1,3],sound:'horse'},
-    scorpion:{hp:8,w:0.55,h:0.35,speed:2.4,dmg:3,follow:8,animal:true,noDespawn:true,akLife:true,lifePoison:7,drops:r=>[],xp:[1,2],sound:'spider'},
-    rattlesnake:{hp:8,w:0.7,h:0.28,speed:2.2,dmg:4,follow:9,animal:true,noDespawn:true,akLife:true,lifePoison:8,drops:r=>[],xp:[1,2],sound:'hiss'},
-    vulture:{hp:10,w:0.6,h:0.55,speed:3.5,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*3)]],xp:[1,2],sound:'chicken'},
-    fennec_fox:{hp:8,w:0.5,h:0.5,speed:3.8,passive:true,animal:true,noDespawn:true,akLife:true,shy:true,drops:r=>[[625,1]],xp:[1,2],sound:'wolf'},
-    roadrunner:{hp:8,w:0.45,h:0.55,speed:5.2,passive:true,animal:true,noDespawn:true,akLife:true,drops:r=>[[288,1]],xp:[1,2],sound:'chicken'},
-    shark:{hp:28,w:1.5,h:0.7,speed:3.6,dmg:7,follow:18,animal:true,noDespawn:true,akLife:true,swim:true,lifeHunt:true,drops:r=>[[614,2+floor(r()*2)]],xp:[3,5],sound:'splash'},
-    dolphin:{hp:20,w:1.1,h:0.55,speed:4.0,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,lifePlay:true,drops:r=>[[614,1]],xp:[1,3],sound:'splash'},
-    sea_turtle:{hp:18,w:1.0,h:0.4,speed:1.8,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,lifeCalm:true,drops:r=>[[288,1]],xp:[1,3],sound:'splash'},
-    whale:{hp:60,w:2.8,h:1.6,speed:2.0,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,lifeCalm:true,drops:r=>[[614,3+floor(r()*3)]],xp:[5,8],sound:'splash'},
-    seagull:{hp:6,w:0.45,h:0.4,speed:3.6,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*2)]],xp:[1,1],sound:'chicken'},
-    jellyfish:{hp:6,w:0.5,h:0.7,speed:1.1,dmg:1,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,lifeCalm:true,lifePoison:6,drops:r=>[],xp:[1,1],sound:'splash'},
-    wild_boar:{hp:16,w:1.05,h:0.95,speed:2.6,dmg:4,neutral:true,follow:12,animal:true,noDespawn:true,akLife:true,drops:meat,xp:[1,3],sound:'pig'},
-    monitor_lizard:{hp:12,w:1.2,h:0.4,speed:2.8,dmg:3,neutral:true,follow:10,animal:true,noDespawn:true,akLife:true,drops:r=>[[612,1],[625,1]],xp:[1,2],sound:'hiss'},
-    coconut_crab:{hp:14,w:0.9,h:0.55,speed:2.0,dmg:4,neutral:true,follow:8,animal:true,noDespawn:true,akLife:true,drops:r=>[[612,1],[625,1]],xp:[1,3],sound:'spider'},
-    hermit_crab:{hp:6,w:0.45,h:0.35,speed:1.6,passive:true,animal:true,noDespawn:true,akLife:true,drops:r=>[],xp:[1,1],sound:'spider'},
-    pelican:{hp:8,w:0.7,h:0.6,speed:3.2,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*2)]],xp:[1,2],sound:'chicken'},
-    parrotfish:{hp:6,w:0.55,h:0.32,speed:2.6,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,drops:r=>[[614,1]],xp:[1,1],sound:'splash'},
-    stingray:{hp:8,w:1.15,h:0.28,speed:2.2,dmg:3,follow:8,animal:true,noDespawn:true,akLife:true,swim:true,lifePoison:5,drops:r=>[[614,1]],xp:[1,2],sound:'splash'},
-    fruit_bat:{hp:6,w:0.55,h:0.45,speed:3.8,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,shy:true,drops:r=>[[288,1]],xp:[1,1],sound:'chicken'},
+    grizzly_bear:{hp:30,w:1.3,h:1.35,speed:2.8,dmg:7,neutral:true,follow:22,animal:true,noDespawn:true,akLife:true,drops:r=>[[612,2+floor(r()*3)],[625,2+floor(r()*2)]],xp:[3,5],sound:'grizzly_bear'},
+    moose:{hp:28,w:1.4,h:2.15,speed:2.6,dmg:8,neutral:true,follow:18,animal:true,tall:true,noDespawn:true,akLife:true,drops:meat,xp:[3,5],sound:'moose'},
+    caribou:{hp:16,w:1.0,h:1.55,speed:3.0,passive:true,animal:true,noDespawn:true,akLife:true,food:[270,271],drops:meat,xp:[1,3],sound:'caribou'},
+    arctic_fox:{hp:10,w:0.55,h:0.6,speed:3.6,passive:true,animal:true,noDespawn:true,akLife:true,shy:true,drops:r=>[[625,1],[612,floor(r()*2)]],xp:[1,3],sound:'arctic_fox'},
+    snowy_owl:{hp:8,w:0.5,h:0.55,speed:3.4,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*3)]],xp:[1,2],sound:'snowy_owl'},
+    bald_eagle:{hp:12,w:0.6,h:0.7,speed:4.2,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*3)]],xp:[1,3],sound:'bald_eagle'},
+    salmon:{hp:6,w:0.45,h:0.3,speed:2.4,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,drops:r=>[[614,1]],xp:[1,1],sound:'salmon'},
+    wolverine:{hp:18,w:0.7,h:0.55,speed:3.8,dmg:5,follow:16,animal:true,noDespawn:true,akLife:true,drops:r=>[[612,1],[625,1+floor(r()*2)]],xp:[3,5],sound:'wolverine'},
+    mountain_goat:{hp:14,w:0.7,h:1.15,speed:2.8,passive:true,animal:true,noDespawn:true,akLife:true,food:[271],drops:r=>[[612,1+floor(r()*2)],[625,1]],xp:[1,3],sound:'mountain_goat'},
+    jaguar:{hp:24,w:1.15,h:0.95,speed:3.6,dmg:6,neutral:true,follow:16,animal:true,noDespawn:true,akLife:true,drops:meat,xp:[3,5],sound:'jaguar'},
+    anaconda:{hp:22,w:1.3,h:0.4,speed:2.2,dmg:6,follow:12,animal:true,noDespawn:true,akLife:true,swim:true,lifeHunt:true,drops:r=>[[612,2],[625,1]],xp:[3,5],sound:'anaconda'},
+    macaw:{hp:8,w:0.45,h:0.5,speed:3.8,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*3)]],xp:[1,2],sound:'macaw'},
+    howler_monkey:{hp:12,w:0.55,h:0.85,speed:3.2,passive:true,animal:true,noDespawn:true,akLife:true,shy:true,drops:r=>[[612,1],[625,1]],xp:[1,3],sound:'howler_monkey'},
+    spider_monkey:{hp:10,w:0.5,h:0.8,speed:3.5,passive:true,animal:true,noDespawn:true,akLife:true,shy:true,drops:r=>[[612,1],[625,1]],xp:[1,3],sound:'spider_monkey'},
+    piranha:{hp:6,w:0.4,h:0.28,speed:3.2,dmg:3,follow:10,animal:true,noDespawn:true,akLife:true,swim:true,lifeHunt:true,drops:r=>[[614,1]],xp:[1,2],sound:'piranha'},
+    poison_dart_frog:{hp:4,w:0.28,h:0.22,speed:1.6,dmg:1,passive:true,animal:true,noDespawn:true,akLife:true,lifePoison:8,drops:r=>[],xp:[1,1],sound:'poison_dart_frog'},
+    capybara:{hp:16,w:1.05,h:0.85,speed:2.2,passive:true,animal:true,noDespawn:true,akLife:true,drops:meat,xp:[1,3],sound:'capybara'},
+    toucan:{hp:8,w:0.45,h:0.5,speed:3.6,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*2)]],xp:[1,2],sound:'toucan'},
+    camel:{hp:22,w:1.35,h:1.85,speed:2.5,passive:true,animal:true,tall:true,noDespawn:true,akLife:true,lifeRide:true,food:[271,270],drops:r=>[[612,1],[625,1+floor(r()*2)]],xp:[1,3],sound:'camel'},
+    scorpion:{hp:8,w:0.55,h:0.35,speed:2.4,dmg:3,follow:8,animal:true,noDespawn:true,akLife:true,lifePoison:7,drops:r=>[],xp:[1,2],sound:'scorpion'},
+    rattlesnake:{hp:8,w:0.7,h:0.28,speed:2.2,dmg:4,follow:9,animal:true,noDespawn:true,akLife:true,lifePoison:8,drops:r=>[],xp:[1,2],sound:'rattlesnake'},
+    vulture:{hp:10,w:0.6,h:0.55,speed:3.5,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*3)]],xp:[1,2],sound:'vulture'},
+    fennec_fox:{hp:8,w:0.5,h:0.5,speed:3.8,passive:true,animal:true,noDespawn:true,akLife:true,shy:true,drops:r=>[[625,1]],xp:[1,2],sound:'fennec_fox'},
+    roadrunner:{hp:8,w:0.45,h:0.55,speed:5.2,passive:true,animal:true,noDespawn:true,akLife:true,drops:r=>[[288,1]],xp:[1,2],sound:'roadrunner'},
+    shark:{hp:28,w:1.5,h:0.7,speed:3.6,dmg:7,follow:18,animal:true,noDespawn:true,akLife:true,swim:true,lifeHunt:true,drops:r=>[[614,2+floor(r()*2)]],xp:[3,5],sound:'shark'},
+    dolphin:{hp:20,w:1.1,h:0.55,speed:4.0,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,lifePlay:true,drops:r=>[[614,1]],xp:[1,3],sound:'dolphin'},
+    sea_turtle:{hp:18,w:1.0,h:0.4,speed:1.8,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,lifeCalm:true,drops:r=>[[288,1]],xp:[1,3],sound:'sea_turtle'},
+    whale:{hp:60,w:2.8,h:1.6,speed:2.0,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,lifeCalm:true,drops:r=>[[614,3+floor(r()*3)]],xp:[5,8],sound:'whale'},
+    seagull:{hp:6,w:0.45,h:0.4,speed:3.6,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*2)]],xp:[1,1],sound:'seagull'},
+    jellyfish:{hp:6,w:0.5,h:0.7,speed:1.1,dmg:1,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,lifeCalm:true,lifePoison:6,drops:r=>[],xp:[1,1],sound:'jellyfish'},
+    wild_boar:{hp:16,w:1.05,h:0.95,speed:2.6,dmg:4,neutral:true,follow:12,animal:true,noDespawn:true,akLife:true,drops:meat,xp:[1,3],sound:'wild_boar'},
+    monitor_lizard:{hp:12,w:1.2,h:0.4,speed:2.8,dmg:3,neutral:true,follow:10,animal:true,noDespawn:true,akLife:true,drops:r=>[[612,1],[625,1]],xp:[1,2],sound:'monitor_lizard'},
+    coconut_crab:{hp:14,w:0.9,h:0.55,speed:2.0,dmg:4,neutral:true,follow:8,animal:true,noDespawn:true,akLife:true,drops:r=>[[612,1],[625,1]],xp:[1,3],sound:'coconut_crab'},
+    hermit_crab:{hp:6,w:0.45,h:0.35,speed:1.6,passive:true,animal:true,noDespawn:true,akLife:true,drops:r=>[],xp:[1,1],sound:'hermit_crab'},
+    pelican:{hp:8,w:0.7,h:0.6,speed:3.2,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*2)]],xp:[1,2],sound:'pelican'},
+    parrotfish:{hp:6,w:0.55,h:0.32,speed:2.6,passive:true,animal:true,noDespawn:true,akLife:true,swim:true,drops:r=>[[614,1]],xp:[1,1],sound:'parrotfish'},
+    stingray:{hp:8,w:1.15,h:0.28,speed:2.2,dmg:3,follow:8,animal:true,noDespawn:true,akLife:true,swim:true,lifePoison:5,drops:r=>[[614,1]],xp:[1,2],sound:'stingray'},
+    fruit_bat:{hp:6,w:0.55,h:0.45,speed:3.8,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,shy:true,drops:r=>[[288,1]],xp:[1,1],sound:'fruit_bat'},
     life_raft:{hp:40,w:1.8,h:0.45,speed:5.2,passive:true,noDespawn:true,akLife:true,lifeRaft:true,drops:r=>[[17,2]],xp:[0,0],sound:'wood'}
   };
   const labels={grizzly_bear:'Grizzly Bear',moose:'Moose',caribou:'Caribou',arctic_fox:'Arctic Fox',snowy_owl:'Snowy Owl',bald_eagle:'Bald Eagle',salmon:'Salmon',wolverine:'Wolverine',mountain_goat:'Mountain Goat',
@@ -9378,8 +9426,8 @@ function akAnimalPre(m,dt,p,dx,dz,dist,dist3){
     if(m.rider)return true;
     const inW=entityInWater(m);m.inWater=inW;
     if(inW&&m.vy<0.5)m.vy+=16*dt;m.physics(dt,{step:0.4,friction:0.35,gravity:inW?6:32});m.fallDist=0;return true}
-  if(m.def.swim){akFishTick(m,dt,p,dx,dz,dist3);return true}
-  if(m.def.flyBird){akBirdTick(m,dt,p,dx,dz,dist);return true}
+  if(m.def.swim){akFishTick(m,dt,p,dx,dz,dist3);mobAmbient(m,dt,dist3);return true}
+  if(m.def.flyBird){akBirdTick(m,dt,p,dx,dz,dist);mobAmbient(m,dt,dist3);return true}
   if((m.type==='grizzly_bear'&&dist<7&&!p.dead)||(m.type==='moose'&&dist<5.5&&!p.dead)||(m.type==='jaguar'&&dist<6&&!p.dead)||(m.type==='anaconda'&&dist<5&&!p.dead))m.angry=true;
   if(m.def.shy&&dist<9&&!p.dead&&!p.sneaking){if(!(m.panicT>0)||!isFinite(m.panicYaw))m.panicYaw=Math.atan2(p.x-m.x,p.z-m.z);m.panicT=Math.max(m.panicT||0,1.6)} /* joinFloodGuard: a scared animal needs a direction to run, otherwise its position became NaN */
   if(m.def.lifePoison&&dist3<m.w+1.15&&!p.dead){
