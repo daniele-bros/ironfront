@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Maeve's Balloon Pop</title>
+<meta name="description" content="Maeve's Balloon Pop: a word-free balloon game for little kids. Tap a balloon and a cute animal pops out. A horse sometimes gallops by with sparkles.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%88%3C/text%3E%3C/svg%3E">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd4ff; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; }
+  button { font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  #hud { position: fixed; top: 12px; left: 12px; right: 12px; z-index: 4; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  #stars { pointer-events: none; background: #fff; color: #5a3a18; border-radius: 999px; min-width: 96px; min-height: 72px; padding: 0 22px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 40px; box-shadow: 0 6px 0 #f0c14a; }
+  #starN { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 800; }
+  #snd { pointer-events: auto; width: 96px; height: 96px; border: none; border-radius: 28px; background: #fff; box-shadow: 0 6px 0 #f0c14a; cursor: pointer; display: grid; place-items: center; }
+  #snd svg { width: 58px; height: 58px; }
+  #start { position: fixed; z-index: 3; left: 0; right: 0; bottom: max(16px, 4vh); display: flex; justify-content: center; gap: min(4vw, 28px); }
+  #start[hidden], #home[hidden], #swatch[hidden] { display: none; }
+  #start button { width: min(30vw, 180px); height: min(30vw, 180px); min-width: 112px; min-height: 112px; border: none; border-radius: 36px; background: #fff; box-shadow: 0 8px 0 #f0c14a, 0 14px 28px rgba(40, 80, 120, .18); font-size: 78px; cursor: pointer; }
+  #goPop { animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 8px 0 #f0c14a, 0 14px 28px rgba(40, 80, 120, .18); }
+    50% { box-shadow: 0 8px 0 #f0c14a, 0 0 0 14px rgba(255, 229, 106, .55); }
+  }
+  #home { position: fixed; z-index: 4; left: 12px; bottom: 12px; width: 96px; height: 96px; border: none; border-radius: 28px; background: #fff; box-shadow: 0 6px 0 #f0c14a; font-size: 52px; cursor: pointer; }
+  #swatch { position: fixed; z-index: 4; top: 16px; left: 50%; transform: translateX(-50%); width: 108px; height: 108px; border-radius: 50%; border: 8px solid #fff; box-shadow: 0 6px 0 rgba(0,0,0,.08); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (max-height: 500px) {
+    #start button { min-width: 88px; min-height: 88px; width: 88px; height: 88px; font-size: 48px; border-radius: 24px; }
+    #snd, #home { width: 72px; height: 72px; }
+    #stars { min-height: 56px; font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+<h1 class="sr">Maeve's Balloon Pop</h1>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="stars" aria-hidden="true">⭐ <span id="starN">0</span></div>
+  <button id="snd" type="button" aria-label="Sound" aria-pressed="true">
+    <svg id="sndI" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M8 24h10l14-10v36L18 40H8z" fill="#3a6ea5"/>
+      <path d="M40 22c6 4 6 16 0 20" fill="none" stroke="#3a6ea5" stroke-width="5" stroke-linecap="round"/>
+      <path d="M46 14c10 8 10 28 0 36" fill="none" stroke="#3a6ea5" stroke-width="5" stroke-linecap="round"/>
+      <path id="slash" d="M10 54L54 10" stroke="#e23b3b" stroke-width="6" stroke-linecap="round" style="display:none"/>
+    </svg>
+  </button>
+</div>
+<div id="swatch" hidden></div>
+<div id="start">
+  <button id="goPop" type="button" aria-label="Balloons">🎈</button>
+  <button id="goColor" type="button" aria-label="Colors">🎨</button>
+</div>
+<button id="home" type="button" aria-label="Horse" hidden>🐴</button>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const starN = document.getElementById('starN');
+const startEl = document.getElementById('start');
+const homeBtn = document.getElementById('home');
+const swatch = document.getElementById('swatch');
+const slash = document.getElementById('slash');
+
+const ANIMALS = [
+  { emoji: '🐱', say: 'meow' },
+  { emoji: '🐶', say: 'woof' },
+  { emoji: '🐰', say: 'boop' },
+  { emoji: '🦆', say: 'quack' },
+  { emoji: '🐸', say: 'ribbit' },
+  { emoji: '🐷', say: 'oink' },
+  { emoji: '🐮', say: 'moo' }
+];
+const POP_HUES = [0, 24, 48, 130, 195, 265, 320];
+const COLOR_HUES = [0, 48, 130, 210];
+
+let W = 800, H = 600, dpr = 1;
+let mode = 'title';
+let balloons = [];
+let actors = [];
+let bits = [];
+let stars = 0;
+let pops = 0;
+let soundOn = true;
+let rainbow = 0;
+let horseChance = 0.08;
+let targetHue = 0;
+let last = performance.now();
+let ac = null;
+
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = Math.max(1, Math.floor(W * dpr));
+  canvas.height = Math.max(1, Math.floor(H * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', () => { resize(); layoutBalloons(); });
+
+function balloonR() {
+  return Math.max(56, Math.min(100, Math.min(W, H) * 0.11));
+}
+function balloonCount() { return W < 720 ? 5 : 7; }
+
+function layoutBalloons() {
+  const n = balloonCount();
+  const hues = mode === 'color' ? COLOR_HUES : POP_HUES;
+  const r = balloonR();
+  if (balloons.length !== n) {
+    balloons = [];
+    for (let i = 0; i < n; i++) balloons.push(makeBalloon(i, n, hues, r, true));
+  } else {
+    balloons.forEach((b, i) => {
+      b.r = r;
+      b.x = Math.max(r, Math.min(W - r, b.x));
+      if (mode === 'color') b.hue = hues[i % hues.length];
+    });
+  }
+}
+
+function makeBalloon(i, n, hues, r, scatter) {
+  return {
+    x: (i + 0.5) * (W / n),
+    y: scatter ? H * (0.18 + (i % 5) * 0.14) : H + r + 20,
+    r,
+    hue: hues[i % hues.length],
+    vy: 22 + (i % 4) * 8,
+    phase: i * 1.3,
+    wob: 0
+  };
+}
+
+function audio() {
+  if (!soundOn) return null;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try {
+    if (!ac) ac = new AC();
+    if (ac.state === 'suspended') ac.resume();
+    return ac;
+  } catch (e) { return null; }
+}
+
+function tone(opts) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + (opts.delay || 0);
+  const o = a.createOscillator();
+  const f = a.createBiquadFilter();
+  const g = a.createGain();
+  o.type = opts.type || 'sine';
+  f.type = 'lowpass';
+  f.frequency.value = opts.cut || 2400;
+  const steps = opts.freq;
+  o.frequency.setValueAtTime(steps[0][1], t + steps[0][0]);
+  for (let i = 1; i < steps.length; i++) {
+    const fn = steps[i][2] === 'exp' ? 'exponentialRampToValueAtTime' : 'linearRampToValueAtTime';
+    o.frequency[fn](Math.max(40, steps[i][1]), t + steps[i][0]);
+  }
+  const peak = opts.peak || 0.08;
+  const dur = opts.dur || 0.3;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(f); f.connect(g); g.connect(a.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+
+function noise(delay, dur, peak, freq) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + delay;
+  const n = Math.floor(a.sampleRate * dur);
+  const buf = a.createBuffer(1, n, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const bp = a.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = freq;
+  bp.Q.value = 0.8;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(bp); bp.connect(g); g.connect(a.destination);
+  src.start(t); src.stop(t + dur);
+}
+
+function say(kind) {
+  if (kind === 'pop') tone({ type: 'triangle', dur: 0.16, peak: 0.07, freq: [[0, 620], [0.14, 240, 'exp']] });
+  else if (kind === 'meow') tone({ type: 'sine', dur: 0.42, peak: 0.07, freq: [[0, 780], [0.18, 520], [0.4, 340, 'exp']] });
+  else if (kind === 'woof') { noise(0, 0.12, 0.08, 280); tone({ type: 'sine', dur: 0.16, peak: 0.06, freq: [[0, 180], [0.14, 90, 'exp']] }); }
+  else if (kind === 'boop') tone({ type: 'sine', dur: 0.18, peak: 0.06, freq: [[0, 980], [0.16, 720, 'exp']] });
+  else if (kind === 'quack') { tone({ type: 'square', dur: 0.12, peak: 0.04, cut: 900, freq: [[0, 540], [0.1, 320]] }); tone({ type: 'square', dur: 0.14, delay: 0.12, peak: 0.04, cut: 900, freq: [[0, 480], [0.12, 280]] }); }
+  else if (kind === 'ribbit') { tone({ type: 'sine', dur: 0.14, peak: 0.07, freq: [[0, 160], [0.12, 110]] }); tone({ type: 'sine', dur: 0.2, delay: 0.16, peak: 0.06, freq: [[0, 140], [0.18, 90]] }); }
+  else if (kind === 'oink') tone({ type: 'triangle', dur: 0.28, peak: 0.06, cut: 1200, freq: [[0, 320], [0.08, 480], [0.26, 200, 'exp']] });
+  else if (kind === 'moo') tone({ type: 'sawtooth', dur: 0.7, peak: 0.045, cut: 700, freq: [[0, 150], [0.2, 190], [0.68, 110, 'exp']] });
+  else if (kind === 'neigh') {
+    tone({ type: 'sawtooth', dur: 1.05, peak: 0.055, cut: 1600, freq: [[0, 300], [0.16, 540], [0.32, 390], [0.5, 660], [0.72, 420], [1.02, 210, 'exp']] });
+    tone({ type: 'triangle', dur: 1.0, peak: 0.03, cut: 2000, freq: [[0, 450], [0.18, 800], [0.34, 580], [0.52, 920], [1.0, 300, 'exp']] });
+    noise(0.82, 0.16, 0.035, 480);
+  }
+  else if (kind === 'chime') {
+    [523, 659, 784, 1046].forEach((f, i) => tone({ type: 'sine', delay: i * 0.14, dur: 0.45, peak: 0.045, freq: [[0, f], [0.4, f]] }));
+  }
+  else if (kind === 'bonk') tone({ type: 'sine', dur: 0.12, peak: 0.04, freq: [[0, 200], [0.1, 140]] });
+}
+
+function addBits(x, y, n, kind) {
+  for (let i = 0; i < n; i++) {
+    bits.push({
+      kind,
+      x, y: kind === 'note' ? y - 78 : y,
+      vx: (Math.random() - 0.5) * (kind === 'spark' ? 90 : 220),
+      vy: kind === 'note' ? -70 - Math.random() * 80 : -40 - Math.random() * 180,
+      life: kind === 'note' ? 1.15 : 0.9 + Math.random() * 0.4,
+      age: 0,
+      rot: Math.random() * 6,
+      vr: (Math.random() - 0.5) * 6,
+      hue: Math.random() * 360,
+      s: 6 + Math.random() * 8
+    });
+  }
+}
+
+function spawnHorse(y) {
+  actors.push({ type: 'horse', x: -160, y: y == null ? H * 0.62 : y, age: 0, life: 4.2, speed: Math.max(280, W * 0.38) });
+  say('neigh');
+}
+
+function popBalloon(b) {
+  const x = b.x, y = b.y;
+  say('pop');
+  addBits(x, y, 22, 'confetti');
+  const rare = Math.random() < horseChance;
+  if (rare) {
+    spawnHorse(Math.min(H * 0.7, Math.max(H * 0.42, y)));
+    addBits(x, y, 16, 'spark');
+    stars += 3;
+  } else {
+    const animal = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
+    actors.push({ type: 'emoji', emoji: animal.emoji, x, y, age: 0, life: 2.1 });
+    say(animal.say);
+    addBits(x, y, 4, 'note');
+    stars += 1;
+  }
+  pops += 1;
+  starN.textContent = String(stars);
+  b.y = H + b.r + 30;
+  b.x = b.r + Math.random() * (W - b.r * 2);
+  if (pops % 10 === 0) {
+    rainbow = 4.8;
+    say('chime');
+    if (!actors.some(a => a.type === 'horse')) spawnHorse(H * 0.58);
+    addBits(W * 0.5, H * 0.45, 24, 'spark');
+    stars += 2;
+    starN.textContent = String(stars);
+  }
+  if (mode === 'color') targetHue = COLOR_HUES[Math.floor(Math.random() * COLOR_HUES.length)];
+  paintSwatch();
+}
+
+function paintSwatch() {
+  swatch.hidden = mode !== 'color';
+  swatch.style.background = 'hsl(' + targetHue + ' 85% 58%)';
+}
+
+function setMode(next) {
+  mode = next;
+  startEl.hidden = next !== 'title';
+  homeBtn.hidden = next === 'title';
+  actors = [];
+  bits = [];
+  rainbow = 0;
+  if (next === 'color') targetHue = COLOR_HUES[0];
+  balloons = [];
+  layoutBalloons();
+  paintSwatch();
+}
+
+document.getElementById('goPop').addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); setMode('pop'); });
+document.getElementById('goColor').addEventListener('pointerdown', (e) => { e.preventDefault(); audio(); setMode('color'); });
+homeBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); setMode('title'); });
+document.getElementById('snd').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  soundOn = !soundOn;
+  slash.style.display = soundOn ? 'none' : '';
+  e.currentTarget.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+  if (soundOn) { say('boop'); }
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (mode === 'title') return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  let hit = null, best = 1e9;
+  for (const b of balloons) {
+    const bx = b.x + Math.sin(b.phase) * 8;
+    const dx = x - bx, dy = y - b.y;
+    const reach = b.r + 32;
+    const d = dx * dx + dy * dy;
+    if (d <= reach * reach && d < best) { best = d; hit = b; }
+  }
+  if (!hit) return;
+  e.preventDefault();
+  if (mode === 'color' && hit.hue !== targetHue) {
+    hit.wob = 0.35;
+    say('bonk');
+    return;
+  }
+  popBalloon(hit);
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawHorse(x, y, scale, phase, facing) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale((facing || 1) * scale, scale);
+  ctx.fillStyle = 'rgba(40, 80, 40, 0.13)';
+  ctx.beginPath();
+  ctx.ellipse(6, 52, 52, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const leg = (lx, ph) => {
+    ctx.save();
+    ctx.translate(lx, 18);
+    ctx.rotate(Math.sin(phase + ph) * 0.7);
+    ctx.fillStyle = '#8a4b22';
+    roundRect(-6, 0, 13, 46, 6);
+    ctx.fillStyle = '#3a2414';
+    roundRect(-7, 40, 16, 9, 3);
+    ctx.restore();
+  };
+  leg(-34, 0);
+  leg(-14, Math.PI);
+  leg(20, 1.3);
+  leg(40, Math.PI + 1.3);
+  ctx.save();
+  ctx.translate(-50, -4);
+  ctx.rotate(-0.5 + Math.sin(phase * 0.7) * 0.18);
+  ctx.fillStyle = '#4a2a14';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(-26, 24, -6, 50);
+  ctx.quadraticCurveTo(10, 24, 10, 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#c4783a';
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 56, 28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f0d0aa';
+  ctx.beginPath();
+  ctx.ellipse(6, 12, 34, 14, 0, 0, Math.PI);
+  ctx.fill();
+  ctx.fillStyle = '#c4783a';
+  ctx.beginPath();
+  ctx.moveTo(30, -8);
+  ctx.quadraticCurveTo(52, -48, 66, -54);
+  ctx.lineTo(76, -36);
+  ctx.quadraticCurveTo(54, -18, 42, 10);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(78, -50, 24, 15, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f0d0aa';
+  ctx.beginPath();
+  ctx.ellipse(94, -44, 13, 9, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#6b3a22';
+  ctx.beginPath();
+  ctx.ellipse(100, -44, 2.2, 1.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fffaf2';
+  ctx.beginPath();
+  ctx.ellipse(82, -58, 3.2, 9, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2a1a10';
+  ctx.beginPath();
+  ctx.ellipse(80, -54, 3.4, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(79, -55.4, 1.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#6b3a22';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(92, -42, 5, 0.2, Math.PI - 0.3);
+  ctx.stroke();
+  ctx.fillStyle = '#c4783a';
+  ctx.beginPath();
+  ctx.moveTo(64, -60);
+  ctx.lineTo(68, -80);
+  ctx.lineTo(78, -58);
+  ctx.fill();
+  ctx.fillStyle = '#f3b4c4';
+  ctx.beginPath();
+  ctx.moveTo(68, -62);
+  ctx.lineTo(70, -74);
+  ctx.lineTo(75, -60);
+  ctx.fill();
+  ctx.fillStyle = '#4a2a14';
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.ellipse(36 + i * 8, -24 - i * 7, 8, 13, -0.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawBalloon(b) {
+  const x = b.x + Math.sin(b.phase) * 8 + Math.sin(b.wob * 40) * 12;
+  const y = b.y;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = 'rgba(90, 60, 40, 0.4)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, b.r * 0.9);
+  ctx.quadraticCurveTo(14, b.r * 1.35, -2, b.r * 1.9);
+  ctx.stroke();
+  const g = ctx.createRadialGradient(-b.r * 0.32, -b.r * 0.38, b.r * 0.08, 0, 0, b.r);
+  g.addColorStop(0, '#fff');
+  g.addColorStop(0.2, 'hsl(' + b.hue + ' 96% 74%)');
+  g.addColorStop(1, 'hsl(' + b.hue + ' 78% 46%)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, b.r * 0.84, b.r, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'hsl(' + b.hue + ' 70% 38%)';
+  ctx.beginPath();
+  ctx.moveTo(-7, b.r * 0.9);
+  ctx.lineTo(7, b.r * 0.9);
+  ctx.lineTo(0, b.r * 1.06);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStar(x, y, r, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    const rad = i % 2 === 0 ? r : r * 0.4;
+    ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+  }
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawRainbow(alpha) {
+  if (alpha <= 0) return;
+  const cx = W * 0.5;
+  const cy = H * 0.78;
+  const R = Math.min(W, H) * 0.46;
+  const colors = ['#ff5d5d', '#ff9a3c', '#ffe14a', '#67d06a', '#5eb6ff', '#7d74ff', '#e06bff'];
+  ctx.save();
+  ctx.globalAlpha = alpha * 0.9;
+  ctx.lineCap = 'butt';
+  colors.forEach((c, i) => {
+    ctx.beginPath();
+    ctx.strokeStyle = c;
+    ctx.lineWidth = Math.max(12, R * 0.055);
+    ctx.arc(cx, cy, R - i * Math.max(14, R * 0.06), Math.PI, 0);
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
+function rainbowAlpha() {
+  if (rainbow <= 0) return 0;
+  const elapsed = 4.8 - rainbow;
+  return Math.max(0, Math.min(1, elapsed / 0.55, rainbow / 0.7));
+}
+
+function frame(now) {
+  const dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#7ec8ff');
+  sky.addColorStop(0.55, '#c7ecff');
+  sky.addColorStop(1, '#e8f8c8');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffe56a';
+  ctx.beginPath();
+  ctx.arc(W * 0.82, H * 0.16, Math.min(W, H) * 0.07, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  const clouds = [[0.18, 0.16, 70], [0.42, 0.1, 50], [0.66, 0.2, 60]];
+  clouds.forEach((c, i) => {
+    const cx = ((c[0] * W + now * 0.012 * (i + 1)) % (W + 200)) - 100;
+    ctx.beginPath();
+    ctx.ellipse(cx, c[1] * H, c[2], c[2] * 0.55, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + c[2] * 0.7, c[1] * H + 6, c[2] * 0.7, c[2] * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.fillStyle = '#7dce55';
+  ctx.beginPath();
+  ctx.ellipse(W * 0.5, H * 1.02, W * 0.7, H * 0.16, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (rainbow > 0) rainbow = Math.max(0, rainbow - dt);
+  drawRainbow(rainbowAlpha());
+
+  for (const b of balloons) {
+    b.phase += dt * 1.6;
+    b.y -= b.vy * dt;
+    if (b.wob > 0) b.wob = Math.max(0, b.wob - dt);
+    if (b.y < -b.r * 2.2) {
+      b.y = H + b.r;
+      b.x = b.r + Math.random() * Math.max(1, W - b.r * 2);
+    }
+    drawBalloon(b);
+  }
+
+  if (mode === 'title') {
+    const s = Math.min(2.5, Math.max(1.2, Math.min(W, H) / 360));
+    const buttonH = Math.min(180, Math.max(88, Math.min(W * 0.3, 180)));
+    const y = Math.min(H * 0.4, H - buttonH - H * 0.08 - 60 * s);
+    drawHorse(W * 0.5, y, s, now / 700, 1);
+  }
+
+  for (const p of bits) {
+    p.age += dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += (p.kind === 'note' ? 20 : 280) * dt;
+    p.rot += p.vr * dt;
+    if (p.kind === 'note') continue;
+    const fade = Math.max(0, 1 - p.age / p.life);
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    if (p.kind === 'spark') drawStar(0, 0, p.s, '#ffe56a');
+    else {
+      ctx.fillStyle = 'hsl(' + p.hue + ' 90% 60%)';
+      ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s * 0.55);
+    }
+    ctx.restore();
+  }
+
+  for (const a of actors) {
+    a.age += dt;
+    if (a.type === 'horse') {
+      a.x += a.speed * dt;
+      const bob = Math.abs(Math.sin(a.age * 10)) * -10;
+      drawHorse(a.x, a.y + bob, Math.min(1.7, W / 520), a.age * 14, 1);
+      if (Math.random() < 0.8) addBits(a.x - 40, a.y - 20, 1, 'spark');
+    } else {
+      const wob = 1 + Math.sin(a.age * 14) * 0.08;
+      const bob = Math.sin(a.age * 8) * 8;
+      ctx.save();
+      ctx.translate(a.x, a.y + bob);
+      ctx.scale(wob, 1 / wob);
+      ctx.font = Math.round(Math.min(120, W * 0.16)) + 'px "Noto Color Emoji", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(a.emoji, 0, 0);
+      ctx.restore();
+    }
+  }
+  actors = actors.filter(a => a.age < a.life && (a.type !== 'horse' || a.x < W + 180));
+
+  for (const p of bits) {
+    if (p.kind !== 'note') continue;
+    const fade = Math.max(0, 1 - p.age / p.life);
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.font = '36px "Noto Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('🎵', p.x, p.y);
+    ctx.restore();
+  }
+  bits = bits.filter(p => p.age < p.life);
+
+  requestAnimationFrame(frame);
+}
+
+resize();
+layoutBalloons();
+requestAnimationFrame(frame);
+
+window.__maeve = {
+  get mode() { return mode; },
+  get stars() { return stars; },
+  get pops() { return pops; },
+  get targetHue() { return targetHue; },
+  get rainbow() { return rainbow; },
+  get balloons() { return balloons.map(b => ({ x: b.x + Math.sin(b.phase) * 8, y: b.y, r: b.r, hue: b.hue })); },
+  get actors() { return actors.map(a => ({ type: a.type, emoji: a.emoji, x: a.x })); },
+  set horseChance(v) { horseChance = v; },
+  popAll() {
+    balloons.slice().forEach(popBalloon);
+  },
+  popOne() {
+    if (balloons[0]) popBalloon(balloons[0]);
+  }
+};
+</script>
+</body>
+</html>
