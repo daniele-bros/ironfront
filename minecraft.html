@@ -635,6 +635,8 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">A dimension that is one giant cave lit by glowing crystals, with rare Crystal Ore. Light a lapis block frame with a diamond (or /spawn crystal portal, /tp crystal caves). Watch out for Crystal Crawlers; Gem Golems guard crystal geodes full of loot.</div>
   <button class="btn modbtn" data-mod="candyland">Candy Land: OFF</button>
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">A sweet dimension of frosted candy hills, candy canes and lollipops. Light a white wool frame with sugar (or /spawn candy portal, /tp candy land). Gummy Bears wander about, Jelly Blobs bounce after you, and candy huts hold chests of Candy you can eat.</div>
+  <button class="btn modbtn" data-mod="oneblock">One Block: OFF</button>
+  <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">A world that is only ONE floating block. Break it and a new random block pops up in the same spot: dirt, grass, stone, logs, sand, ores, now and then a chest, and very rarely a diamond. You start with an iron pickaxe. Step off the edge and you are pulled back onto the block. It makes a void world, so switch it on when you create a new world.</div>
   <button class="btn modbtn" data-mod="hazards">Hazards: ON</button>
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">Blizzards and sandstorms roll in by themselves now and then (blizzards in the cold, sandstorms in the desert, with fog and slower walking; in a blizzard stand near a torch, fire or furnace or you freeze). Worlds also get quicksand in deserts, mud in swamps, thin ice on frozen lakes and rare geysers. Turn this off to stop the automatic weather. The blocks are in the creative list, and the test buttons are below.</div>
   <button class="btn modbtn" data-mod="nomobs">No Hostile Mobs: OFF</button>
@@ -2197,6 +2199,32 @@ class Chunk{
 const BIOMES=['ocean','beach','plains','forest','birch_forest','desert','taiga','snowy_taiga','mountains','deep_ocean','swamp','nether','jungle'];
 const BI={};BIOMES.forEach((b,i)=>BI[b]=i);
 const LIGHT_OPACITY=id=>{const d=BLOCKS[id];if(d.opaque)return 15;if(id===8)return 2;if(d.leaves)return 1;return 0};
+/* ---- oneBlockV1: the One Block fun mod. A void world with ONE block at (0,OB_Y,0); break it and a random new block takes its place ---- */
+const OB_Y=70,OB_CHEST=0.03; // the block's height, and the chance that the next block is a chest
+// [block id, weight]: mostly basics, then ores, then the rare ones (see oneBlockOdds)
+const OB_POOL=[[2,16],[3,14],[1,14],[15,9],[44,3],[46,3],[10,9],[11,4],[4,4],[19,2],[43,1], // grass, dirt, stone, oak/birch/spruce logs, sand, gravel, cobble, sandstone, clay
+  [14,6],[13,5],[70,3],[12,2],[69,2],[18,2], // coal, iron, copper, gold, redstone, lapis
+  [33,1],[71,0.5]]; // RARE: diamond ore, emerald ore
+const OB_LOOT=[[272,2,4,10],[273,1,3,8],[32,4,10,8],[257,2,5,8],[260,1,3,6],[6,1,2,5],[305,2,4,4],[297,1,1,2],[308,1,1,1],[263,1,1,1]]; // bread, apples, torches, coal, iron, saplings, bone meal, water bucket, golden apple, diamond
+function oneBlockPick(rnd){let tot=0;for(const e of OB_POOL)tot+=e[1];let r=rnd()*tot;for(const e of OB_POOL){r-=e[1];if(r<0)return e[0]}return 3}
+function oneBlockNew(x,y,z){ // break it, and a fresh random block (or now and then a loot chest) appears in the same spot
+  const id=oneBlockPlace(x,y,z);const p=player;if(p&&!p.dead&&Math.abs(p.x-(x+0.5))<0.8&&Math.abs(p.z-(z+0.5))<0.8&&p.y<y+1&&p.y>y+0.2){p.y=y+1;p.vy=0} // standing on a chest that turns into a full block: lift the player on top of it
+  return id}
+function oneBlockPlace(x,y,z){
+  if(Math.random()<OB_CHEST){world.setBlock(x,y,z,39,1);world.getBlockEntity(x,y,z,()=>({items:rollLoot(OB_LOOT,Math.random,3+floor(Math.random()*3))}));return 39}
+  const id=oneBlockPick(Math.random);world.setBlock(x,y,z,id,0,{silent:!!BLOCKS[id].gravity}); // sand and gravel are placed quietly so they do not drop into the void on the spot
+  return id}
+function oneBlockSpot(){const w=world;const solid=yy=>{const b=w.getBlock(0,yy,0);return !!(b&&BLOCKS[b]&&BLOCKS[b].solid)};let y=OB_Y+1;while(y<OB_Y+90&&(solid(y)||solid(y+1)))y++;return [0.5,y+0.05,0.5]}
+function oneBlockKit(){const p=player;let s=-1;for(let i=0;i<9;i++)if(!p.inv[i]){s=i;break}if(s<0){s=8;const old=p.inv[8];p.inv[8]=null;if(old){let j=9;while(j<36&&p.inv[j])j++;if(j<36)p.inv[j]=old;else spawnItem(p.x,p.y+1,p.z,old)}} // the iron pickaxe goes in the first free hotbar slot
+  p.inv[s]={id:I.iron_pickaxe,count:1};p.sel=s;updateHotbar();setTimeout(()=>showMessage('One Block: break the block and a new one appears. Do not fall off!'),800)}
+function oneBlockVoid(p){ // the void: back onto the block, three hearts lighter (it never kills you)
+  ensureChunks(0.5,0.5,1);if(p.riding&&p.riding.dismount)p.riding.dismount();const s=oneBlockSpot();p.x=s[0];p.y=s[1];p.z=s[2];p.vx=p.vy=p.vz=0;p.fallDist=0;
+  if(p.mode!=='creative'&&!(typeof godInv==='function'&&godInv()))p.hp=Math.max(1,p.hp-6);updateHUD();showMessage('You fell into the void! You are back on the block')}
+function oneBlockTick(dt){const w=world;if(!w||!w.oneBlock||!(game.mods&&game.mods.oneblock)||game.state!=='playing')return;const p=player;
+  if(!p.dead&&!p.flying&&((p.y<OB_Y-30&&p.vy<-8)||p.y<4))oneBlockVoid(p);
+  game._obT=(game._obT||0)-dt;if(game._obT>0)return;game._obT=0.25;
+  if(!(MP.active&&!MP.host)&&w.hasChunk(0,0)&&w.getBlock(0,OB_Y,0)===0)oneBlockNew(0,OB_Y,0); // safety net: if anything else (TNT, a falling sand block) ever empties the spot, it refills
+  for(const e of entities){if(e.dead||e.y>=4)continue;if(e instanceof ItemEntity){e.dead=true;if(e.nid&&MP.active)mpSend({t:'ir',nid:e.nid})}else if(e instanceof XPOrb||e instanceof Mob)e.dead=true}} // things that fall off into the void are gone
 const GEN2_H=256,GEN2_SNOW=150; // generator version 2 (new worlds): Overworld terrain may reach y 250; snow settles above 150. Gen 1 keeps GH=128
 class World{
   constructor(seed,nether){
@@ -2204,7 +2232,7 @@ class World{
     const s=seed|0;this.nT=new Simplex(s);this.nH=new Simplex(s+1);this.nM=new Simplex(s+2);this.nD=new Simplex(s+3);this.nTemp=new Simplex(s+4);this.nHum=new Simplex(s+5);
     this.nC1=new Simplex(s+6);this.nC2=new Simplex(s+7);this.nC3=new Simplex(s+8);this.nC4=new Simplex(s+11);this.nC5=new Simplex(s+12);this.nVar=new Simplex(s+9);this.nR=new Simplex(s+10);
     this.dirtyLight=new Set();
-    this.gen=(this.nether||this.end||this.lava)?1:(game.gen||1);this.war2=!this.nether&&!this.end&&!this.lava&&!!(game.mods&&game.mods.war2);this._w2c=new Map();if(this.war2)(this.keepClear||(this.keepClear=[])).push([-24,416,24,464,58],[-24,-464,24,-416,58],[110,360,190,440,58],[110,-440,190,-360,58]);/* no tree or canopy is ever generated over the Jungle War bases, whichever chunk grows it */if(this.gen>=2)this.nP=new Simplex(s+14); // nP: ridged noise for the tall peaks of gen 2
+    this.gen=(this.nether||this.end||this.lava)?1:(game.gen||1);this.oneBlock=!this.nether&&!this.end&&!this.lava&&!this.modDim&&!!(game.mods&&game.mods.oneblock); /* oneBlockV1: a void world, fixed when the world is made */this.war2=!this.nether&&!this.end&&!this.lava&&!!(game.mods&&game.mods.war2);this._w2c=new Map();if(this.war2)(this.keepClear||(this.keepClear=[])).push([-24,416,24,464,58],[-24,-464,24,-416,58],[110,360,190,440,58],[110,-440,190,-360,58]);/* no tree or canopy is ever generated over the Jungle War bases, whichever chunk grows it */if(this.gen>=2)this.nP=new Simplex(s+14); // nP: ridged noise for the tall peaks of gen 2
   }
   /* ---- Jungle War (war2): finite 500 x 1000 jungle, a 100-block no man's land across the middle ---- */
   war2Craters(cx,cz){const k=cx+','+cz;let a=this._w2c.get(k);if(a)return a;if(this._w2c.size>6000)this._w2c.clear();
@@ -2358,7 +2386,7 @@ class World{
   generateChunk(cx,cz){
     let c=this.getChunk(cx,cz);if(!c){c=new Chunk(cx,cz);this.chunks.set(chunkKey(cx,cz),c)}
     if(c.generated)return c;
-    if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.lava)return this.generateLavaChunk(c);if(this.modDim)return this.generateModDimChunk(c);if(this._wt===undefined)wtInit(this);
+    if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.lava)return this.generateLavaChunk(c);if(this.modDim)return this.generateModDimChunk(c);if(this.oneBlock)return this.generateOneBlockChunk(c);if(this._wt===undefined)wtInit(this);
     const bl=c.blocks,mt=c.meta;const wx=cx*16,wz=cz*16;const rng=mulberry32(hashInt(cx,cz,0,this.seed));
     const g2=this.gen>=2,GHO=g2?GEN2_H:GH;const pre=[];
     if(g2)for(let x=0;x<16;x++)for(let z=0;z<16;z++)pre[x*16+z]=this.columnInfo(wx+x,wz+z);
@@ -5756,14 +5784,17 @@ function blockDrops(id,meta,toolItem,st){const def=BLOCKS[id];const tool=toolIte
   return drops}
 function breakBlock(x,y,z,byPlayer,noDrop){
   const id=world.getBlock(x,y,z);if(id===0)return false;const def=BLOCKS[id];const meta=world.getMeta(x,y,z);
+  const ob=!!(world.oneBlock&&game.mods&&game.mods.oneblock&&x===0&&y===OB_Y&&z===0); // oneBlockV1: this is THE block
+  if(ob&&id===39){const be=world.getBlockEntity(x,y,z);if(be&&be.items){for(const s of be.items)if(s&&s.count>0)spawnItem(x+0.5,y+1.2,z+0.5,{id:s.id,count:s.count,dur:s.dur,ench:s.ench,items:s.items},[0,2,0],0.2);be.items=be.items.map(()=>null)}}
   const st=byPlayer?heldStack():null;const tool=st?ITEMS[st.id]:null;
   spawnParticles('block',x+0.5,y+0.5,z+0.5,8,id);playSoundAt('break_'+def.sound,x,y,z);
   if(id===107){const be=world.getBlockEntity(x,y,z);const items=be&&be.items&&be.items.some(Boolean)?be.items:null;world.setBlock(x,y,z,0,0,{noDrop:true});
     if(!(byPlayer&&player.mode==='creative')||items)spawnItem(x+0.5,y+0.3,z+0.5,{id:107,count:1,items:items||undefined});return true}
   world.setBlock(x,y,z,0,0);
   if(id===169&&!(MP.active&&!MP.host)&&!(byPlayer&&player.mode==='creative'))entities.push(new Mob('silverfish',x+0.5,y+0.1,z+0.5)); // infested bricks hide a silverfish
-  if(!noDrop&&!(byPlayer&&player.mode==='creative')){const drops=game.randomDrops&&byPlayer?randomDrops():blockDrops(id,meta,tool,st);for(const d of drops)spawnItem(x+0.5,y+0.3,z+0.5,{id:d[0],count:d[1]});
-    if(def.xp&&byPlayer&&canHarvest(def,tool))spawnXP(x+0.5,y+0.5,z+0.5,def.xp[0]+floor(Math.random()*(def.xp[1]-def.xp[0]+1)))}
+  if(!noDrop&&!(byPlayer&&player.mode==='creative')){const drops=game.randomDrops&&byPlayer?randomDrops():blockDrops(id,meta,tool,st);for(const d of drops){if(ob)spawnItem(x+0.5,y+1.2,z+0.5,{id:d[0],count:d[1]},[0,2,0],0.2);else spawnItem(x+0.5,y+0.3,z+0.5,{id:d[0],count:d[1]})} // the One Block's drop hops straight up and lands back on the block
+    if(def.xp&&byPlayer&&canHarvest(def,tool))spawnXP(x+0.5,ob?y+1.2:y+0.5,z+0.5,def.xp[0]+floor(Math.random()*(def.xp[1]-def.xp[0]+1)))}
+  if(ob)oneBlockNew(x,y,z); // oneBlockV1: a new random block appears right away, in the same spot
   return true;
 }
 /* ---- Timber: chop a tree's log with an axe and every log above it comes down, then the leaves fall (opts.timber, sneak to cut one log) ---- */
@@ -6268,7 +6299,7 @@ function spearCharge(dt,h){const p=player;if(p.spearCd>0)p.spearCd-=dt;const st=
 function respawn(){const p=player;if(p._godHp)godHeartsOff();morphReset();if(world.dimKey!=='over')goHome();p.dead=false;p.hp=20;p.absorb=0;p.absorbT=0;p.coldT=0;p.frozen=false;p.koT=0;$('koov').style.opacity=0;p.effLvl={};p.hunger=20;p.sat=5;p.exh=0;p.air=300;p.fireT=0;p.effects={};p.vx=p.vy=p.vz=0;p.fallDist=0;p.invT=0;if(typeof lifeResetStats==='function')lifeResetStats();
   let s=p.spawn||game.worldSpawn;let ok=false;if(p.spawn){ensureChunks(s[0],s[2],1);const b=world.getBlock(floor(s[0]),floor(s[1]),floor(s[2]));if(b===62||b===157||world.getBlock(floor(s[0]),floor(s[1])-1,floor(s[2]))===62)ok=true;else showMessage('Your home bed was missing or obstructed')}
   if(!ok){s=game.mySpawn||game.worldSpawn;ensureChunks(s[0],s[2],1)} // the world spawn never moves: you always come back to the same place
-  const spot=(ok&&spotByBed(s))||safeSpotNear(s[0],s[2]);p.x=spot[0];p.z=spot[2];p.y=spot[1];$('deathScreen').classList.remove('show');if(typeof warRespawn==='function')warRespawn();updateHUD();updateHotbar();saveWorld()}
+  const spot=(ok&&spotByBed(s))||(world.oneBlock?oneBlockSpot():safeSpotNear(s[0],s[2]));p.x=spot[0];p.z=spot[2];p.y=spot[1];$('deathScreen').classList.remove('show');if(typeof warRespawn==='function')warRespawn();updateHUD();updateHotbar();saveWorld()}
 // a block a body may occupy: air, or anything you walk through (plants, torches). Not liquids, fire, or solid walls.
 function spawnPassable(id){if(!id)return true;const b=BLOCKS[id];if(!b||b.liquid||id===81)return false;return !b.solid}
 // solid ground under the feet. Leaves, doors and cactus are not a floor.
@@ -7157,6 +7188,15 @@ function tickSpawners(dt){if((typeof noMobsOn==='function'&&noMobsOn())||mpMobsF
 /* ===================== THE END ===================== */
 const END_PILLARS=[76,79,82,85,88,91,94,97,100,103];
 Object.assign(World.prototype,{
+  generateOneBlockChunk(c){ // oneBlockV1: the void. The only block that ever generates is the grass block at (0,OB_Y,0)
+    const cx=c.cx,cz=c.cz,bl=c.blocks;
+    for(let x=0;x<16;x++)for(let z=0;z<16;z++){c.biomes[x*16+z]=BI.plains;c.heights[x*16+z]=0}
+    if(cx===0&&cz===0){bl[cidx(0,OB_Y,0)]=2;c.heights[0]=OB_Y;c.topY=OB_Y}
+    c.generated=true;
+    const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0)continue;bl[i]=id;c.meta[i]=meta}}
+    this.applyPendingLoot(c);
+    if(this.savedMods){const sm=this.savedMods[cx+','+cz];if(sm){for(const [i,v] of sm){bl[i]=v&255;c.meta[i]=v>>8;c.mods.set(i,v)}}const sb=this.savedBents&&this.savedBents[cx+','+cz];if(sb)for(const [i,be] of sb)c.bents.set(+i,be)}
+    this.lightChunk(c);this.relightDirty();return c},
   generateEndChunk(c){ // a big end-stone island around the origin, ten obsidian pillars, the exit portal frame and the arrival platform
     const cx=c.cx,cz=c.cz;const bl=c.blocks;const wx=cx*16,wz=cz*16;const rng=mulberry32(hashInt(cx,cz,5,this.seed));
     for(let x=0;x<16;x++)for(let z=0;z<16;z++){const X=wx+x,Z=wz+z;c.biomes[x*16+z]=BI.nether;const d=sqrt(X*X+Z*Z);let top=-1;
@@ -9715,7 +9755,7 @@ function placePortalFrame(x,y,z,F=31,P=82){ // frame along x axis: obsidian at x
 const ANIMAL_BIOMES=new Set([2,3,4,6,7,8,10,12]);
 function surfaceSpot(x,z){let y=findGround(x,z);if(y<=SEA||y>=CH-2)return -1;if(world.getBlock(x,y-1,z)!==2)return -1;if(world.getBlock(x,y,z)!==0||world.getBlock(x,y+1,z)!==0)return -1;return y}
 function spawnPack(type,x,z,n,baby){if(typeof noMobsOn==='function'&&noMobsOn()&&hostileMobType(type))return 0;const tall=!!(MOBDEF[type]&&MOBDEF[type].tall);let placed=0;for(let t=0;t<n*8&&placed<n;t++){const ox=x+floor(Math.random()*9)-4,oz=z+floor(Math.random()*9)-4;const y=surfaceSpot(ox,oz);if(y<0||!feetHeadFree(ox,y,oz,tall))continue;const m=new Mob(type,ox+0.5,y,oz+0.5);if(baby&&placed===n-1&&n>1){m.baby=true;m.growT=120}entities.push(m);placed++}return placed}
-function populateChunk(c){if(!c||typeof Mob==='undefined')return;const k=c.cx+','+c.cz;if(world.populated.has(k))return;world.populated.add(k);modPopulateStructs(c);
+function populateChunk(c){if(!c||typeof Mob==='undefined')return;const k=c.cx+','+c.cz;if(world.populated.has(k))return;world.populated.add(k);if(world.oneBlock)return; /* oneBlockV1: nothing grows in the void */modPopulateStructs(c);
   if(world.lava)return; // lavaWorldV1: no animals in the Lava World
   if(world.modDim)return; // modDimsV1: their mobs come from the spawner loop
   if(typeof lifePopulate==='function'&&lifePlace()){const rng=mulberry32(hashInt(c.cx,c.cz,77,world.seed));lifePopulate(c,rng);return}
@@ -10095,19 +10135,20 @@ function wtApplyChunk(W,c){
     if(y===bp.G&&c.heights[lx*16+lz]<y)c.heights[lx*16+lz]=y}
 }
 function findSpawn(){return findSpawnFor(world)}
-function findSpawnFor(W){if(game.mods&&game.mods.war2)return [CTF_BASE.blue[0]+0.5,W.columnInfo(CTF_BASE.blue[0],CTF_BASE.blue[1]).height+2,CTF_BASE.blue[1]-7.5];/* Jungle War: inside the blue depot, by the flag pole */if(typeof lifePlace==='function'&&lifePlace()==='island'){for(let r=48;r<130;r+=3){for(let a=0;a<PI*2;a+=0.28){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>=SEA+1&&info.height<=SEA+5&&info.biome===BI.beach)return [x+0.5,info.height+1,z+0.5]}}return [80.5,SEA+4,0.5]}if(typeof lifePlace==='function'&&lifePlace()==='ocean'){for(let r=0;r<400;r+=4){for(let a=0;a<PI*2;a+=0.5){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>SEA+1)return [x+0.5,info.height+1,z+0.5]}}return [0.5,SEA+4,0.5]}for(let r=0;r<400;r+=8){for(let a=0;a<PI*2;a+=0.7){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>SEA+1&&info.biome!==BI.mountains&&info.biome!==BI.ocean)return [x+0.5,info.height+1,z+0.5]}}return [0.5,80,0.5]}
+function findSpawnFor(W){if(W.oneBlock)return [0.5,OB_Y+1.05,0.5]; /* oneBlockV1 */if(game.mods&&game.mods.war2)return [CTF_BASE.blue[0]+0.5,W.columnInfo(CTF_BASE.blue[0],CTF_BASE.blue[1]).height+2,CTF_BASE.blue[1]-7.5];/* Jungle War: inside the blue depot, by the flag pole */if(typeof lifePlace==='function'&&lifePlace()==='island'){for(let r=48;r<130;r+=3){for(let a=0;a<PI*2;a+=0.28){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>=SEA+1&&info.height<=SEA+5&&info.biome===BI.beach)return [x+0.5,info.height+1,z+0.5]}}return [80.5,SEA+4,0.5]}if(typeof lifePlace==='function'&&lifePlace()==='ocean'){for(let r=0;r<400;r+=4){for(let a=0;a<PI*2;a+=0.5){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>SEA+1)return [x+0.5,info.height+1,z+0.5]}}return [0.5,SEA+4,0.5]}for(let r=0;r<400;r+=8){for(let a=0;a<PI*2;a+=0.7){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>SEA+1&&info.biome!==BI.mountains&&info.biome!==BI.ocean)return [x+0.5,info.height+1,z+0.5]}}return [0.5,80,0.5]}
 /* ---- world lifecycle ---- */
-const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion',hazards:'Hazards',nomobs:'No Hostile Mobs',god:'God',skyislands:'Sky Islands',crystalcaves:'Crystal Caves',candyland:'Candy Land'};
-function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,god:false,hazards:true,nomobs:false,skyislands:false,crystalcaves:false,candyland:false},m);const g=game.mods;if(g.noMobs){g.nomobs=true;delete g.noMobs}if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;if(g.nomobs&&typeof purgeMobs==='function')purgeMobs();
+const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion',hazards:'Hazards',nomobs:'No Hostile Mobs',god:'God',skyislands:'Sky Islands',crystalcaves:'Crystal Caves',candyland:'Candy Land',oneblock:'One Block'};
+function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,god:false,hazards:true,nomobs:false,skyislands:false,crystalcaves:false,candyland:false,oneblock:false},m);const g=game.mods;if(g.noMobs){g.nomobs=true;delete g.noMobs}if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;if(g.nomobs&&typeof purgeMobs==='function')purgeMobs();
   if(g.weather&&!game.wx)game.wx={storm:false,I:0,t:20+Math.random()*40,lt:4,flash:0,tornado:null};else if(!g.weather&&game.wx){stopWeatherLoops();game.wx=null}
   game.hx=g.horror?(game.hx||{amb:15,beat:0}):null;
   if(g.apocalypse&&!game.ax)game.ax={wave:0,next:60,active:false,mobs:[],warned:{},left:0};else if(!g.apocalypse&&game.ax){for(const mb of game.ax.mobs)mb.dead=true;game.ax=null;$('waveHud').style.display='none'}
   game.randomDrops=g.random;const bd=game.baseDiff===undefined?2:game.baseDiff;game.difficulty=g.hardcore?3:(g.apocalypse?Math.max(1,bd):bd);
   const list=worldList();const meta=list.find(w=>w.id===game.worldId);if(meta){meta.mods=Object.assign({},g);meta.drops=g.random?'random':'normal';localStorage.setItem('ic_worlds',JSON.stringify(list))}
   if(MP.active&&MP.host&&!fromHost)mpSend({t:'mods',mods:g});
+  if(g.oneblock&&!old.oneblock&&!world.oneBlock)showMessage('One Block makes a brand new void world: switch it on when you create a new world'); // oneBlockV1
   if(g.fusion&&!old.fusion&&!(MP.active)){giveItems(184,1);showMessage('Fusion: you got a Fusion Table. Place it and right-click it.')}if(g.enchantmode&&!old.enchantmode){game.enchModeT=60;game._enchTickAt=null}if(!g.enchantmode){const h=$('enchHud');if(h)h.style.display='none'}
   const on=Object.keys(g).filter(k=>g[k]).map(k=>MODN[k]);showMessage('Fun mods: '+(on.length?on.join(', '):'none')+(g.weather&&!old.weather?'. Clouds are gathering...':''));if(game.gui)renderAllSlots()}
-function modsOf(meta){const m=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,god:false,hazards:true,nomobs:false},meta.mods||{});if(meta.noMobs===true||(meta.mods&&meta.mods.noMobs===true))m.nomobs=true;if(m.noMobs){m.nomobs=true;delete m.noMobs}if(!meta.mods&&meta.drops==='random')m.random=true;if(m.war2)m.war=true;if(m.war)m.guns=true;if(m.lifelike)m.camping=true;return m}
+function modsOf(meta){const m=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,god:false,hazards:true,nomobs:false,oneblock:false},meta.mods||{});if(meta.noMobs===true||(meta.mods&&meta.mods.noMobs===true))m.nomobs=true;if(m.noMobs){m.nomobs=true;delete m.noMobs}if(!meta.mods&&meta.drops==='random')m.random=true;if(m.war2)m.war=true;if(m.war)m.guns=true;if(m.lifelike)m.camping=true;return m}
 function newWorld(name,seedStr,mode,diff,mods){const drops=mods&&mods.random?'random':'normal';
   const seed=seedStr?(isNaN(+seedStr)?hashStr(seedStr):(+seedStr|0)):(Math.random()*2147483647|0);
   const id='w'+Date.now().toString(36);const list=worldList();list.push({id,name,seed,mode,diff,drops,mods:mods||{},gen:2,created:Date.now(),played:Date.now()});localStorage.setItem('ic_worlds',JSON.stringify(list));
@@ -10155,7 +10196,7 @@ function startWorld(meta,save){game.godOwner=null;fuseReset();fuseLoad(save&&sav
     else if(save.dim===LEGACY_DIM)game.legacyHome=true
     for(const k in MODDIM)if(save[k])game.modDimStash[k]=save[k]; // modDimsV1: fun-mod dimensions stay saved even while their mod is off
     if(MODDIM[save.dim]){if(modDimOn(save.dim)){const d=modDimRestore(save.dim);game.dims.over={world,ents:[],furn:new Map()};d.world.time=world.time;d.world.day=world.day;world=d.world;game.pendingMobs=[];entities.push(...d.ents)}else{game.legacyHome=true;game.homeMsg=MODDIM[save.dim].name+' is switched off, so you are back at the world spawn'}}}
-  else{if(game.mods.guns){p.inv[0]={id:460,count:1};p.inv[1]={id:463,count:32}}if(game.mods.war)warKit();if(game.mods.fusion)addToInventory({id:184,count:1});world.time=1000;world.day=0;game.worldSpawn=findSpawn();p.x=game.worldSpawn[0];p.y=game.worldSpawn[1];p.z=game.worldSpawn[2];p.yaw=0;p.pitch=0;game.pendingMobs=[];game.pendingItems=[];game.freshWorld=true;
+  else{if(game.mods.guns){p.inv[0]={id:460,count:1};p.inv[1]={id:463,count:32}}if(game.mods.war)warKit();if(game.mods.fusion)addToInventory({id:184,count:1});if(game.mods.oneblock&&world.oneBlock)oneBlockKit();world.time=1000;world.day=0;game.worldSpawn=findSpawn();p.x=game.worldSpawn[0];p.y=game.worldSpawn[1];p.z=game.worldSpawn[2];p.yaw=0;p.pitch=0;game.pendingMobs=[];game.pendingItems=[];game.freshWorld=true;
     if(meta.mode==='creative'){}}
   game.state='loading';showMenu('loading');$('loadText').textContent='Building terrain';
   const need=[];const pcx=floor(p.x)>>4,pcz=floor(p.z)>>4;const r0=Math.min(chunkRange(),6);for(let dx=-r0-1;dx<=r0+1;dx++)for(let dz=-r0-1;dz<=r0+1;dz++)need.push([pcx+dx,pcz+dz]);need.sort((a,b)=>(a[0]-pcx)**2+(a[1]-pcz)**2-((b[0]-pcx)**2+(b[1]-pcz)**2));
@@ -10163,9 +10204,9 @@ function startWorld(meta,save){game.godOwner=null;fuseReset();fuseLoad(save&&sav
     if(i<need.length)setTimeout(step,0);else{finishLoad()}};setTimeout(step,10);
 }
 function finishLoad(){const p=player;if(!game.pendingMobs.length&&player.spawn===null&&world.time===1000){}
-  if(game.freshWorld){const s=findSurfaceSpawn(p.x,p.z);game.worldSpawn=s;p.x=s[0];p.y=s[1];p.z=s[2];game.freshWorld=false;if(world.war2&&!(MP.active&&!MP.host))war2Setup(s); /* joinFloodGuard: a guest gets the bases from the host's world data; building them again sent 200,000+ block packets to the host */
+  if(game.freshWorld){const s=world.oneBlock?findSpawn():findSurfaceSpawn(p.x,p.z);game.worldSpawn=s;p.x=s[0];p.y=s[1];p.z=s[2];game.freshWorld=false;if(world.war2&&!(MP.active&&!MP.host))war2Setup(s); /* joinFloodGuard: a guest gets the bases from the host's world data; building them again sent 200,000+ block packets to the host */
     if(typeof lifePlace==='function'&&lifePlace()){lifeFreshSpawn(s);if(typeof lifeKit==='function')lifeKit()}
-    else for(const type of ['sheep','pig','cow','chicken','horse']){for(let t=0;t<12;t++){const a=Math.random()*PI*2,r=8+Math.random()*14;if(spawnPack(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),type==='chicken'?4:3,false)>0)break}}}else{const bx=floor(p.x),bz=floor(p.z);if(!feetHeadFree(bx,floor(p.y),bz,false)){const spot=safeSpotNear(p.x,p.z);p.x=spot[0];p.y=spot[1];p.z=spot[2]}}
+    else if(!world.oneBlock)for(const type of ['sheep','pig','cow','chicken','horse']){for(let t=0;t<12;t++){const a=Math.random()*PI*2,r=8+Math.random()*14;if(spawnPack(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),type==='chicken'?4:3,false)>0)break}}}else{const bx=floor(p.x),bz=floor(p.z);if(!feetHeadFree(bx,floor(p.y),bz,false)){const spot=safeSpotNear(p.x,p.z);p.x=spot[0];p.y=spot[1];p.z=spot[2]}}
   if(game.legacyHome){game.legacyHome=false;const s=game.worldSpawn||findSurfaceSpawn(0,0);ensureChunks(s[0],s[2],2);const spot=safeSpotNear(s[0],s[2]);p.x=spot[0];p.y=spot[1];p.z=spot[2];p.vx=p.vy=p.vz=0;p.fallDist=0;{const hm=game.homeMsg;setTimeout(()=>showMessage(hm||'The dimension you were in is gone, so you are back at the world spawn. Try the new Lava World!'),600)}} // lavaWorldV1: a player saved in the removed dimension comes home safely
   if(game.respawnOnLoad){game.respawnOnLoad=false;respawn()}
   for(const m of game.pendingMobs){if(typeof noMobsOn==='function'&&noMobsOn()&&hostileMobType(m.type,m))continue;if(m.type==='wither'){const w=new Wither(m.x,m.y,m.z);w.hp=m.hp;w.state='hunt';entities.push(w);continue}if(!MOBDEF[m.type])continue;const e=new Mob(m.type,m.x,m.y,m.z);e.hp=m.hp;e.baby=m.baby;e.growT=m.growT||0;if(m.sheared!==undefined)e.sheared=m.sheared;if(m.woolId)e.woolId=m.woolId;if(m.prof&&PROFS[m.prof]){e.prof=m.prof;if(m.tradeSeed!=null)e.tradeSeed=m.tradeSeed>>>0;e.trades=villagerTrades(m.prof,mulberry32(e.tradeSeed>>>0));e.vlevel=m.vlevel||1;e.vxp=m.vxp||0;if(m.uses)m.uses.forEach((u,i)=>{if(e.trades[i])e.trades[i].uses=u});if(m.demand)m.demand.forEach((u,i)=>{if(e.trades[i])e.trades[i].demand=u});e.restocks=m.restocks||0}if(m.size&&e.type==='slime')e.setSize(m.size);if(m.tamed){e.tamed=true;if(e.type==='wolf')e.maxHp=20;e.sitting=!!m.sitting}if(e.type==='horse'){if(m.color!==undefined)e.color=m.color;if(m.hspeed)e.hspeed=m.hspeed;if(m.hjump)e.hjump=m.hjump;if(m.maxHp)e.maxHp=m.maxHp;e.saddled=!!m.saddled}if(e.def.vehicle&&m.color!==undefined)e.color=m.color;if(e.def.soldier&&m.kd)soldierRestore(e,m);entities.push(e)}
@@ -10516,7 +10557,7 @@ function applySpecPiece(k,pc,key){const sp=pc.spec;if(!sp)return;paintSpecTextur
     const id=CUSTOM_WEAPON0+k;defItem(id,mat+'_'+tt,{label:sp.name,icon:tt,mat,stack:1,tool:tt,tier:MAT[mat].tier,speed:tt==='spear'?1:MAT[mat].speed,dur:MAT[mat].dur,dmg:TOOL_DMG[tt][mat],atkSpd:TOOL_SPD[tt][mat],fuel:0,burnHit:!!sp.fire,custom:true});
     const base=sp.dmg>=15?263:sp.dmg>=9?260:4;const shape={sword:[base,base,256],spear:[base,256,256],axe:[base,base,base,256],pickaxe:[base,base,base,256,256]}[tt]||[base,base,256];if(key!==undefined){shapeless(shape.concat([key]),[id,1]);RECIPES[RECIPES.length-1].custom=true}}}
 function customArmorPerks(){const set=new Set();if(!player||!player.armor)return set;for(const a of player.armor){if(!a)continue;const d=ITEMS[a.id];if(d&&d.perks)for(const x of d.perks)set.add(x)}return set}
-function tickCustomArmor(dt){const p=player;if(p.dead){if(p._godHp)godHeartsOff();return}godTick(dt);const perks=customArmorPerks();if(!perks.size)return;if(perks.has('fireproof')&&p.fireT>0)p.fireT=0;if(perks.has('regen')){p.regenT=(p.regenT||0)+dt;if(p.regenT>2.5){p.regenT=0;if(p.hp<p.maxHp){p.hp=Math.min(p.maxHp,p.hp+1);updateHUD()}}}}
+function tickCustomArmor(dt){const p=player;if(p.dead){if(p._godHp)godHeartsOff();return}godTick(dt);oneBlockTick(dt);const perks=customArmorPerks();if(!perks.size)return;if(perks.has('fireproof')&&p.fireT>0)p.fireT=0;if(perks.has('regen')){p.regenT=(p.regenT||0)+dt;if(p.regenT>2.5){p.regenT=0;if(p.hp<p.maxHp){p.hp=Math.min(p.maxHp,p.hp+1);updateHUD()}}}}
 /* ---- Mod kinds: food, tools, armour, guns, vehicles, creatures, structures, recipes and world rules ----
    Every piece is plain data (kind + data object, optional 16x16 photo in px). Nothing is ever stored or run as code, so a shared piece is safe:
    MOD_SCHEMA[kind] is the one table that builds the Mod Maker form, fills defaults and validates (modPieceValid). */
