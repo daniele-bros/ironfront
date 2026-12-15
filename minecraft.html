@@ -8630,7 +8630,27 @@ function setVolume(){if(!AU.ctx)return;AU.master.gain.value=opts.volume/100;AU.m
 function noiseBuf(len){const c=AU.ctx;const b=c.createBuffer(1,c.sampleRate*len,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
 function playSoundAt(name,x,y,z,pitch,vol){const p=player;const dx=p.x-x,dy=p.y-y,dz=p.z-z;const d=sqrt(dx*dx+dy*dy+dz*dz);if(d>28)return;playSound(name,(vol||1)*Math.max(0,1-d/28),pitch)}
 function playSound(name,vol=1,pitch=1){
-  if(!AU.ctx||opts.volume===0||!(vol>0.01))return;if(!isFinite(pitch)||pitch<=0)pitch=1;const c=AU.ctx;if(c.state==='suspended')c.resume();const t=c.currentTime;const g=c.createGain();g.connect(AU.master);
+  if(!AU.ctx||opts.volume===0||!(vol>0.01))return;if(!isFinite(pitch)||pitch<=0)pitch=1;const c=AU.ctx;if(c.state==='suspended'){const r=c.resume();if(r&&r.catch)r.catch(()=>{})}const t=c.currentTime;const g=c.createGain();g.connect(AU.master);
+  // voiced animal call: pitch points are [seconds, hz], filter may sweep and tremolo
+  const call=(delay,type,freqs,dur,peak,filter)=>{
+    const tt=t+delay;const o=c.createOscillator();o.type=type;
+    o.frequency.setValueAtTime(Math.max(30,freqs[0][1]*pitch),tt+freqs[0][0]);
+    for(let i=1;i<freqs.length;i++){const hz=Math.max(30,freqs[i][1]*pitch),when=tt+freqs[i][0];if(freqs[i][2]==='exp')o.frequency.exponentialRampToValueAtTime(hz,when);else o.frequency.linearRampToValueAtTime(hz,when)}
+    const f=c.createBiquadFilter();f.type=filter.type||'lowpass';f.Q.value=filter.q||0.7;
+    const sw=filter.sweep||[[0,filter.freq||1800]];f.frequency.setValueAtTime(sw[0][1],tt+sw[0][0]);
+    for(let i=1;i<sw.length;i++)f.frequency.linearRampToValueAtTime(sw[i][1],tt+sw[i][0]);
+    const trem=c.createGain();trem.gain.value=filter.bias==null?1:filter.bias;
+    let lfo=null;if(filter.trem){lfo=c.createOscillator();lfo.frequency.value=filter.trem;const lg=c.createGain();lg.gain.value=filter.depth==null?0.3:filter.depth;lfo.connect(lg);lg.connect(trem.gain)}
+    if(filter.vib){const v=c.createOscillator();v.frequency.value=filter.vib[0];const vg=c.createGain();vg.gain.value=filter.vib[1];v.connect(vg);vg.connect(o.frequency);v.start(tt);v.stop(tt+dur+0.03)}
+    const gg=c.createGain();const at=Math.min(filter.attack==null?0.02:filter.attack,dur*0.45);
+    gg.gain.setValueAtTime(0.0001,tt);gg.gain.exponentialRampToValueAtTime(Math.max(0.001,peak*vol),tt+at);
+    if(filter.mid)gg.gain.exponentialRampToValueAtTime(Math.max(0.001,peak*vol*filter.mid),tt+filter.midAt);
+    gg.gain.exponentialRampToValueAtTime(0.0001,tt+dur);
+    o.connect(f);f.connect(trem);trem.connect(gg);gg.connect(AU.master);
+    o.start(tt);o.stop(tt+dur+0.03);if(lfo){lfo.start(tt);lfo.stop(tt+dur+0.03)}
+    if(filter.air){const s=c.createBufferSource();s.buffer=noiseBuf(dur);const nf=c.createBiquadFilter();nf.type='bandpass';nf.frequency.value=(filter.airFreq||900)*pitch;nf.Q.value=0.6;const ng=c.createGain();ng.gain.value=filter.air;s.connect(nf);nf.connect(ng);ng.connect(trem);s.start(tt);s.stop(tt+dur)}
+  };
+  const puff=(delay,dur,freq,q,peak)=>{const tt=t+delay;const s=c.createBufferSource();s.buffer=noiseBuf(dur);const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=freq*pitch;f.Q.value=q||0.8;const gg=c.createGain();gg.gain.setValueAtTime(0.0001,tt);gg.gain.exponentialRampToValueAtTime(Math.max(0.001,peak*vol),tt+Math.min(0.025,dur*0.4));gg.gain.exponentialRampToValueAtTime(0.0001,tt+dur);s.connect(f);f.connect(gg);gg.connect(AU.master);s.start(tt);s.stop(tt+dur+0.01)};
   const env=(a,peak,dec)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak*vol,t+a);g.gain.exponentialRampToValueAtTime(0.001,t+a+dec)};
   const noise=(len,type,freq,q)=>{const s=c.createBufferSource();s.buffer=noiseBuf(len);const f=c.createBiquadFilter();f.type=type;f.frequency.value=freq*pitch;f.Q.value=q||1;s.connect(f);f.connect(g);s.start(t);s.stop(t+len);return s};
   const tone=(type,f0,f1,len)=>{const o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f0*pitch,t);if(f1)o.frequency.exponentialRampToValueAtTime(Math.max(1,f1*pitch),t+len);o.connect(g);o.start(t);o.stop(t+len);return o};
@@ -8690,13 +8710,13 @@ function playSound(name,vol=1,pitch=1){
     case 'itembreak':noise(0.2,'bandpass',900,2);tone('square',600,200,0.2);env(0.005,0.6,0.2);break;
     case 'click':noise(0.03,'bandpass',2000,3);env(0.002,0.4,0.03);break;
     case 'grass':noise(0.25,'lowpass',300);env(0.01,0.5,0.25);break;
-    case 'pig':tone('sawtooth',330,240,0.18);noise(0.15,'bandpass',700,2);env(0.01,0.45,0.2);break;
-    case 'cow':tone('sawtooth',110,95,0.7);tone('triangle',220,190,0.7);env(0.08,0.5,0.7);break;
-    case 'sheep':{const o=tone('sawtooth',260,240,0.5);const l=c.createOscillator();l.frequency.value=9;const lg=c.createGain();lg.gain.value=25;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+0.5);env(0.05,0.4,0.5);break}
+    case 'pig':puff(0.0,0.04,700,0.8,0.1);call(0,'sawtooth',[[0,200],[0.08,380]],0.1,0.42,{type:'lowpass',freq:1600,q:0.7,attack:0.012});call(0.12,'sawtooth',[[0,340],[0.22,150,'exp']],0.28,0.55,{type:'lowpass',freq:1400,q:0.7,attack:0.018,air:0.22,airFreq:700});return;
+    case 'cow':call(0,'sawtooth',[[0,112],[0.32,172],[0.7,138,'exp'],[1.35,84,'exp']],1.42,0.38,{type:'lowpass',q:0.7,attack:0.18,mid:0.82,midAt:0.7,sweep:[[0,420],[0.36,1300],[1.3,480]],vib:[5,6]});call(0,'triangle',[[0,224],[0.32,340],[0.7,270,'exp'],[1.35,168,'exp']],1.42,0.14,{type:'lowpass',q:0.7,attack:0.2,mid:0.7,midAt:0.7,sweep:[[0,600],[0.36,1500],[1.3,700]],vib:[5,10]});return;
+    case 'sheep':puff(0,0.035,600,1,0.16);call(0.02,'sawtooth',[[0,220],[0.2,320],[0.62,190,'exp']],0.7,0.5,{type:'lowpass',q:0.7,attack:0.04,mid:0.8,midAt:0.28,sweep:[[0,1400],[0.22,2200],[0.65,1100]],trem:17,bias:0.45,depth:0.32});return;
     case 'villager_yes':tone('sine',220,330,0.3);tone('triangle',440,520,0.3);env(0.02,0.35,0.35);break;
     case 'villager_no':tone('sine',220,150,0.4);tone('triangle',330,220,0.4);env(0.02,0.35,0.4);break;
     case 'villager':tone('sine',180,220,0.25);tone('triangle',360,300,0.25);env(0.03,0.35,0.3);break;
-    case 'chicken':tone('square',900,650,0.12);env(0.005,0.25,0.15);break;
+    case 'chicken':call(0,'square',[[0,740],[0.06,460,'exp']],0.07,0.28,{type:'lowpass',freq:2200,q:0.7,attack:0.008});call(0.11,'square',[[0,880],[0.08,390,'exp']],0.09,0.32,{type:'lowpass',freq:2000,q:0.7,attack:0.008});return;
     case 'zombie':{const o=tone('sawtooth',95,70,0.9);const l=c.createOscillator();l.frequency.value=6;const lg=c.createGain();lg.gain.value=10;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+0.9);noise(0.9,'lowpass',300);env(0.1,0.5,0.9);break}
     case 'skeleton':{for(let i=0;i<5;i++){const s=c.createBufferSource();s.buffer=noiseBuf(0.03);const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=1800;f.Q.value=5;s.connect(f);f.connect(g);s.start(t+i*0.08);s.stop(t+i*0.08+0.03)}env(0.01,0.5,0.5);break}
     case 'creeper':noise(0.3,'highpass',2500);env(0.01,0.2,0.3);break;
@@ -8705,11 +8725,15 @@ function playSound(name,vol=1,pitch=1){
     case 'wither':{const o=tone('sawtooth',120,90,1.2);const l=c.createOscillator();l.frequency.value=9;const lg=c.createGain();lg.gain.value=25;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+1.2);noise(1.2,'bandpass',600,2);env(0.05,0.7,1.2);break}
     case 'wither_shoot':noise(0.3,'highpass',1200);tone('square',300,120,0.3);env(0.005,0.5,0.3);break;
     case 'enderman_tp':tone('sine',300,1400,0.3);tone('triangle',150,900,0.3);env(0.005,0.3,0.3);break;
-    case 'horse':{const o=tone('sawtooth',500,280,0.6);const l=c.createOscillator();l.frequency.value=14;const lg=c.createGain();lg.gain.value=60;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+0.6);noise(0.6,'bandpass',900,2);env(0.03,0.4,0.6);break}
+    case 'horse':{
+      // whinny: a bright pulse that climbs, then falls, about fifteen "ha"s a second
+      call(0,'sawtooth',[[0,340],[0.18,620],[0.36,760],[0.78,400,'exp'],[1.08,240,'exp']],1.16,0.58,{type:'lowpass',q:0.7,attack:0.04,mid:0.88,midAt:0.78,sweep:[[0,1800],[0.32,3000],[1.08,1400]],trem:14.5,bias:0.42,depth:0.28,air:0.07,airFreq:1500});
+      // soft snort: two quiet breaths just after the whinny, much softer than the voice
+      puff(1.18,0.09,460,0.4,1.15);puff(1.29,0.12,300,0.35,0.95);return}
     case 'horse_gallop':noise(0.08,'lowpass',300);env(0.005,0.4,0.08);break;
-    case 'wolf':noise(0.12,'bandpass',900,2);tone('square',420,260,0.14);env(0.005,0.3,0.16);break;
-    case 'wolf_growl':{const o=tone('sawtooth',90,80,0.6);noise(0.6,'lowpass',400);env(0.05,0.4,0.6);break}
-    case 'wolf_whine':tone('sine',600,900,0.35);tone('triangle',620,880,0.35);env(0.02,0.25,0.35);break;
+    case 'wolf':puff(0,0.22,620,0.55,0.3);call(0,'sawtooth',[[0,460],[0.1,240,'exp'],[0.2,155,'exp']],0.24,0.36,{type:'lowpass',freq:1500,q:0.7,attack:0.012,mid:0.6,midAt:0.1});return;
+    case 'wolf_growl':call(0,'sawtooth',[[0,96],[0.45,84],[0.85,74,'exp']],0.92,0.32,{type:'lowpass',freq:480,q:0.7,attack:0.08,mid:0.85,midAt:0.45,trem:6.5,bias:0.58,depth:0.24,air:0.4,airFreq:220});return;
+    case 'wolf_whine':call(0,'sine',[[0,540],[0.22,980],[0.5,620,'exp']],0.55,0.22,{type:'lowpass',freq:2400,q:0.7,attack:0.04,mid:0.7,midAt:0.24,vib:[6.5,14]});return;
     case 'guardian':{const o=tone('sine',900,600,0.3);const l=c.createOscillator();l.frequency.value=30;const lg=c.createGain();lg.gain.value=200;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+0.3);env(0.01,0.25,0.3);break}
     case 'guardian_zap':noise(0.25,'highpass',2500);tone('sawtooth',1800,300,0.25);env(0.005,0.5,0.25);break;
     case 'shulker':tone('sine',300,520,0.25);tone('triangle',150,260,0.25);env(0.01,0.3,0.3);break;
