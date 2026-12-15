@@ -3933,12 +3933,23 @@ const GROK_SUPPLY=[['Gems and Ingots',['diamond','emerald','netherite_ingot','ir
   ['Travel',['elytra','firework_rocket','ender_pearl','saddle','oak_boat','golden_apple']]];
 // grokShowdownV1: vault gear comes pre-enchanted with every GOOD enchant at its max level (never the curses).
 // The vault ignores exclusivity rules, so all four Protections sit together, as Michael asked ("all").
+// vaultProt5: Protection V. The enchant protection factor is capped at 20 (80% off), so a full set at V would be capped like IV for fire, blasts and arrows.
+// Gear with Protection V lifts that cap to 24 (96% off): stronger than IV, but never zero damage.
+const GROK_PROT=['protection','fire_protection','blast_protection','projectile_protection'];
+function grokProt5Worn(){const p=player;if(!p||!p.armor)return false;for(const s of p.armor.concat([typeof heldStack==='function'?heldStack():null]))if(s&&s.ench&&GROK_PROT.some(k=>(s.ench[k]||0)>=5))return true;return false}
+function grokUpgradeProt5(){ // vaults built before this change: raise their armor's protections from IV to V
+  const g=game.grok,v=g&&g.vault;if(!v||g.prot5||!world||world.dimKey!=='over')return;let ready=true;
+  for(let x=v.x0;x<=v.x0+10&&ready;x++)for(let z=v.z0;z<=v.z0+10;z++)if(!world.hasChunk(x,z)){ready=false;break}
+  if(!ready)return;g.prot5=true;
+  for(let x=v.x0;x<=v.x0+10;x++)for(let z=v.z0;z<=v.z0+10;z++){if(world.getBlock(x,v.y,z)!==39)continue;const be=world.getBlockEntity(x,v.y,z);if(!be||!be.items||!/Armor/.test(be.label||''))continue;
+    for(const s of be.items)if(s&&s.ench&&ITEMS[s.id]&&ITEMS[s.id].armor!==undefined)for(const k of GROK_PROT)if(s.ench[k]===4)s.ench[k]=5}}
 function grokBestEnch(id){const it=ITEMS[id];if(!it||it.isBlock)return null;const e={},dur=!!it.dur&&!it.god;
   const add=k=>{if(ENCH[k]&&!ENCH[k].curse)e[k]=ENCH[k].max};
   if(it.armor!==undefined){for(const k of ['protection','fire_protection','blast_protection','projectile_protection','thorns'])add(k);
     if(it.armor===0){add('respiration');add('aqua_affinity')}
     if(it.armor===2)add('swift_sneak');
-    if(it.armor===3)for(const k of ['feather_falling','depth_strider','frost_walker','soul_speed'])add(k)}
+    if(it.armor===3)for(const k of ['feather_falling','depth_strider','frost_walker','soul_speed'])add(k);
+    for(const k of GROK_PROT)if(e[k])e[k]=5} // vaultProt5: all four protections at level V on every vault armor piece
   else{const t=it.tool;if(!t)return null;
     if(t==='sword'||t==='axe')for(const k of ['sharpness','smite','bane_of_arthropods'])add(k); // all three damage enchants stack in this game
     if(t==='sword')for(const k of ['knockback','fire_aspect','looting','sweeping_edge'])add(k);
@@ -3996,7 +4007,7 @@ function grokHud(){const el=$('grokHud');if(!el)return;const g=game.grok;let txt
 function grokBig(t){const el=$('grokBig');if(!el)return;el.textContent=t;el.style.opacity=1;clearTimeout(el._t);el._t=setTimeout(()=>{el.style.opacity=0},2600)}
 function grokSay(t){showMessage('<Grok> '+t);const el=$('grokSay');if(!el)return;el.innerHTML='';const b=document.createElement('b');b.textContent='GROK: ';el.appendChild(b);el.appendChild(document.createTextNode(t));el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>{el.style.display='none'},9000)}
 // ---- the clock (counts in-game play time only: it stops while paused) ----
-function grokTick(dt){if(!grokOn()||game.state!=='playing'||game.paused||!grokHost()){grokHud();return}const g=game.grok,p=player;
+function grokTick(dt){grokUpgradeProt5();if(!grokOn()||game.state!=='playing'||game.paused||!grokHost()){grokHud();return}const g=game.grok,p=player;
   if(g.phase==='prep'){if(!p.dead)g.t-=dt;
     for(const [k,msg,say] of [[600,'10 MINUTES UNTIL GROK ARRIVES','10 minutes until Grok arrives! Finish getting ready.'],[60,'1 MINUTE UNTIL GROK ARRIVES','1 minute until Grok arrives! Put your armor on.'],[10,'10 SECONDS... GROK IS COMING','10 seconds... Grok is coming!']])if(g.t<=k&&!g.warn[k]){g.warn[k]=1;grokBig(msg);showMessage(say);playSound(k===10?'thunder':'bugle',0.8,k===10?0.6:1)}
     if(g.t<=0){g.t=0;grokArrive()}}
@@ -5696,7 +5707,7 @@ function damageEntity(e,amount,src){if(e&&e.type==='grok'&&e instanceof Mob&&!e.
     if(src.type==='mob'||src.type==='arrow'||src.type==='explosion'||src.type==='pvp'||src.type==='player'){const ap=armorPoints()*(1-Math.min(0.75,0.15*(src.breach||0)));amount*=1-Math.min(20,ap)*0.04;damageArmor(Math.max(1,floor(amount/4)))}else if(src.type==='fire'||src.type==='lava'){const ap=armorPoints();amount*=1-Math.min(20,ap)*0.02}
     { // enchantment protection factor
       let epf=0,th=0;for(const s of player.armor.concat([heldStack()])){if(!s||!s.ench)continue;epf+=s.ench.protection||0;th+=s.ench.thorns||0;if(src.type==='fire'||src.type==='lava')epf+=2*(s.ench.fire_protection||0);if(src.type==='explosion')epf+=2*(s.ench.blast_protection||0);if(src.type==='arrow')epf+=2*(s.ench.projectile_protection||0);if(src.type==='fall')epf+=3*(s.ench.feather_falling||0)}
-      if(epf)amount*=1-Math.min(20,epf)*0.04;if(th&&src.mob&&Math.random()<th*0.15){damageEntity(src.mob,1+floor(Math.random()*4),{type:'thorns'});damageArmor(2)}}
+      if(epf)amount*=1-Math.min(grokProt5Worn()?24:20,epf)*0.04;if(th&&src.mob&&Math.random()<th*0.15){damageEntity(src.mob,1+floor(Math.random()*4),{type:'thorns'});damageArmor(2)}}
     if(amount<=0)return false;if(src.mob){game.petTarget=src.mob;game.petTargetT=game.time}if(e.absorb>0){const a=Math.min(e.absorb,amount);e.absorb-=a;amount-=a;if(amount<=0){e.invT=0.5;e.hurtT=0.5;flashDamage();playSound('hurt');return true}}e.lastDmg=amount;e.invT=0.5;e.hp-=amount;e.exh+=0.1;e.hurtT=0.5;flashDamage();playSound('hurt');if(game.mods&&game.mods.reallife&&src.type==='fall'&&amount>=6&&e.hp>0){const bad=amount>=12;knockOut(bad?10:5,bad?'That fall knocks you out cold...':'The fall knocks you out...',bad?2:1)}if(src.x!==undefined&&!player.riding){const kx=player.x-src.x,kz=player.z-src.z;const kd=sqrt(kx*kx+kz*kz)||1;const kb=(src.kb||4)*1.3;player.vx+=kx/kd*kb;player.vz+=kz/kd*kb;if(player.vy<4.2)player.vy=4.2;player.onGround=false}if(e.hp<=0){let ti=-1;for(let i=0;i<9;i++)if(player.inv[i]&&player.inv[i].id===393){ti=i;break}if(ti>=0&&player.mode!=='creative'){player.inv[ti]=null;player.hp=1;player.totemT=45;player.fireT=0;player.effects={};player.air=300;spawnParticles('happy',player.x,player.y+1,player.z,30);playSound('totem');showMessage('Your Totem of Undying saved you!');updateHotbar();if(game.mods&&game.mods.reallife){if(src.type==='fall'){knockOut(20,'Your totem saved you from the fall, but everything goes black...',4)}else knockOut(15,'Your totem saved you, but everything goes black...')}return true}playerDie(src)}return true}
   if(e.def&&e.def.dmgMul){amount*=e.def.dmgMul;if(src.kb!==0)src=Object.assign({},src,{kb:(src.kb||4)*(e.def.kbMul||1)})}
   if(e.invulnerable)return false;if(src.type==='arrow'&&e.arrowImmune&&e.arrowImmune()){playSoundAt('arrowhit',e.x,e.y,e.z);return false}
