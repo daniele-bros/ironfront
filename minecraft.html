@@ -3931,8 +3931,25 @@ const GROK_SUPPLY=[['Gems and Ingots',['diamond','emerald','netherite_ingot','ir
   ['Light and Buckets',['torch','glowstone','ladder','water_bucket','lava_bucket','flint_and_steel','bucket']],
   ['Netherite Tools',['netherite_sword','netherite_pickaxe','netherite_axe','netherite_shovel','netherite_hoe','obsidian_sword','obsidian_pickaxe']],
   ['Travel',['elytra','firework_rocket','ender_pearl','saddle','oak_boat','golden_apple']]];
-function grokFillChest(be,label,ids){be.label=label;be.items=new Array(27).fill(null);ids=ids.filter(id=>id!=null&&ITEMS[id]&&!modOffItem(ITEMS[id]));if(!ids.length)return;
-  for(let i=0;i<27;i++){const id=ids[i%ids.length];be.items[i]={id,count:Math.max(1,ITEMS[id].stack||1)}}} // every slot is a FULL stack
+// grokShowdownV1: vault gear comes pre-enchanted with every GOOD enchant at its max level (never the curses).
+// The vault ignores exclusivity rules, so all four Protections sit together, as Michael asked ("all").
+function grokBestEnch(id){const it=ITEMS[id];if(!it||it.isBlock)return null;const e={},dur=!!it.dur&&!it.god;
+  const add=k=>{if(ENCH[k]&&!ENCH[k].curse)e[k]=ENCH[k].max};
+  if(it.armor!==undefined){for(const k of ['protection','fire_protection','blast_protection','projectile_protection','thorns'])add(k);
+    if(it.armor===0){add('respiration');add('aqua_affinity')}
+    if(it.armor===2)add('swift_sneak');
+    if(it.armor===3)for(const k of ['feather_falling','depth_strider','frost_walker','soul_speed'])add(k)}
+  else{const t=it.tool;if(!t)return null;
+    if(t==='sword'||t==='axe')for(const k of ['sharpness','smite','bane_of_arthropods'])add(k); // all three damage enchants stack in this game
+    if(t==='sword')for(const k of ['knockback','fire_aspect','looting','sweeping_edge'])add(k);
+    if(t==='pickaxe'||t==='axe'||t==='shovel'||t==='hoe')for(const k of ['efficiency','fortune'])add(k); // no Silk Touch: it would cancel Fortune
+    if(t==='mace')for(const k of ['density','breach','wind_burst'])add(k);
+    if(t==='trident')for(const k of ['loyalty','channeling','impaling'])add(k); // no Riptide: it would stop the trident from being thrown in rain or water
+    if(t==='bow')for(const k of ['power','punch','flame','infinity','multishot','piercing','quick_charge'])add(k)}
+  if(dur){add('unbreaking');add('mending')}
+  return Object.keys(e).length?e:null}
+function grokFillChest(be,label,ids,ench){be.label=label;be.items=new Array(27).fill(null);ids=ids.filter(id=>id!=null&&ITEMS[id]&&!modOffItem(ITEMS[id]));if(!ids.length)return;
+  for(let i=0;i<27;i++){const id=ids[i%ids.length];be.items[i]={id,count:Math.max(1,ITEMS[id].stack||1)};const en=ench&&grokBestEnch(id);if(en)be.items[i].ench=en}} // every slot is a FULL stack
 // every armor set in the game, found from the item list: leather, golden, iron, diamond, netherite, the God set, and any set added later
 function grokArmorSets(){const sets=new Map();for(const d of ITEMS){if(!d||d.isBlock||d.armor===undefined||d.hidden||d.id>=MOD_ITEM0||d.goldElytra||d.elytra||!d.mat||(d.stack||1)>1)continue;const k=d.godArmor?'god':d.mat;if(!sets.has(k))sets.set(k,[]);sets.get(k).push(d.id)}
   const order=['leather','chainmail','gold','iron','diamond','netherite','obsidian'];const out=[...sets.entries()].filter(e=>e[1].length>=2&&e[0]!=='god').sort((a,b)=>{const ia=order.indexOf(a[0]),ib=order.indexOf(b[0]);return (ia<0?50:ia)-(ib<0?50:ib)});
@@ -3956,12 +3973,12 @@ function grokBuildVault(s){const w=world;if(!s||!w)return;let best=null;
   set(0,y0,5,DOOR);set(0,y0+1,5,DOOR);set(0,y0+1,6,READER);set(0,y0+1,4,READER);const P=(u,y,v)=>{const q=at(u,v);return [q[0],y,q[1]]};
   for(const [u,v] of [[1,1],[1,9],[9,1],[9,9]])for(let y=y0;y<=y0+4;y++)set(u,y,v,gold);
   set(5,y0,5,dia);
-  const chest=(u,v,dir,label,ids)=>{const p=at(u,v);w.setBlock(p[0],y0,p[1],39,face(dir[0],dir[1]),{silent:true});const be=w.getBlockEntity(p[0],y0,p[1],()=>({items:new Array(27).fill(null)}));if(be)grokFillChest(be,label,ids)};
+  const chest=(u,v,dir,label,ids,ench)=>{const p=at(u,v);w.setBlock(p[0],y0,p[1],39,face(dir[0],dir[1]),{silent:true});const be=w.getBlockEntity(p[0],y0,p[1],()=>({items:new Array(27).fill(null)}));if(be)grokFillChest(be,label,ids,ench)};
   const back=[-U[0],-U[1]],fromL=[V[0],V[1]],fromR=[-V[0],-V[1]];
   const sets=grokArmorSets();const slots=[5,3,7,2,8,4,6].slice(0,sets.length).sort((a,b)=>a-b);
-  sets.forEach((st,i)=>{let ids=st.ids.slice();if(st.k==='god'){for(const d of ITEMS)if(d&&d.god&&!d.godArmor&&d.id!==GROK_CARD)ids.push(d.id)}ids=ids.concat(ids);chest(9,slots[i],back,st.label,ids)}); // one chest per armor set, all along the back wall
+  sets.forEach((st,i)=>{let ids=st.ids.slice();if(st.k==='god'){for(const d of ITEMS)if(d&&d.god&&!d.godArmor&&d.id!==GROK_CARD)ids.push(d.id)}ids=ids.concat(ids);chest(9,slots[i],back,st.label,ids,true)}); // one chest per armor set, all along the back wall
   const sp=[[2,1,fromL],[4,1,fromL],[6,1,fromL],[8,1,fromL],[2,9,fromR],[4,9,fromR],[6,9,fromR],[8,9,fromR]];
-  GROK_SUPPLY.forEach((c,i)=>{if(sp[i])chest(sp[i][0],sp[i][1],sp[i][2],c[0],c[1].map(n=>I[n]))});
+  GROK_SUPPLY.forEach((c,i)=>{if(sp[i])chest(sp[i][0],sp[i][1],sp[i][2],c[0],c[1].map(n=>I[n]),c[0]==='Netherite Tools')});
   const door=at(-1,5);game.grok.vault={doorBlocks:[P(0,y0,5),P(0,y0+1,5)],readers:[P(0,y0+1,6),P(0,y0+1,4)],door:[door[0],y0,door[1]],in:(()=>{const q=at(2,5);return [q[0]+0.5,y0,q[1]+0.5]})(),y:y0,x0,z0,r,sets:sets.map(s=>s.label)}}
 function grokOpenVault(){let n=0;const g=game.grok,v=g&&g.vault;if(!v)return 0;
   for(const [x,y,z] of v.doorBlocks){if(world.getBlock(x,y,z)){world.setBlock(x,y,z,0,0,{silent:true,noDrop:true});spawnParticles('happy',x+0.5,y+0.5,z+0.5,6);n++}}
