@@ -3042,13 +3042,20 @@ function renderFrame(dt){
   const sc=skyColors(world.time/24000);if(world.lava){sc.day=0.55;sc.sky=[0.85,0.36,0.10]}else if(world.modDim){const md=MODDIM[world.modDim];if(!md.day)sc.day=0;sc.sky=md.day?sc.sky.map((v,i)=>v*0.3+md.sky[i]*0.7*Math.max(0.25,sc.day)):md.sky}R.day=(world.nether||world.end)?0:sc.day;{let hl=0;for(const st of [player.inv[player.sel],player.off[0]]){if(!st)continue;const d=BLOCKS[st.id];if(d&&d.light>hl)hl=d.light}R.hand=hl&&!player.dead?[player.x,player.y+1.2,player.z,hl/15*0.95]:[0,0,0,0]}R.gamma=opts.brightness/100;R.ambient=world.modDim&&MODDIM[world.modDim].amb?MODDIM[world.modDim].amb+0.08*R.gamma:world.lava?0.42+0.08*R.gamma:world.end?0.32+0.08*R.gamma:world.nether?0.88+0.10*R.gamma:0.015+0.06*R.gamma;if((game.mods&&game.mods.nightvision)||(player&&player.effects&&player.effects.night_vision>0))R.ambient=Math.max(R.ambient,0.82);
   const headBlock=world.getBlock(floor(R.vch?ex:p.x),floor(eyeY),floor(R.vch?ez:p.z));const underwater=headBlock===8,inLava=headBlock===9;
   const rd=chunkRange()*16;
-  if(underwater){R.fogColor=[0.05*sc.day+0.01,0.15*sc.day+0.02,0.5*sc.day+0.05];R.fogStart=2;R.fogEnd=18}else if(inLava){R.fogColor=[0.9,0.35,0.05];R.fogStart=0;R.fogEnd=2}else if(headBlock===185){R.fogColor=[0.74,0.6,0.36];R.fogStart=0;R.fogEnd=1.8}else if(world.lava){R.fogColor=[0.80,0.32,0.08];R.fogStart=rd*0.45;R.fogEnd=rd*0.95}else if(world.modDim){const md=MODDIM[world.modDim];R.fogColor=md.day?sc.sky:md.fog;R.fogStart=rd*0.6;R.fogEnd=rd*1.02}else if(world.nether){R.fogColor=[0.74,0.38,0.22];R.fogStart=rd*0.90;R.fogEnd=rd*1.40} // bright Nether: light fiery haze far awayelse if(world.end){R.fogColor=[0.05,0.03,0.08];R.fogStart=rd*0.5;R.fogEnd=rd*1.1}else{R.fogColor=sc.sky;R.fogStart=rd*0.55;R.fogEnd=rd*0.98}
+  if(underwater){R.fogColor=[0.05*sc.day+0.01,0.15*sc.day+0.02,0.5*sc.day+0.05];R.fogStart=2;R.fogEnd=18}else if(inLava){R.fogColor=[0.9,0.35,0.05];R.fogStart=0;R.fogEnd=2}else if(headBlock===185){R.fogColor=[0.74,0.6,0.36];R.fogStart=0;R.fogEnd=1.8}else if(world.lava){R.fogColor=[0.80,0.32,0.08];R.fogStart=rd*0.45;R.fogEnd=rd*0.95}else if(world.modDim){const md=MODDIM[world.modDim];R.fogColor=md.day?sc.sky:md.fog;R.fogStart=rd*0.6;R.fogEnd=rd*1.02}else if(world.nether){R.fogColor=[0.74,0.38,0.22];R.fogStart=rd*0.90;R.fogEnd=rd*1.40} // bright Nether: the fiery haze stays far away
+  else if(world.end){R.fogColor=[0.05,0.03,0.08];R.fogStart=rd*0.5;R.fogEnd=rd*1.1}else{R.fogColor=sc.sky;R.fogStart=rd*0.55;R.fogEnd=rd*0.98}
   // underground darkening of fog
   if(!underwater&&!inLava&&!world.nether&&headBlock!==185){const sk=world.getSky(floor(R.vch?ex:p.x),floor(eyeY),floor(R.vch?ez:p.z));const f=clamp(sk/15,0,1);const m=0.15+0.85*f;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m]}
   if(game.wx&&world.dimKey==='over'&&!underwater&&!inLava){const I=game.wx.I;if(I>0.01){const g=Math.max(sc.day,0.12);const st=[0.24*g,0.26*g,0.3*g];R.fogColor=[lerp(R.fogColor[0],st[0],I*0.85),lerp(R.fogColor[1],st[1],I*0.85),lerp(R.fogColor[2],st[2],I*0.85)];R.fogStart*=1-0.5*I;R.fogEnd*=1-0.45*I;R.day*=1-0.55*I}
     const f=game.wx.flash;if(f>0){R.fogColor=[lerp(R.fogColor[0],1,f*0.9),lerp(R.fogColor[1],1,f*0.9),lerp(R.fogColor[2],1,f*0.9)];R.day=Math.min(1,R.day+f);R.ambient+=f*0.6}}
-  if(game.climate&&world.dimKey==='over'&&!underwater&&!inLava){const C=game.climate,k=Math.max(C.cloud*0.85,C.I*0.95);if(k>0.02){const g=Math.max(sc.day,0.16);const st=[0.42*g,0.46*g,0.52*g];R.fogColor=[lerp(R.fogColor[0],st[0],k*0.75),lerp(R.fogColor[1],st[1],k*0.75),lerp(R.fogColor[2],st[2],k*0.75)];R.fogStart*=1-0.35*C.I;R.fogEnd*=1-0.28*C.I;R.day*=1-0.4*C.I}
-    const f=C.flash||0;if(f>0){R.fogColor=[lerp(R.fogColor[0],1,f*0.85),lerp(R.fogColor[1],1,f*0.85),lerp(R.fogColor[2],1,f*0.85)];R.day=Math.min(1,R.day+f*0.8);R.ambient+=f*0.45}}
+  if(game.climate&&world.dimKey==='over'&&!underwater&&!inLava){const C=game.climate;const wxI=(game.wx&&game.wx.I)||0,hzK=(game.hz&&game.hz.fog)||0,lifeOnWx=!!(game.lifeWx&&(game.lifeWx.rain||game.lifeWx.storm||game.lifeWx.sand));
+    if(wxI<0.08&&hzK<0.08&&!lifeOnWx&&(C.I>0.01||C.cloud>0.01)){const thunder=C.state==='thunder'?1:0,I=C.I,night=1-clamp(sc.day,0,1);
+      const farCut=I*(thunder?0.18:0.12);R.fogEnd*=1-farCut;R.fogStart*=1-I*0.06;if(R.fogStart>R.fogEnd*0.85)R.fogStart=R.fogEnd*0.85;
+      R.day*=1-I*(thunder?0.14:0.08);
+      const tint=(0.14+thunder*0.08)*Math.max(I,C.cloud*0.6)*(1-night*0.72);
+      const g=Math.max(sc.day,0.55);const st=thunder?[0.50*g,0.54*g,0.62*g]:[0.62*g,0.70*g,0.82*g];
+      R.fogColor=[lerp(R.fogColor[0],st[0],tint),lerp(R.fogColor[1],st[1],tint),lerp(R.fogColor[2],st[2],tint)]}
+    const f=C.flash||0;if(f>0){R.fogColor=[lerp(R.fogColor[0],1,f*0.55),lerp(R.fogColor[1],1,f*0.55),lerp(R.fogColor[2],1,f*0.55)];R.day=Math.min(1,R.day+f*0.45);R.ambient+=f*0.2}}
   if(game.hz&&game.hz.fog>0.01&&world.dimKey==='over'&&!underwater&&!inLava)hzFog(sc);
   if(game.wardenNear>0&&!underwater&&!inLava){const k=game.wardenNear*(0.75+0.25*Math.sin(game.time*2.5));R.ambient*=1-0.75*k;R.fogStart*=1-0.7*k;R.fogEnd*=1-0.6*k;R.day*=1-0.6*k;const m=1-0.75*k;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m];game.wardenNear=Math.max(0,game.wardenNear-0.02)}
   if(typeof gfxFogTint==='function')gfxFogTint(sc,underwater,inLava);
@@ -3073,7 +3080,7 @@ function renderFrame(dt){
   if(vehChaseOn()||(game.cam&&!(player.riding&&player.riding.def&&player.riding.def.vehicle)))renderAvatar(EB,EBI,dt);
   renderParticles(EB);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-  EB.draw(R.progE,R.atlasTex,{});gl.disable(gl.CULL_FACE);EBI.draw(R.progE,R.itemTex,{});gl.enable(gl.CULL_FACE);
+  EB.draw(R.progE,R.atlasTex,{});if(renderParticles.n&&RAINB)RAINB.draw(R.progE,R.atlasTex,{color:[1,1,1,0.32]});gl.disable(gl.CULL_FACE);EBI.draw(R.progE,R.itemTex,{});gl.enable(gl.CULL_FACE);
   // ---- transparent chunks ----
   gl.useProgram(pc.p);gl.bindTexture(gl.TEXTURE_2D,R.atlasTex);setCommonUniforms(pc,{});gl.depthMask(true);
   for(let k=vis.length-1;k>=0;k--){const c=vis[k][1];const m=c.mesh.t;if(!chunkMeshLive(m))continue;gl.uniform3f(pc.u.uOffset,c.cx*16,0,c.cz*16);drawChunkMesh(gl,m)}
@@ -3524,7 +3531,8 @@ function spawnParticles(type,x,y,z,n,extra){
       case 'breath':p.tile=TEX.smoke;p.col=[0.72,0.28,0.95];p.grav=0;p.life=0.7+Math.random()*0.6;p.size=0.22+Math.random()*0.2;p.fade=true;p.bright=1;if(extra&&extra.dir){p.vx=extra.dir[0]+(Math.random()-0.5)*2.5;p.vy=extra.dir[1]+(Math.random()-0.5)*2.5;p.vz=extra.dir[2]+(Math.random()-0.5)*2.5}else{p.vx*=0.35;p.vz*=0.35;p.vy=0.15+Math.random()*0.45}break;
       case 'portal':p.col=[0.7,0.3,1];p.grav=-1;p.life=1;p.size=0.08;p.vx*=0.5;p.vz*=0.5;p.vy=(Math.random()-0.5)*2;p.bright=1;p.fade=true;break;
       case 'happy':p.col=[0.6,1,0.4];p.grav=-1;p.life=1;p.size=0.1;p.vy=0.5;p.bright=1;break;
-      case 'rain':{const g=extra?extra.gust:0;p.weather=true;p.col=[0.55,0.65,0.85];p.grav=0;p.vx=1.6+g*6;p.vz=0.4+g*3;p.vy=-19;p.life=0.7;p.size=0.035;p.bright=0.4;if(extra&&extra.snow){p.snow=1;p.col=[1,1,1];p.vy=-4-Math.random()*2;p.vx=0.5+g*3;p.size=0.09;p.life=2.6;p.bright=0.9}break}
+      case 'rain':{const g=extra?extra.gust:0;p.weather=true;p.col=[0.55,0.65,0.85];p.grav=0;p.vx=1.6+g*6;p.vz=0.4+g*3;p.vy=-19;p.life=0.7;p.size=0.035;p.bright=0.4;if(extra&&extra.snow){p.snow=1;p.col=[1,1,1];p.vy=-4-Math.random()*2;p.vx=0.5+g*3;p.size=0.09;p.life=2.6;p.bright=0.9}
+        if(extra&&extra.climate){p.thin=true;p.fade=true;p.streak=!p.snow;if(p.snow){p.size=0.04;p.life=1.3;p.bright=0.25;p.col=[0.9,0.93,0.97]}else{p.size=0.05;p.life=0.42;p.bright=0.12;p.col=[0.7,0.78,0.9]}}break}
       case 'blizz':{const e=extra||{wx:8,wz:0};p.snow=1;p.weather=true;p.col=[0.97,0.98,1];p.grav=0;p.vx=e.wx*(0.8+Math.random()*0.4);p.vz=e.wz*(0.8+Math.random()*0.4);p.vy=-1-Math.random()*2.5;p.size=0.04+Math.random()*0.035;p.life=1.4+Math.random();p.bright=0.95;break}
       case 'sandp':{const e=extra||{wx:12,wz:0};p.weather=true;p.col=[0.82,0.66,0.4];p.grav=0;p.vx=e.wx*(0.8+Math.random()*0.4);p.vz=e.wz*(0.8+Math.random()*0.4);p.vy=(Math.random()-0.5)*1.2;p.size=0.035+Math.random()*0.035;p.life=1+Math.random()*0.6;p.bright=0.4;break}
       case 'geyser':{p.col=[0.72,0.87,1];p.grav=14;p.vx=(Math.random()-0.5)*1.2;p.vz=(Math.random()-0.5)*1.2;p.vy=extra?extra.v:12;p.life=1.3;p.size=0.07+Math.random()*0.05;p.bright=0.6;break}
@@ -3572,10 +3580,13 @@ function wtBeaconGlow(){
   WTB.draw(R.progE,R.atlasTex,{noLight:1,fogStart:1e6,fogEnd:2e6});
   gl.depthMask(true);gl.enable(gl.CULL_FACE);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
 }
-function renderParticles(EB){const v=R.view;const rx=v[0],ry=v[4],rz=v[8],ux=v[1],uy=v[5],uz=v[9];
+let RAINB=null;
+function renderParticles(EB){const v=R.view;const rx=v[0],ry=v[4],rz=v[8],ux=v[1],uy=v[5],uz=v[9];if(!RAINB)RAINB=new EBatch();RAINB.clear();let thin=0;
   for(const p of particles){const s=p.size;const l=lightAt(p.x,p.y,p.z);const a=p.fade?1-p.age/p.life:1;const c=[p.col[0]*a+(1-a)*R.fogColor[0],p.col[1]*a+(1-a)*R.fogColor[1],p.col[2]*a+(1-a)*R.fogColor[2]];
-    const P=[[p.x-rx*s-ux*s,p.y-ry*s-uy*s,p.z-rz*s-uz*s],[p.x+rx*s-ux*s,p.y+ry*s-uy*s,p.z+rz*s-uz*s],[p.x+rx*s+ux*s,p.y+ry*s+uy*s,p.z+rz*s+uz*s],[p.x-rx*s+ux*s,p.y-ry*s+uy*s,p.z-rz*s+uz*s]];
-    EB.quad(P,tileUVs(p.tile,p.u0,p.v0,p.u0+p.us,p.v0+p.us),[Math.max(l[0],p.bright),Math.max(l[1],p.bright),1],c)}}
+    const w=p.streak?s*0.22:s,h=p.streak?s*2.4:s;
+    const P=[[p.x-rx*w-ux*h,p.y-ry*w-uy*h,p.z-rz*w-uz*h],[p.x+rx*w-ux*h,p.y+ry*w-uy*h,p.z+rz*w-uz*h],[p.x+rx*w+ux*h,p.y+ry*w+uy*h,p.z+rz*w+uz*h],[p.x-rx*w+ux*h,p.y-ry*w+uy*h,p.z-rz*w+uz*h]];
+    const dest=p.thin?(thin++,RAINB):EB;dest.quad(P,tileUVs(p.tile,p.u0,p.v0,p.u0+p.us,p.v0+p.us),[Math.max(l[0],p.bright),Math.max(l[1],p.bright),1],c)}
+  renderParticles.n=thin}
 /* ===================== VILLAGER TRADES ===================== */
 const E=266; // emerald
 const PROFS={
@@ -12773,7 +12784,7 @@ function tickClimate(dt){if(!world||game.state!=='playing')return;const C=climat
   C.t-=dt;if(C.t<=0){C.state=climateNext(C.state);C.t=climateDur(C.state);if(C.state==='rain')showMessage(coldAt(p.x,p.z)?'Clouds thicken and snow begins to fall.':'Rain starts to fall.');if(C.state==='thunder'){showMessage('Thunder rolls across the sky.');playSound('thunder',0.6,0.8)}if(C.state==='clear')showMessage('The sky clears.')}
   const rain=C.state==='rain'||C.state==='thunder',cloud=C.state!=='clear';
   C.I+=( (rain?1:0)-C.I)*Math.min(1,dt*0.22);C.cloud+=((cloud?1:0)-C.cloud)*Math.min(1,dt*0.18);C.snow=coldAt(p.x,p.z);
-  if(C.I>0.08){const n=floor(28*C.I);for(let i=0;i<n;i++){const x=p.x+(Math.random()-0.5)*24,z=p.z+(Math.random()-0.5)*24,sy=floor(p.y)+6+floor(Math.random()*6);if(C.snow||coldAt(x,z)){if(snowInside(x,sy,z))continue;spawnParticles('rain',x,sy+Math.random(),z,1,{snow:true})}else{if(snowInside(x,sy,z)||world.getSky(floor(x),sy,floor(z))<15)continue;spawnParticles('rain',x,sy+Math.random(),z,1)}}
+  if(C.I>0.08){const n=floor(10*C.I);for(let i=0;i<n;i++){const x=p.x+(Math.random()-0.5)*24,z=p.z+(Math.random()-0.5)*24,sy=floor(p.y)+6+floor(Math.random()*6);if(C.snow||coldAt(x,z)){if(snowInside(x,sy,z))continue;spawnParticles('rain',x,sy+Math.random(),z,1,{climate:true,snow:true})}else{if(snowInside(x,sy,z)||world.getSky(floor(x),sy,floor(z))<15)continue;spawnParticles('rain',x,sy+Math.random(),z,1,{climate:true})}}
     if(C.state==='thunder'){C.lt-=dt;if(C.lt<=0){C.lt=4+Math.random()*8;climateFlash(p.x+(Math.random()-0.5)*48,p.z+(Math.random()-0.5)*48)}}}
 }
 function tickWeather(dt){const W=game.wx;const p=player;if(W.flash>0)W.flash=Math.max(0,W.flash-dt*9);
