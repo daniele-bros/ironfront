@@ -8623,7 +8623,17 @@ function enchModeGrant(){const st=heldStack();if(!st){showEnchToast('Hold an ite
   showEnchToast(stackName(st)+' received '+enchName(k,lv)+'!');playSound('enchant');if(player)spawnParticles('happy',player.x,player.y+1,player.z,8)}
 /* ===================== AUDIO (synthesized) ===================== */
 const AU={ctx:null,master:null,music:null,musicT:20};
-function initAudio(){if(AU.ctx)return;try{AU.ctx=new (window.AudioContext||window.webkitAudioContext)();AU.master=AU.ctx.createGain();AU.master.connect(AU.ctx.destination);AU.music=AU.ctx.createGain();AU.music.connect(AU.ctx.destination);setVolume()}catch(e){}}
+// Real horse calls. Whinny: Hü, public domain, https://commons.wikimedia.org/wiki/File:Wiehern.ogg
+// Snort: Denis Chardonnet, CC0 1.0, https://bigsoundbank.com/breath-of-a-horse-2-s0286.html
+const HORSE_CLIP={
+  url:{whinny:'assets/sounds/horse-whinny.mp3',snort:'assets/sounds/horse-snort.mp3'},
+  buf:{},el:{},primed:false,loading:false
+};
+function horseElements(){if(HORSE_CLIP.el.whinny)return;['whinny','snort'].forEach(k=>{const el=new Audio(HORSE_CLIP.url[k]);el.preload='auto';HORSE_CLIP.el[k]=el})}
+function loadHorseClips(){horseElements();if(!AU.ctx||HORSE_CLIP.loading)return;HORSE_CLIP.loading=true;['whinny','snort'].forEach(k=>{fetch(HORSE_CLIP.url[k]).then(r=>r.arrayBuffer()).then(b=>AU.ctx.decodeAudioData(b)).then(buf=>{HORSE_CLIP.buf[k]=buf}).catch(()=>{})})}
+function primeHorseElements(){horseElements();if(HORSE_CLIP.primed)return;HORSE_CLIP.primed=true;['whinny','snort'].forEach(k=>{const el=HORSE_CLIP.el[k];el.volume=0;const p=el.play();const done=()=>{try{el.pause();el.currentTime=0}catch(e){}el.volume=1};if(p&&p.then)p.then(done).catch(done);else done()})}
+function playHorseFile(kind,vol){const buf=HORSE_CLIP.buf[kind];if(AU.ctx&&buf){try{const src=AU.ctx.createBufferSource();src.buffer=buf;const g=AU.ctx.createGain();g.gain.value=Math.max(0.001,vol);src.connect(g);g.connect(AU.master);src.start();return true}catch(e){}}const el=HORSE_CLIP.el[kind];if(!el||opts.volume===0)return false;try{el.pause();el.currentTime=0;el.volume=Math.max(0,Math.min(1,(opts.volume/100)*vol));const p=el.play();if(p&&p.catch)p.catch(()=>{});return true}catch(e){return false}}
+function initAudio(){try{if(!AU.ctx){AU.ctx=new (window.AudioContext||window.webkitAudioContext)();AU.master=AU.ctx.createGain();AU.master.connect(AU.ctx.destination);AU.music=AU.ctx.createGain();AU.music.connect(AU.ctx.destination);setVolume()}else if(AU.ctx.state==='suspended'){const r=AU.ctx.resume();if(r&&r.catch)r.catch(()=>{})}loadHorseClips();primeHorseElements()}catch(e){}}
 function setVolume(){if(!AU.ctx)return;AU.master.gain.value=opts.volume/100;AU.music.gain.value=opts.music/100*0.35}
 function noiseBuf(len){const c=AU.ctx;const b=c.createBuffer(1,c.sampleRate*len,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
 function mobAmbient(m,dt,dist3){if(!m||!m.def||!m.def.sound||m.def.sound==='none')return;m.soundT-=dt;if(m.soundT>0)return;const calm=!!(m.def.animal||m.def.passive);m.soundT=calm?16+Math.random()*32:10+Math.random()*18;if(!(dist3<14)||m.type==='creeper')return;if(game.time-(game.lastAmbient||0)<=(calm?7:3.5))return;game.lastAmbient=game.time;playSoundAt(m.def.sound,m.x,m.y,m.z,m.baby?1.35:1,calm?0.36:0.62)}
@@ -8774,10 +8784,10 @@ function playSound(name,vol=1,pitch=1){
     case 'wither_shoot':noise(0.3,'highpass',1200);tone('square',300,120,0.3);env(0.005,0.5,0.3);break;
     case 'enderman_tp':tone('sine',300,1400,0.3);tone('triangle',150,900,0.3);env(0.005,0.3,0.3);break;
     case 'horse':{
-      // whinny: a bright pulse that climbs, then falls, about fifteen "ha"s a second
-      call(0,'sawtooth',[[0,340],[0.18,620],[0.36,760],[0.78,400,'exp'],[1.08,240,'exp']],1.16,0.58,{type:'lowpass',q:0.7,attack:0.04,mid:0.88,midAt:0.78,sweep:[[0,1800],[0.32,3000],[1.08,1400]],trem:14.5,bias:0.42,depth:0.28,air:0.07,airFreq:1500});
-      // soft snort: two quiet breaths just after the whinny, much softer than the voice
-      puff(1.18,0.09,460,0.4,1.15);puff(1.29,0.12,300,0.35,0.95);return}
+      loadHorseClips();
+      if(playHorseFile('whinny',vol*0.85)){const wait=(HORSE_CLIP.buf.whinny?Math.min(1.4,Math.max(0.8,HORSE_CLIP.buf.whinny.duration-0.12)):1.35)*1000;setTimeout(()=>{if(opts.volume!==0)playHorseFile('snort',vol*0.4)},wait)}
+      return}
+    case 'horse_snort':loadHorseClips();playHorseFile('snort',vol*0.45);return
     case 'horse_gallop':noise(0.08,'lowpass',300);env(0.005,0.4,0.08);break;
     case 'wolf':puff(0,0.22,620,0.55,0.3);call(0,'sawtooth',[[0,460],[0.1,240,'exp'],[0.2,155,'exp']],0.24,0.36,{type:'lowpass',freq:1500,q:0.7,attack:0.012,mid:0.6,midAt:0.1});return;
     case 'wolf_growl':call(0,'sawtooth',[[0,96],[0.45,84],[0.85,74,'exp']],0.92,0.32,{type:'lowpass',freq:480,q:0.7,attack:0.08,mid:0.85,midAt:0.45,trem:6.5,bias:0.58,depth:0.24,air:0.4,airFreq:220});return;
