@@ -2141,6 +2141,38 @@ ARMOR.god={helmet:5,chestplate:10,leggings:8,boots:5,dur:[0,0,0,0],color:[44,40,
   defItem(681,'god_trident',{label:'God Trident',icon:'trident',mat:'netherite',stack:1,tool:'trident',dmg:18,atkSpd:1.1,god:true,godTrident:true,iconPal:['trident',{l:GOD_BRIGHT,b:GOD_GOLD,h:GOD_DARK,g:GOD_DEEP}]});
   defItem(684,'god_bow',{label:'God Bow',icon:'bow',stack:1,tool:'bow',god:true,godBow:true,iconPal:[godTpl(TPL.bow,'s','s','D'),{s:GOD_GOLD,w:GOD_BRIGHT,D:GOD_DARK}]})}
 WPN_FP[681]=WPN_FP[468]; // the God Trident uses the trident's hand model and grip
+// ---- godPickaxeV1: God Pickaxe (id 691). Breaks any block instantly except bedrock. Each break takes a 5x5x5 cube (125 blocks) that starts at the broken block and goes forward, away from you; sneak to mine just one block.
+// Auto-smelts iron and gold ore into ingots. Never breaks and has the God glint (god:true). While it clears the cube, the drops of every block are collected and spawned as a few merged stacks, so 125 blocks do not make 125 dropped items.
+defItem(691,'god_pickaxe',{label:'God Pickaxe',icon:'pickaxe',mat:'netherite',stack:1,tool:'pickaxe',tier:4,speed:100,dmg:8,atkSpd:1.2,god:true,godPick:true,iconPal:[godTpl(TPL.pickaxe,'b','l','L'),{b:GOD_DARK,l:GOD_GOLD,L:GOD_BRIGHT,h:[70,56,40],g:GOD_DEEP}]});
+var godPickBag=null; // {items:Map, xp} while the God Pickaxe is clearing its cube
+function godPickOn(){const st=heldStack();return !!(st&&ITEMS[st.id]&&ITEMS[st.id].godPick)}
+function godPickNever(id){return id===7||!!(BLOCKS[id]&&BLOCKS[id].hard<0)} // bedrock, and the unbreakable portals / end portal frame
+function godPickSmelt(id,drops){if(id!==12&&id!==13)return drops;return drops.map(d=>d[0]===261||d[0]===12?[262,d[1]]:d[0]===259||d[0]===13?[260,d[1]]:d)} // gold ore -> gold ingot, iron ore -> iron ingot
+function godPickAdd(st){const B=godPickBag;if(st.dur||st.ench||st.items){B.special.push(st);return}const max=(ITEMS[st.id]&&ITEMS[st.id].stack)||64;let cur=B.items.get(st.id);if(!cur){cur=[];B.items.set(st.id,cur)}
+  let left=st.count;for(const c of cur){if(left<=0)break;const room=max-c.count;if(room>0){const k=Math.min(room,left);c.count+=k;left-=k}}
+  while(left>0){const k=Math.min(max,left);cur.push({id:st.id,count:k});left-=k}}
+function godPickFlush(x,y,z){const B=godPickBag;godPickBag=null;if(!B)return;const out=B.special.slice();for(const arr of B.items.values())out.push(...arr);
+  for(const st of out)spawnItem(x+0.5,y+0.5,z+0.5,st,[(Math.random()-0.5)*1.5,1.5+Math.random(),(Math.random()-0.5)*1.5],0.8);
+  if(B.xp>0)spawnXP(x+0.5,y+0.5,z+0.5,B.xp)}
+function godPickCube(x,y,z,face,noDrop){ // the 5x5 cube across the face you hit, then 5 blocks deep going forward into the block
+  const f=FACE_DIR[face]||[0,1,0],n=[-f[0],-f[1],-f[2]];
+  const ax=n[0]?[0,1,0]:[1,0,0],ay=n[1]?[0,0,1]:[0,1,0]; // two directions across the face
+  let broke=0;if(godPickBag)godPickBag.quiet=true;
+  for(let d=0;d<5;d++)for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){
+    if(d===0&&a===0&&b===0)continue; // the block you hit is already broken
+    const nx=x+n[0]*d+ax[0]*a+ay[0]*b,ny=y+n[1]*d+ax[1]*a+ay[1]*b,nz=z+n[2]*d+ax[2]*a+ay[2]*b;
+    if(ny<0||ny>=CH)continue;const id=world.getBlock(nx,ny,nz);if(!id||godPickNever(id))continue;
+    if(breakBlock(nx,ny,nz,true,noDrop))broke++}
+  return broke}
+function godPickBreak(x,y,z,face,noDrop){ // player break with the God Pickaxe in hand
+  const id=world.getBlock(x,y,z);
+  if(godPickNever(id)){if(id===7)showMessage('The God Pickaxe cannot break bedrock');return false}
+  const cube=!player.sneaking;
+  if(cube)godPickBag={items:new Map(),xp:0,special:[]};
+  let ok=false;
+  try{ok=breakBlock(x,y,z,true,noDrop);if(ok&&cube)godPickCube(x,y,z,face,noDrop)}
+  finally{if(cube)godPickFlush(x,y,z)}
+  return ok}
 // God Trident melee lightning (godModV1), wrapped around the melee-hit hook so this file merges cleanly with main's Channeling change
 {const godMeleeBase=enchOnMeleeHit;enchOnMeleeHit=function(st,e,hit){if(st&&ITEMS[st.id]&&ITEMS[st.id].godTrident&&e)godStrike(e.x,e.z);return godMeleeBase(st,e,hit)}}
 // ---- godHeartsElytraV1: God armour power choice (50 Hearts or Invincible) and the Gold Elytra (id 689) ----
@@ -2704,7 +2736,7 @@ World.prototype.placeDimTree=(function(){
       for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){if(rng()<0.5)continue;put(x+dx,y+h-3,z+dz,t.log,true);leaf(x+dx*2,y+h-3,z+dz*2);leaf(x+dx,y+h-2,z+dz)}return true}
     // Magma Tree: a blackstone trunk with glowing orange magma leaves in a round crown
     const h=4+floor(rng()*3);
-    for(let i=0;i<h;i++)put(x,y+i,z,t.log,false);
+    for(let i=0;i<h;i++)put(x,y+i,z,t.log,i>0); // dimOnlyModsV1: only the bottom log may replace the ground; the rest never overwrite ruins, shrines or builds
     for(let dy=-2;dy<=0;dy++){const r=dy===0?1:2;for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(abs(dx)===r&&abs(dz)===r&&(r===2||rng()<0.5))continue;if(dx===0&&dz===0&&dy<0)continue;leaf(x+dx,y+h+dy,z+dz)}}
     leaf(x,y+h+1,z);return true};
 })();
@@ -3401,7 +3433,7 @@ class ItemEntity extends Entity{
       const P=[tf(-sz/2,sz/2,0),tf(sz/2,sz/2,0),tf(sz/2,-sz/2,0),tf(-sz/2,-sz/2,0)];EBI.quad(P,uv,[l[0],l[1],1],[1,1,1]);EBI.quad([P[3],P[2],P[1],P[0]],[uv[3],uv[2],uv[1],uv[0]],[l[0],l[1],1],[1,1,1])}}
   }
 }
-function spawnItem(x,y,z,stack,vel,delay,opt){if(!stack||stack.count<=0)return;const e=new ItemEntity(x,y,z,{id:stack.id,count:stack.count,dur:stack.dur,ench:stack.ench,items:stack.items},delay);if(vel){e.vx=vel[0];e.vy=vel[1];e.vz=vel[2]}else{e.vx=(Math.random()-0.5)*2;e.vy=2+Math.random()*2;e.vz=(Math.random()-0.5)*2}entities.push(e);
+function spawnItem(x,y,z,stack,vel,delay,opt){if(!stack||stack.count<=0)return;if(godPickBag){godPickAdd(stack);return} /* godPickaxeV1: collect the cube's drops, spawned as merged stacks afterwards */const e=new ItemEntity(x,y,z,{id:stack.id,count:stack.count,dur:stack.dur,ench:stack.ench,items:stack.items},delay);if(vel){e.vx=vel[0];e.vy=vel[1];e.vz=vel[2]}else{e.vx=(Math.random()-0.5)*2;e.vy=2+Math.random()*2;e.vz=(Math.random()-0.5)*2}entities.push(e);
   // multiplayer: everyone sees the same dropped items (mob loot stays local because mobs are)
   if(opt&&opt.nid)e.nid=opt.nid;else if(MP.active&&!(opt&&opt.local)&&!(ITEMS[e.stack.id]&&ITEMS[e.stack.id].custom)){e.nid=MP.myId+':'+(++MP.nidN);mpSend({t:'i',nid:e.nid,x:e.x,y:e.y,z:e.z,vx:e.vx,vy:e.vy,vz:e.vz,s:e.stack,d:e.pickupDelay,dim:world.dimKey})}
   return e}
@@ -3414,7 +3446,7 @@ class XPOrb extends Entity{constructor(x,y,z,v){super(x,y,z);this.w=0.3;this.h=0
   render(EB){const l=lightAt(this.x,this.y,this.z);const t=game.time*4+this.id;const c=[0.5+0.5*Math.sin(t),1,0.2];const s=0.12+0.03*Math.sin(t*2);
     const v=R.view;const rx=v[0],ry=v[4],rz=v[8],ux=v[1],uy=v[5],uz=v[9];const x=this.x,y=this.y+0.15,z=this.z;
     const P=[[x-rx*s-ux*s,y-ry*s-uy*s,z-rz*s-uz*s],[x+rx*s-ux*s,y+ry*s-uy*s,z+rz*s-uz*s],[x+rx*s+ux*s,y+ry*s+uy*s,z+rz*s+uz*s],[x-rx*s+ux*s,y-ry*s+uy*s,z-rz*s+uz*s]];EB.quad(P,tileUVs(TEX.white,0,0,1,1),[Math.max(l[0],0.6),1,1],c)}}
-function spawnXP(x,y,z,amount){while(amount>0){let v=amount>=37?37:amount>=17?17:amount>=7?7:amount>=3?3:1;amount-=v;entities.push(new XPOrb(x,y,z,v))}}
+function spawnXP(x,y,z,amount){if(godPickBag){godPickBag.xp+=amount;return}while(amount>0){let v=amount>=37?37:amount>=17?17:amount>=7?7:amount>=3?3:1;amount-=v;entities.push(new XPOrb(x,y,z,v))}}
 /* ===================== ARROW ===================== */
 class Arrow extends Entity{constructor(x,y,z,vx,vy,vz,owner,dmg){super(x,y,z);this.w=0.2;this.h=0.2;this.vx=vx;this.vy=vy;this.vz=vz;this.owner=owner;this.dmg=dmg;this.stuck=false;this.stuckT=0;this.crit=dmg>7}
   update(dt){this.age+=dt;if(this.bullet&&(this.stuck||this.age>3)){this.dead=true;return}
@@ -3783,6 +3815,8 @@ const MOBDEF={
   vex:{hp:14,w:0.4,h:0.8,speed:5,dmg:5,flying:true,ghost:true,drops:()=>[],xp:[3,3],sound:'vex',follow:24},
   ember_imp:{hp:16,w:0.5,h:0.8,speed:4.4,dmg:5,flying:true,noBurn:true,fireproof:true,fireHit:true,drops:r=>[[490,r()<0.6?1:0],[391,r()<0.4?1:0]],xp:[5,8],sound:'blaze',follow:28}, // lavaWorldV1: the Lava World fire mobs
   cinder_hound:{hp:28,w:0.9,h:1.0,speed:4.6,dmg:6,noBurn:true,fireproof:true,fireHit:true,drops:r=>[[490,1+floor(r()*2)],[128,r()<0.5?1:0]],xp:[6,9],sound:'wolf',follow:26},
+  obsidian_golem:{hp:60,w:1.3,h:2.6,speed:2.0,dmg:12,noBurn:true,fireproof:true,dmgMul:1,kbMul:0.12,drops:r=>[[31,1+floor(r()*3)]],xp:[12,18],sound:'golem',follow:28}, // lavaRichV1: slow, tanky, hits hard, fire and lava proof, barely knocked back, drops 1-3 obsidian
+  obsidian_mite:{hp:10,w:0.7,h:0.5,speed:5.2,dmg:3,scale:0.55,noBurn:true,fireproof:true,drops:r=>[[31,r()<0.5?1:0]],xp:[3,5],sound:'spider',follow:20}, // lavaRichV1: small, fast obsidian critter
   magma_brute:{hp:80,w:1.2,h:2.4,speed:2.6,dmg:11,noBurn:true,fireproof:true,fireHit:true,drops:r=>[[490,2+floor(r()*3)],[480,1+floor(r()*2)],[31,r()<0.5?1:0]],xp:[15,20],sound:'golem',follow:30},
   cloud_wisp:{hp:14,w:0.5,h:0.8,speed:4.6,dmg:4,flying:true,noBurn:true,drops:r=>[[565,r()<0.6?1:0],[288,r()<0.5?1:0]],xp:[4,6],sound:'vex',follow:24,needMod:'skyislands'}, // modDimsV1: fun-mod dimension mobs
   sky_ray:{hp:22,w:1.2,h:0.7,speed:3.2,dmg:3,flying:true,neutral:true,noBurn:true,drops:r=>[[565,1+floor(r()*2)],[288,1]],xp:[3,5],sound:'vex',follow:20,needMod:'skyislands'},
@@ -3808,17 +3842,17 @@ const MOBDEF={
   jet:{hp:90,w:1.6,h:1.3,speed:0,passive:true,vehicle:'jet',noDespawn:true,noBurn:true,fireproof:true,drops:r=>[[260,6]],xp:[0,0],sound:'none',food:[]},
   bomber:{hp:180,w:3.2,h:2.2,speed:0,passive:true,vehicle:'bomber',noDespawn:true,noBurn:true,fireproof:true,drops:r=>[[260,10],[28,2]],xp:[0,0],sound:'none',food:[]},
 };
-const EGG_COLORS={car:[[215,40,40],[40,40,45]],jet:[[150,158,170],[40,70,120]],bomber:[[108,118,78],[60,60,56]],piglin:[[240,170,170],[250,210,70]],piglin_brute:[[200,130,130],[60,40,40]],ember_imp:[[240,120,30],[60,20,10]],cinder_hound:[[60,30,26],[255,120,30]],magma_brute:[[110,30,15],[255,160,40]],cloud_wisp:[[250,250,255],[150,200,255]],sky_ray:[[90,150,240],[230,240,255]],crystal_crawler:[[190,90,215],[90,230,255]],gem_golem:[[140,128,180],[240,110,240]],gummy_bear:[[255,80,80],[120,230,120]],jelly_blob:[[255,115,190],[255,220,240]],pig:[[240,160,170],[220,100,120]],cow:[[110,70,50],[230,225,220]],sheep:[[235,235,235],[240,180,180]],villager:[[120,90,60],[80,140,80]],chicken:[[240,240,240],[220,60,40]],zombie:[[60,130,60],[110,150,110]],skeleton:[[190,190,190],[90,90,90]],creeper:[[70,170,60],[20,20,20]],spider:[[50,45,45],[200,30,30]],zombified_piglin:[[220,140,140],[80,110,60]],horse:[[150,110,70],[230,220,200]],wolf:[[200,200,195],[210,150,110]],husk:[[150,130,85],[210,190,150]],stray:[[110,130,150],[210,220,230]],cave_spider:[[20,45,75],[180,40,40]],enderman:[[20,20,25],[200,80,255]],slime:[[110,200,90],[170,240,150]],witch:[[60,30,80],[90,170,60]],vindicator:[[130,135,140],[60,60,65]],guardian:[[90,160,150],[240,150,60]],pillager:[[110,110,115],[50,60,55]],evoker:[[70,70,80],[220,180,60]],blaze:[[240,180,40],[255,240,150]],vex:[[200,210,230],[60,90,150]],shulker:[[150,80,160],[210,200,90]]};
+const EGG_COLORS={car:[[215,40,40],[40,40,45]],jet:[[150,158,170],[40,70,120]],bomber:[[108,118,78],[60,60,56]],piglin:[[240,170,170],[250,210,70]],piglin_brute:[[200,130,130],[60,40,40]],ember_imp:[[240,120,30],[60,20,10]],cinder_hound:[[60,30,26],[255,120,30]],magma_brute:[[110,30,15],[255,160,40]],obsidian_golem:[[28,18,40],[150,80,230]],obsidian_mite:[[24,16,34],[140,70,220]],cloud_wisp:[[250,250,255],[150,200,255]],sky_ray:[[90,150,240],[230,240,255]],crystal_crawler:[[190,90,215],[90,230,255]],gem_golem:[[140,128,180],[240,110,240]],gummy_bear:[[255,80,80],[120,230,120]],jelly_blob:[[255,115,190],[255,220,240]],pig:[[240,160,170],[220,100,120]],cow:[[110,70,50],[230,225,220]],sheep:[[235,235,235],[240,180,180]],villager:[[120,90,60],[80,140,80]],chicken:[[240,240,240],[220,60,40]],zombie:[[60,130,60],[110,150,110]],skeleton:[[190,190,190],[90,90,90]],creeper:[[70,170,60],[20,20,20]],spider:[[50,45,45],[200,30,30]],zombified_piglin:[[220,140,140],[80,110,60]],horse:[[150,110,70],[230,220,200]],wolf:[[200,200,195],[210,150,110]],husk:[[150,130,85],[210,190,150]],stray:[[110,130,150],[210,220,230]],cave_spider:[[20,45,75],[180,40,40]],enderman:[[20,20,25],[200,80,255]],slime:[[110,200,90],[170,240,150]],witch:[[60,30,80],[90,170,60]],vindicator:[[130,135,140],[60,60,65]],guardian:[[90,160,150],[240,150,60]],pillager:[[110,110,115],[50,60,55]],evoker:[[70,70,80],[220,180,60]],blaze:[[240,180,40],[255,240,150]],vex:[[200,210,230],[60,90,150]],shulker:[[150,80,160],[210,200,90]]};
 const MOB_TYPES=Object.keys(MOBDEF);
 // Display names. Internal ids stay as they are; only what players read changes.
-const MOB_LABEL={car:'Car',jet:'Fighter Jet',bomber:'B-27 Bomber',piglin:'Piglin',piglin_brute:'Piglin Brute',ember_imp:'Ember Imp',cinder_hound:'Cinder Hound',magma_brute:'Magma Brute',cloud_wisp:'Cloud Wisp',sky_ray:'Sky Ray',crystal_crawler:'Crystal Crawler',gem_golem:'Gem Golem',gummy_bear:'Gummy Bear',jelly_blob:'Jelly Blob',zombie:'Rotter',skeleton:'Bonewalker',creeper:'Hisser',enderman:'Voidwalker',slime:'Ooze',witch:'Hexer',zombified_piglin:'Ashen Hog',pillager:'Raider',vindicator:'Axeman',evoker:'Fang Mage',vex:'Wisp',wither_skeleton:'Ashwalker',blaze:'Ember',guardian:'Deep Sentinel',husk:'Dune Rotter',stray:'Frost Bonewalker',shulker:'Shellguard',warden:'Dreadwarden',breeze:'Gale Sprite',iron_golem:'Iron Man',cave_spider:'Venom Spider',villager:'Villager',dragon:'Void Dragon',wither:'Skullbane'};
+const MOB_LABEL={obsidian_golem:'Obsidian Golem',obsidian_mite:'Obsidian Mite',car:'Car',jet:'Fighter Jet',bomber:'B-27 Bomber',piglin:'Piglin',piglin_brute:'Piglin Brute',ember_imp:'Ember Imp',cinder_hound:'Cinder Hound',magma_brute:'Magma Brute',cloud_wisp:'Cloud Wisp',sky_ray:'Sky Ray',crystal_crawler:'Crystal Crawler',gem_golem:'Gem Golem',gummy_bear:'Gummy Bear',jelly_blob:'Jelly Blob',zombie:'Rotter',skeleton:'Bonewalker',creeper:'Hisser',enderman:'Voidwalker',slime:'Ooze',witch:'Hexer',zombified_piglin:'Ashen Hog',pillager:'Raider',vindicator:'Axeman',evoker:'Fang Mage',vex:'Wisp',wither_skeleton:'Ashwalker',blaze:'Ember',guardian:'Deep Sentinel',husk:'Dune Rotter',stray:'Frost Bonewalker',shulker:'Shellguard',warden:'Dreadwarden',breeze:'Gale Sprite',iron_golem:'Iron Man',cave_spider:'Venom Spider',villager:'Villager',dragon:'Void Dragon',wither:'Skullbane'};
 function mobLabel(t){return MOB_LABEL[t]||label(t)}
 // typed names in commands: accept the display name, the old name, plurals and prefixes
 const MOB_BY_LABEL={};for(const k in MOB_LABEL)MOB_BY_LABEL[MOB_LABEL[k].toLowerCase().replace(/\s+/g,'_')]=k;MOB_BY_LABEL.void_dragon='dragon';MOB_BY_LABEL.skullbane='wither';MOB_BY_LABEL.b_27_bomber='bomber';MOB_BY_LABEL.b27_bomber='bomber';MOB_BY_LABEL.b27='bomber';MOB_BY_LABEL.b_27='bomber';MOB_BY_LABEL.plane='jet';MOB_BY_LABEL.fighter='jet';MOB_BY_LABEL.fighter_jet='jet';
 function mobTypeFromName(n){n=(n||'').toLowerCase().replace(/[\s-]+/g,'_');if(MOBDEF[n])return n;if(MOB_BY_LABEL[n])return MOB_BY_LABEL[n];const b=n.replace(/e?s$/,'');if(MOBDEF[b])return b;if(MOB_BY_LABEL[b])return MOB_BY_LABEL[b];const lk=Object.keys(MOB_BY_LABEL).find(k=>k.startsWith(b));if(lk&&b.length>=3)return MOB_BY_LABEL[lk];return MOB_TYPES.find(k=>k.startsWith(b))||null}
 // lavaWorldV1: spawn egg ids stay fixed when mobs are removed or renamed (null marks a retired egg id); any other mob type gets the next id after the list
 const EGG_ORDER=['pig','cow','sheep','villager','chicken','zombie','skeleton','creeper','spider','piglin_brute','piglin','zombified_piglin','horse','wolf','pillager','wither_skeleton','blaze','evoker','vex','ember_imp',null,null,'cinder_hound',null,'magma_brute','vindicator','guardian','husk','stray','cave_spider','cartoon_cat','iron_golem','warden','breeze','stalker','enderman','slime','witch','shulker','car','jet','bomber'];
-{let extra=EGG_ORDER.length;MOB_TYPES.forEach(t=>{const c=EGG_COLORS[t]||[[200,200,200],[100,100,100]];const EGG_EXTRA={cloud_wisp:568,sky_ray:569,crystal_crawler:570,gem_golem:571,gummy_bear:572,jelly_blob:573}; /* modDimsV1: the fun-mod mobs get fixed free egg ids */let i=EGG_ORDER.indexOf(t);const id=i>=0?400+i:EGG_EXTRA[t]||(400+extra++);defItem(id,t+'_spawn_egg',{label:mobLabel(t)+' Spawn Egg',icon:'egg',iconPal:['egg',{m:c[0],l:c[1]}],spawnMob:t,stack:64,needMod:MOBDEF[t].needMod})})}
+{let extra=EGG_ORDER.length;MOB_TYPES.forEach(t=>{const c=EGG_COLORS[t]||[[200,200,200],[100,100,100]];const EGG_EXTRA={obsidian_golem:574,obsidian_mite:575,cloud_wisp:568,sky_ray:569,crystal_crawler:570,gem_golem:571,gummy_bear:572,jelly_blob:573}; /* modDimsV1: the fun-mod mobs get fixed free egg ids */let i=EGG_ORDER.indexOf(t);const id=i>=0?400+i:EGG_EXTRA[t]||(400+extra++);defItem(id,t+'_spawn_egg',{label:mobLabel(t)+' Spawn Egg',icon:'egg',iconPal:['egg',{m:c[0],l:c[1]}],spawnMob:t,stack:64,needMod:MOBDEF[t].needMod})})}
 for(const [t,lb] of [['car','Car'],['jet','Fighter Jet'],['bomber','B-27 Bomber']]){const d=ITEMS[I[t+'_spawn_egg']];d.label=lb;d.stack=4}
 // the tank is added after the generated egg table so no existing spawn egg id moves; its egg is item 450
 MOBDEF.silverfish={hp:8,w:0.4,h:0.3,speed:3.6,dmg:1,drops:()=>[],xp:[5,5],sound:'spider',follow:16};
@@ -5146,6 +5180,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     if(this.type==='guardian'){this.updateGuardian(dt);return}
     if(this.def.static){this.updateShulker(dt);return}
     if(this.type==='grok'){grokMobTick(this,dt);return} // grokShowdownV1
+    if(this.type==='magma_king'){lavaBossMobTick(this,dt);return} // lavaBossV1
     if(this.def.nemesis)nemesisTick(this,dt);
     if(this.def.soldier){this.soldierTick(dt);return}
     if(this.def.spec&&this.def.spec.fly&&this.def.spec.kind!=='vehicle'&&!this.rider)this.customFly(dt);
@@ -5183,7 +5218,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     if(this.barterT>0){this.barterT-=dt;this.moveDir=null;this.vx*=0.6;this.vz*=0.6;if(this.barterT<=0){const r=pickBarter();const dx=player.x-this.x,dz=player.z-this.z;const l=Math.hypot(dx,dz)||1;spawnItem(this.x,this.y+1.3,this.z,{id:r.id,count:r.n},[dx/l*4,3.5,dz/l*4],1);playSoundAt('pop',this.x,this.y,this.z,1,0.9);showMessage('The piglin tosses you '+r.n+' '+ITEMS[r.id].label)}}
     if(this.type==='piglin'&&!(this.barterT>0)){let best=null,bd=12*12;for(const e of entities){if(!(e instanceof ItemEntity)||e.dead||e.stack.id!==262||e.pickupDelay>0.2)continue;const dx=e.x-this.x,dz=e.z-this.z,d2=dx*dx+dz*dz;if(d2<bd&&abs(e.y-this.y)<3){bd=d2;best=e}}
       if(best){this.angry=false;this.goldLure=best;const dx=best.x-this.x,dz=best.z-this.z;const l=Math.sqrt(bd)||1;if(l>1.1){this.moveDir=[dx/l,dz/l];this.yaw=Math.atan2(-dx,-dz)}else{this.moveDir=null;best.stack.count--;if(best.stack.count<=0)best.dead=true;this.barterT=3.5;playSoundAt('pop',this.x,this.y,this.z,1,1.3);spawnParticles('happy',this.x,this.y+2,this.z,4);showMessage('A piglin snatches up the gold...')}}else this.goldLure=null}
-    if(this.type==='piglin'&&!world.nether){this.zombT=(this.zombT||0)+dt;if(Math.random()<dt*1.5)spawnParticles('smoke',this.x,this.y+1.5,this.z,1);if(this.zombT>15){this.type='zombified_piglin';this.def=MOBDEF.zombified_piglin;this.maxHp=20;this.hp=Math.min(this.hp,20);this.barterT=0;spawnParticles('smoke',this.x,this.y+1,this.z,12);playSoundAt('zombie',this.x,this.y,this.z,1,0.8)}}
+    if(this.type==='piglin'&&!world.nether&&!world.lava){ /* lavaRichV1: piglins stay piglins in the Lava World */this.zombT=(this.zombT||0)+dt;if(Math.random()<dt*1.5)spawnParticles('smoke',this.x,this.y+1.5,this.z,1);if(this.zombT>15){this.type='zombified_piglin';this.def=MOBDEF.zombified_piglin;this.maxHp=20;this.hp=Math.min(this.hp,20);this.barterT=0;spawnParticles('smoke',this.x,this.y+1,this.z,12);playSoundAt('zombie',this.x,this.y,this.z,1,0.8)}}
     if(this.def.undead&&!this.def.noBurn&&!this.inWater&&!(game.mods&&game.mods.horror)){const sk=world.getSky(floor(this.x),floor(this.y+this.h),floor(this.z));if(sk>=15&&R.day>0.75&&skyColors(world.time/24000).sunH>0.25){if(this.fireT<2)this.fireT=8;this.sunBurnT=game.time}}
     mobAmbient(this,dt,dist3);
     const d=this.def;let target=null;let speed=d.speed*(this.baby?1.3:1);const diff=game.difficulty;
@@ -5277,7 +5312,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     if(this.def.passive){this.panicT=3;this.panicYaw=src&&src.x!==undefined?Math.atan2(src.x-this.x,src.z-this.z):Math.random()*PI*2}this.angry=true;
     if(src&&src.type==='player'&&this.def.passive){}
   }
-  onDeath(){const r=Math.random;if(this.type==='grok')grokDefeated(this);if(this.def.vehicle&&!this.boomed&&!this.def.noBoom){this.boomed=true;explode(this.x,this.y+1,this.z,this.def.vehicle==='bomber'?4:2.5)}if(this.type==='slime'&&this.size>1){const n=2+floor(r()*3);for(let i=0;i<n;i++){const s=new Mob('slime',this.x+(r()-0.5)*this.w,this.y+0.2,this.z+(r()-0.5)*this.w);s.setSize(this.size-1);s.vx=(r()-0.5)*6;s.vz=(r()-0.5)*6;s.vy=4;s.angry=this.angry;entities.push(s)}}
+  onDeath(){const r=Math.random;if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this); // lavaBossV1if(this.def.vehicle&&!this.boomed&&!this.def.noBoom){this.boomed=true;explode(this.x,this.y+1,this.z,this.def.vehicle==='bomber'?4:2.5)}if(this.type==='slime'&&this.size>1){const n=2+floor(r()*3);for(let i=0;i<n;i++){const s=new Mob('slime',this.x+(r()-0.5)*this.w,this.y+0.2,this.z+(r()-0.5)*this.w);s.setSize(this.size-1);s.vx=(r()-0.5)*6;s.vz=(r()-0.5)*6;s.vy=4;s.angry=this.angry;entities.push(s)}}
     const drops=game.randomDrops?randomDrops():this.def.drops(r,this);if(!game.randomDrops&&typeof lootMobDrops==='function')lootMobDrops(this,drops);if(game.mods&&game.mods.guns&&!this.def.passive&&!this.def.animal&&Math.random()<0.6)drops.push([Math.random()<0.75?463:464,2+floor(Math.random()*4)]);const loot=this.lastHit>game.time-5?(this.lootLvl||0):0;for(const d of drops){if(d[0]&&d[1]>0)spawnItem(this.x,this.y+0.3,this.z,{id:d[0],count:d[1]+(loot?floor(r()*(loot+1)):0)},null,undefined,{local:!(MP.active&&MP.host)})}
     if(this.lastHit>game.time-5)spawnXP(this.x,this.y+0.3,this.z,this.def.xp[0]+floor(Math.random()*(this.def.xp[1]-this.def.xp[0]+1)));playSoundAt(this.def.sound+'_death',this.x,this.y,this.z)}
   interact(stack){ // right click by player, returns true if consumed action
@@ -5340,6 +5375,14 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
         part([-4,6,-2,4,18,2],0,0,0,0,0,0,sc,c);part([-4,0,-4,4,8,4],0,18,0,hp,hy,0,[sc,sc,sc,sc,sc,TEX.creeper_face],c);break}
       case 'blaze':{const c=[1,0.85,0.4];const sk=TEX.blaze_skin;part([-4,10,-4,4,18,4],0,0,0,hp,hy,0,[sk,sk,sk,sk,sk,TEX.blaze_face],c);
         for(let ring=0;ring<3;ring++){const ry=ring===0?12:ring===1?6:1;const rr=ring===1?5:4;const sp=this.age*(ring===1?-2:2)+ring;for(let i=0;i<4;i++){const a=sp+i*PI/2;const rx=Math.cos(a)*rr,rz=Math.sin(a)*rr;part([rx-1,ry-4+Math.sin(this.age*4+i+ring)*1.2,rz-1,rx+1,ry+4,rz+1],0,0,0,0,0,0,sk,[1,0.75,0.3])}}break}
+      case 'obsidian_golem':{ // lavaRichV1: blocky dark-purple/black obsidian golem with glowing purple eyes
+        const c=[0.13,0.09,0.18],dk=[0.22,0.14,0.32],eye=[1.6,0.45,2.4];const swingA=this.armT>0||this.atkCd>0.8?-1.6:swing*0.5;
+        part([-3,-15,-3,3,0,3],-4,15,0,swing*0.7,0,0,N,c);part([-3,-15,-3,3,0,3],4,15,0,-swing*0.7,0,0,N,c);
+        part([-9,15,-5,9,33,5],0,0,0,0,0,0,N,c);part([-7,27,-5.5,7,33,5.5],0,0,0,0,0,0,N,dk);part([-5,15,-4,5,26,4],0,0,0,0,0,0,N,dk);
+        part([-3,20,-5.2,-1,22,-4.8],0,0,0,0,0,0,N,[0.45,0.2,0.7]);part([4,17,-5.2,6,19,-4.8],0,0,0,0,0,0,N,[0.45,0.2,0.7]); // purple cracks
+        part([-2.5,-24,-2.5,2.5,0,2.5],-11,33,0,swingA,0,0.1,N,c);part([-2.5,-24,-2.5,2.5,0,2.5],11,33,0,swingA,0,-0.1,N,c);
+        part([-4,0,-4,4,9,4],0,33,0,hp,hy,0,N,dk);
+        part([-3,4.5,-4.3,-1,6.5,-4.05],0,33,0,hp,hy,0,N,eye);part([1,4.5,-4.3,3,6.5,-4.05],0,33,0,hp,hy,0,N,eye);break}
       case 'iron_golem':case 'magma_brute':case 'gem_golem':{const gg=this.type==='gem_golem';const cg=this.type==='magma_brute'||gg;const c=gg?[0.56,0.5,0.72]:cg?[0.32,0.13,0.08]:[0.78,0.77,0.72],dk=gg?[0.95,0.45,1]:cg?[1,0.5,0.1]:[0.55,0.54,0.5];const swingA=this.armT>0||(cg&&this.atkCd>0.8)?-1.6:swing*0.5;
         part([-3,-15,-3,3,0,3],-4,15,0,swing*0.7,0,0,N,c);part([-3,-15,-3,3,0,3],4,15,0,-swing*0.7,0,0,N,c);
         part([-9,15,-5,9,33,5],0,0,0,0,0,0,N,c);part([-7,27,-5.5,7,33,5.5],0,0,0,0,0,0,N,dk);part([-5,15,-4,5,26,4],0,0,0,0,0,0,N,gg?[0.4,0.95,1]:cg?[1,0.65,0.15]:[0.45,0.6,0.35]);if(cg){part([-2,33,-2,2,37,2],-6,0,0,0,0,0.3,N,dk);part([-2,33,-2,2,37,2],6,0,0,0,0,-0.3,N,dk)}
@@ -5414,8 +5457,9 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
         part([-6,10,-6,6,11,6],0,24,0,hp,hy,0,N,hat);part([-4,11,-4,4,15,4],0,24,0,hp,hy,0.1,N,hat);part([-3,15,-3,3,19,3],0,24,0,hp,hy,0.25,N,hat);part([-2,19,-2,2,23,2],0,24,0,hp,hy,0.45,N,hat);break}
       case 'nemesis':{heroNpcRender(this,EB,EBI);break}
       case 'grok':{grokRender(this,part,swing,W,N);break}
+      case 'magma_king':{lavaBossRender(this,part,swing,W,N);break} case 'magma_cube':{magmaCubeRender(this,part,W,N);break} // lavaBossV1
       case 'silverfish':{const c=[0.55,0.56,0.6];for(let i=0;i<5;i++){const w=[1.5,2,2,1.5,1][i],h=[2,3,3,2,1.5][i],z0=-6+i*2.6,sw=Math.sin(this.walkT*3+i*0.9)*(0.4+this.walkAmp*1.2);part([-w+sw,0,z0,w+sw,h,z0+2.6],0,0,0,0,0,0,i===0?N:N,c)}break}
-      case 'spider':case 'cave_spider':case 'crystal_crawler':{const c=this.type==='crystal_crawler'?[0.72,0.36,0.86]:this.type==='cave_spider'?[0.1,0.22,0.38]:[0.22,0.2,0.2];part([-3,5,-3,3,11,3],0,0,0,0,0,0,N,c);part([-5,4,3,5,12,15],0,0,0,0,0,0,N,c);part([-4,-4,-8,4,4,0],0,8,-3,hp,hy,0,face(this.type==='cave_spider'?TEX.cave_spider_face:TEX.spider_face),c);
+      case 'spider':case 'cave_spider':case 'crystal_crawler':case 'obsidian_mite':{const c=this.type==='obsidian_mite'?[0.12,0.08,0.17]:this.type==='crystal_crawler'?[0.72,0.36,0.86]:this.type==='cave_spider'?[0.1,0.22,0.38]:[0.22,0.2,0.2];part([-3,5,-3,3,11,3],0,0,0,0,0,0,N,c);part([-5,4,3,5,12,15],0,0,0,0,0,0,N,c);part([-4,-4,-8,4,4,0],0,8,-3,hp,hy,0,face(this.type==='cave_spider'?TEX.cave_spider_face:TEX.spider_face),c);
         for(let i=0;i<4;i++){const z=-3+i*2.5;const sw=Math.sin(this.walkT*1.5+i)*this.walkAmp*0.5;const ang=(i-1.5)*0.35;
           part([-16,-1,-1,0,1,1],-3,9,z,0,ang+sw,0.5,N,c);part([0,-1,-1,16,1,1],3,9,z,0,-ang-sw,-0.5,N,c)}break}
     }
@@ -5847,7 +5891,8 @@ function renderSoldier(m,EB,part,s,roll,ex,ey,ez,swing,hp,hy,l,W){
     if(kick>0){const f=0.55+0.45*kick,mz=GB.zn,fc=[1.9,1.55,0.7],lt=[1,1]; // muzzle flash: core, two crossed blades and a hot centre
       EB.box(gt,-1.4,3.5,mz-13*f,1.4,6.1,mz-0.5,W,fc,lt,true);EB.box(gt,-6*f,4.5,mz-7*f,6*f,4.9,mz-0.5,W,fc,lt,true);EB.box(gt,-0.25,0.5,mz-7*f,0.25,8.8,mz-0.5,W,fc,lt,true);EB.box(gt,-2,3.1,mz-3,2,6.5,mz+0.5,W,[2,2,1.6],lt,true)}}}
 
-function damageEntity(e,amount,src){if(e&&e.type==='grok'&&e instanceof Mob&&!e.remote){amount=grokDmgIn(e,amount,src);if(!(amount>0))return false}if(e===player&&(godInv()||(player.godBolt&&src&&src.type==='lightning')))return false;if(e===player&&src&&src.type==='fall'&&goldWorn())return false;if(e===player&&MOD_RULES.noFall&&src&&src.type==='fall')return false;if(e===player&&src&&src.type&&customArmorPerks().has({fire:'fireproof',lava:'fireproof',fall:'feather'}[src.type]))return false;if(e===player&&src&&(src.type==='fire'||src.type==='lava'||src.type==='fireball')&&player.effects&&player.effects.fire_res>0)return false;if(e instanceof Mob&&e.type==='enderman'&&src&&(src.type==='arrow'||src.type==='bullet'||src.type==='trident'||src.type==='snowball'||src.type==='egg'||src.type==='potion'||src.type==='thrown')){e.angry=false;e.madAt=null}else if(e instanceof Mob&&e.def&&e.def.neutral&&src&&src.type==='player'&&!e.tamed){e.angry=true;if(e.type==='enderman')e.madAt=player}
+function damageEntity(e,amount,src){if(e&&e.type==='magma_king'&&src&&(src.type==='fire'||src.type==='lava'||src.type==='fireball'))return false; // lavaBossV1: immune to fire and lava
+  if(e&&e.type==='grok'&&e instanceof Mob&&!e.remote){amount=grokDmgIn(e,amount,src);if(!(amount>0))return false}if(e===player&&(godInv()||(player.godBolt&&src&&src.type==='lightning')))return false;if(e===player&&src&&src.type==='fall'&&goldWorn())return false;if(e===player&&MOD_RULES.noFall&&src&&src.type==='fall')return false;if(e===player&&src&&src.type&&customArmorPerks().has({fire:'fireproof',lava:'fireproof',fall:'feather'}[src.type]))return false;if(e===player&&src&&(src.type==='fire'||src.type==='lava'||src.type==='fireball')&&player.effects&&player.effects.fire_res>0)return false;if(e instanceof Mob&&e.type==='enderman'&&src&&(src.type==='arrow'||src.type==='bullet'||src.type==='trident'||src.type==='snowball'||src.type==='egg'||src.type==='potion'||src.type==='thrown')){e.angry=false;e.madAt=null}else if(e instanceof Mob&&e.def&&e.def.neutral&&src&&src.type==='player'&&!e.tamed){e.angry=true;if(e.type==='enderman')e.madAt=player}
   if(e.dead||e.dying)return false;src=src||{};if(e.invT>0&&amount<=e.lastDmg&&src.type!=='suffocate')return false;if(e===player&&game.hero)amount=heroDmgTaken(amount,src);if(e===player&&player.morph){amount=morphDmgTaken(amount,src);if(amount<=0)return false}
   if(e instanceof RemotePlayer){if((!pvpOn()&&src.type!=='mob'&&!src.fromMob)||e.hidden)return false;e.invT=0.5;e.lastDmg=amount;e.hurtT=0.5;wmpHitNote({to:e.pid,by:MP.myId});mpSend({t:'hit',to:e.pid,by:MP.myId,from:MP.name,amount,type:src.fromMob?'mob':(src.type||'player'),x:src.x,y:src.y,z:src.z,kb:src.kb||4,breach:src.breach||0});playSoundAt('hurt',e.x,e.y,e.z,0.8);return true}
   if(e instanceof Mob&&e.remote&&MP.active){if(src.type==='fire'||src.type==='fall'||src.type==='dry'||src.type==='fade')return false;e.invT=0.5;e.lastDmg=amount;e.hurtT=0.5;if(src.type==='player'&&!(e.type==='wolf'&&e.tamed)){game.petTarget=e;game.petTargetT=game.time}mpSend({t:'mh',nid:e.nid,amount,src:{type:src.type||'player',x:src.x,y:src.y,z:src.z,kb:src.kb,loot:src.loot}});playSoundAt(e.def?e.def.sound+'_hurt':'hurt',e.x,e.y,e.z);return true}
@@ -6039,10 +6084,10 @@ function updatePlayer(dt){
   if(mouseL&&!guiOpen&&!p.targetEntity&&p.target&&p.target.block&&p.breakCooldown<=0&&!(p.riding&&p.riding.def&&(p.riding.def.vehicle==='tank'||p.riding.def.vehicle==='flak'||p.riding.def.ship))){
     const t=p.target;const id=t.id;const def=BLOCKS[id];
     if(!p.breakTarget||p.breakTarget[0]!==t.bx||p.breakTarget[1]!==t.by||p.breakTarget[2]!==t.bz){p.breakTarget=[t.bx,t.by,t.bz];p.breakProgress=0}
-    if(creative){const tl=timberCheck(t.bx,t.by,t.bz,id,heldStack());breakBlock(t.bx,t.by,t.bz,true,true);if(tl)timberStart(t.bx,t.by,t.bz,id,tl,heldStack());p.breakCooldown=0.25;p.swing=0}
-    else{const hs=heldStack();const dpt=breakDamagePerTick(def,hs?Object.assign({},ITEMS[hs.id],{ench:hs.ench}):null,p.onGround,headWater&&!enchLevel(p.armor[0],'aqua_affinity'));p.breakProgress+=dpt*20*dt;
+    if(creative){const tl=timberCheck(t.bx,t.by,t.bz,id,heldStack());if(godPickOn())godPickBreak(t.bx,t.by,t.bz,t.face,true)/*godPickaxeV1*/;else breakBlock(t.bx,t.by,t.bz,true,true);if(tl)timberStart(t.bx,t.by,t.bz,id,tl,heldStack());p.breakCooldown=0.25;p.swing=0}
+    else{const hs=heldStack();let dpt=breakDamagePerTick(def,hs?Object.assign({},ITEMS[hs.id],{ench:hs.ench}):null,p.onGround,headWater&&!enchLevel(p.armor[0],'aqua_affinity'));if(hs&&ITEMS[hs.id]&&ITEMS[hs.id].godPick&&!godPickNever(id))dpt=1;p.breakProgress+=dpt*20*dt; // godPickaxeV1: instant
       if(p.swing>=1)p.swing=0;p.hitSoundT=(p.hitSoundT||0)+dt;if(p.hitSoundT>0.25){p.hitSoundT=0;playSound('hit_'+def.sound,0.3);spawnParticles('hit',t.x,t.y,t.z,1,id)}
-      if(p.breakProgress>=1){const tl=timberCheck(t.bx,t.by,t.bz,id,heldStack());breakBlock(t.bx,t.by,t.bz,true);p.breakProgress=0;p.breakCooldown=0.3;p.exh+=0.005;const st=heldStack();if(st&&ITEMS[st.id].tool&&ITEMS[st.id].tool!=='sword'&&ITEMS[st.id].dur)damageItem(st,1);if(st&&ITEMS[st.id].fuse)fusionOnBreak(st,t.bx,t.by,t.bz);if(tl&&heldStack()===st)timberStart(t.bx,t.by,t.bz,id,tl,st)}}
+      if(p.breakProgress>=1){const tl=timberCheck(t.bx,t.by,t.bz,id,heldStack());if(godPickOn())godPickBreak(t.bx,t.by,t.bz,t.face,false);else breakBlock(t.bx,t.by,t.bz,true);p.breakProgress=0;p.breakCooldown=0.3;p.exh+=0.005;const st=heldStack();if(st&&ITEMS[st.id].tool&&ITEMS[st.id].tool!=='sword'&&ITEMS[st.id].dur)damageItem(st,1);if(st&&ITEMS[st.id].fuse)fusionOnBreak(st,t.bx,t.by,t.bz);if(tl&&heldStack()===st)timberStart(t.bx,t.by,t.bz,id,tl,st)}}
   } else {p.breakProgress=0;p.breakTarget=null;if(mouseL&&!guiOpen&&p.swing>=1)p.swing=0}
   // ---- using (hold) ----
   if(mouseR&&!guiOpen){const st=heldStack();const hd=st?ITEMS[st.id]:null;
@@ -6174,14 +6219,16 @@ function blockDrops(id,meta,toolItem,st){const def=BLOCKS[id];const tool=toolIte
   if(st&&enchLevel(st,'silk_touch')&&SILK_OK.has(id))return [[id,1]];
   let drops=def.drop?def.drop(rng,tool,meta).filter(d=>d[0]&&d[1]>0):[[id,1]];
   const f=st?enchLevel(st,'fortune'):0;if(f&&FORTUNE_ORES.has(id)){let m=floor(rng()*(f+2))-1;if(m<1)m=1;drops=drops.map(d=>[d[0],d[1]*m])}
+  if(toolItem&&toolItem.godPick)drops=godPickSmelt(id,drops); // godPickaxeV1
   return drops}
 function breakBlock(x,y,z,byPlayer,noDrop){
+  if(isAncientFrame(x,y,z)){if(byPlayer){showMessage('The ancient netherite will not break');spawnParticles('smoke',x+0.5,y+0.5,z+0.5,6)}return false} // ancientRuinsV1
   if(typeof grokProtected==='function'&&grokProtected(x,y,z)){if(byPlayer)showMessage('The Grok Vault is locked. Only the Grok Key Card opens it');return false} // grokShowdownV1
   const id=world.getBlock(x,y,z);if(id===0)return false;const def=BLOCKS[id];const meta=world.getMeta(x,y,z);
   const ob=!!(world.oneBlock&&game.mods&&game.mods.oneblock&&x===0&&y===OB_Y&&z===0); // oneBlockV1: this is THE block
   if(ob&&id===39){const be=world.getBlockEntity(x,y,z);if(be&&be.items){for(const s of be.items)if(s&&s.count>0)spawnItem(x+0.5,y+1.2,z+0.5,{id:s.id,count:s.count,dur:s.dur,ench:s.ench,items:s.items},[0,2,0],0.2);be.items=be.items.map(()=>null)}}
   const st=byPlayer?heldStack():null;const tool=st?ITEMS[st.id]:null;
-  spawnParticles('block',x+0.5,y+0.5,z+0.5,8,id);playSoundAt('break_'+def.sound,x,y,z);
+  if(godPickBag&&godPickBag.quiet)spawnParticles('block',x+0.5,y+0.5,z+0.5,2,id);else{spawnParticles('block',x+0.5,y+0.5,z+0.5,8,id);playSoundAt('break_'+def.sound,x,y,z)} // godPickaxeV1
   if(id===107){const be=world.getBlockEntity(x,y,z);const items=be&&be.items&&be.items.some(Boolean)?be.items:null;world.setBlock(x,y,z,0,0,{noDrop:true});
     if(!(byPlayer&&player.mode==='creative')||items)spawnItem(x+0.5,y+0.3,z+0.5,{id:107,count:1,items:items||undefined});return true}
   world.setBlock(x,y,z,0,0);
@@ -6454,6 +6501,7 @@ function tickPlates(dt){if(!world||(MP.active&&!MP.host))return;const P=game.pla
   for(const [k,st] of P){if(pressed.has(k)){st.t=0;continue}st.t+=dt;if(st.t<0.6)continue;const [x,y,z]=k.split(',').map(Number);for(const d of st.doors)setDoorOpen(d[0],d[1],d[2],false);const rid=world.getBlock(x,y,z);if(rid===146||rid===90){world.setMeta(x,y,z,0);mpSyncBlock(x,y,z)}P.delete(k)}}
 function useItem(){
   const p=player;if(p.dead||game.gui||game.paused||p.koT>0)return;const st=heldStack();const hd=st?ITEMS[st.id]:null;const t=p.target;const creative=p.mode==='creative';
+  if(ancientRuinsUseHook(st,hd,t))return; // ancientRuinsV1: the ancient netherite portal fizzles instead of lighting
   if(hd&&hd.id===532){if(!p.gliding){showMessage('Light it while gliding with the Glider on');return}p.rocketT=1.5;consumeHeld();playSound('wind',0.6,1.6);spawnParticles('fire',p.x,p.y+0.8,p.z,6);p.swing=0;return}
   if(game.hero&&heroUseHook(st,hd,t))return;
   if(typeof siegeUseHook==='function'&&siegeUseHook(st,hd,t))return;
@@ -6737,6 +6785,7 @@ function tryLightPortal(x,y,z,F=31,P=82){
     for(let i=0;i<w&&ok;i++){const bx=lx+dx*i,bz=lz+dz*i;if(world.getBlock(bx,by-1,bz)!==F||world.getBlock(bx,by+h,bz)!==F)ok=false}
     for(let j=0;j<h&&ok;j++){if(world.getBlock(lx-dx,by+j,lz-dz)!==F||world.getBlock(lx+dx*w,by+j,lz+dz*w)!==F)ok=false}
     if(!ok)continue;
+    if(F===ANCIENT_FRAME){let anc=false;for(let i=-1;i<=w&&!anc;i++)for(const yy of [by-1,by+h])if(isAncientFrame(lx+dx*i,yy,lz+dz*i))anc=true;for(let j=0;j<h&&!anc;j++)for(const ii of [-1,w])if(isAncientFrame(lx+dx*ii,by+j,lz+dz*ii))anc=true;if(anc){ancientPortalFizzle(x,y,z);return false}} // ancientRuinsV1: the ancient netherite frame never lights
     for(let i=0;i<w;i++)for(let j=0;j<h;j++)world.setBlock(lx+dx*i,by+j,lz+dz*i,P,axis,{silent:true});
     return true;
   }
@@ -6766,6 +6815,7 @@ const LOOT={
   monument:[[379,1,1,6],[24,1,1,10],[311,1,4,12],[313,1,3,8],[263,1,2,6],[314,1,4,10],[262,1,4,10],[310,2,5,15],[266,1,2,6]],
   jungle:[[379,1,1,6],[263,1,3,3],[266,1,3,2],[262,2,7,15],[260,1,5,10],[283,4,6,20],[282,3,7,16],[315,1,1,3],[308,1,1,2],[257,2,5,10],[289,1,3,6],[270,2,5,8]],
   skyloot:[[565,2,6,30],[288,2,6,20],[I.diamond||263,1,2,6],[I.elytra||263,1,1,1],[249,4,12,20]],crystalloot:[[566,3,8,30],[252,2,6,20],[263,1,3,10],[33,1,2,5]],candyloot:[[567,4,12,40],[307,2,8,20],[309,2,6,15],[255,4,12,15]], // modDimsV1
+  ancient_ruins:[[262,1,3,30],[260,2,5,25],[379,1,1,8],[24,1,1,4],[95,1,1,3],[490,2,5,15],[141,2,6,10]], // ancientRuinsV1: modest ruin loot (gold, iron, sometimes an enchanted book or ancient debris)
   volcano:[[490,2,6,30],[480,1,3,15],[391,1,3,10],[31,2,6,12],[263,1,2,8],[379,1,1,6],[376,1,1,4],[659,1,1,2],[I.obsidian_sword,1,1,1]], // lavaWorldV1: volcano shrine chests (a gem is a small chance)
   outpost:[[379,1,1,6],[301,1,1,10],[284,4,12,12],[271,3,5,10],[302,3,5,10],[303,2,5,10],[46,2,6,8],[260,1,3,6],[266,1,3,6],[257,2,6,8],[I.iron_sword,1,1,3],[I.iron_helmet,1,1,3],[308,1,1,2]],
   endcity:[[379,1,1,12],[264,1,1,8],[376,1,2,4],[375,1,2,5],[266,1,3,10],[262,2,7,10],[263,1,4,10],[312,1,3,6],[315,1,1,3],[308,1,1,3],[105,4,12,8],[I.diamond_sword,1,1,4],[I.diamond_pickaxe,1,1,4],[I.diamond_chestplate,1,1,3],[I.diamond_boots,1,1,3],[396,1,2,3]],
@@ -7448,14 +7498,26 @@ Object.assign(World.prototype,{
     // Obsidian Gem ore: EXTREMELY rare, far rarer than ancient debris. Only one chunk in GEM_CHUNK_ODDS even gets a try, and the try places
     // a single gem only deep down (y 5-22) in basalt that touches lava. Many tries find no such spot, so almost every chunk has none.
     if(rng()<1/GEM_CHUNK_ODDS){for(let t=0;t<8;t++){const x=1+floor(rng()*14),z=1+floor(rng()*14),y=5+floor(rng()*18);const i=cidx(x,y,z);if(bl[i]!==125)continue;let hot=false;for(let dx=-1;dx<=1&&!hot;dx++)for(let dy=-1;dy<=1&&!hot;dy++)for(let dz=-1;dz<=1;dz++)if(bl[cidx(x+dx,y+dy,z+dz)]===9){hot=true;break}if(hot){bl[i]=GEM_ORE;break}}}
+    // lavaRichV1: lots of gold ore and ancient debris in the Lava World only. Gold: 10 veins of 5-10 per chunk (was none), from y 6 up to the surface.
+    // Debris: 8 tries per chunk of 2-4 blocks (was none). About a third of both are "exposed" veins that start on a block touching air or lava, so they show in cave walls and cliffs.
+    {const rock=b=>b===125||b===127||b===128||b===135||b===124;
+     const open=b=>b===0||b===9;
+     const vein=(ore,n,y,exposed)=>{let x=floor(rng()*16),z=floor(rng()*16);
+       if(exposed){let found=false;for(let t=0;t<24&&!found;t++){x=floor(rng()*16);z=floor(rng()*16);y=6+floor(rng()*Math.max(1,Math.min(GH-8,infos[x*16+z].height+1)-6));const i=cidx(x,y,z);if(!rock(bl[i]))continue;
+         for(const d of FACE_DIR){const nx=x+d[0],ny=y+d[1],nz=z+d[2];if(nx<0||nx>15||nz<0||nz>15||ny<1||ny>=GH-1)continue;if(open(bl[cidx(nx,ny,nz)])){found=true;break}}}
+         if(!found)return}
+       for(let k=0;k<n;k++){if(x>=0&&x<16&&z>=0&&z<16&&y>3&&y<GH-1){const i=cidx(x,y,z);if(rock(bl[i]))bl[i]=ore}const a=floor(rng()*3),dd=rng()<0.5?-1:1;if(a===0)x+=dd;else if(a===1)y+=dd;else z+=dd}};
+     for(let t=0;t<10;t++){const x=floor(rng()*16),z=floor(rng()*16),top=Math.max(12,Math.min(GH-4,infos[x*16+z].height+1));vein(12,5+floor(rng()*6),6+floor(rng()*(top-6)),t<3)}
+     for(let t=0;t<8;t++){const x=floor(rng()*16),z=floor(rng()*16),top=Math.max(12,Math.min(GH-4,infos[x*16+z].height-2));vein(95,2+floor(rng()*3),5+floor(rng()*(top-5)),t<3)}}
     c.generated=true;
     // ember sprouts and cinder bushes on the ash plains, obsidian spikes on the black sand shores
     for(let x=0;x<16;x++)for(let z=0;z<16;z++){const inf=infos[x*16+z];const h=inf.height;if(h+6>=GH||h<=L)continue;if(bl[cidx(x,h+1,z)]!==0)continue;const g=bl[cidx(x,h,z)];const r=rng();
       if(g===127){if(r<0.05)bl[cidx(x,h+1,z)]=129;else if(r<0.08)bl[cidx(x,h+1,z)]=132}else if(g===135&&r<0.015){const n=2+floor(rng()*4);for(let k=1;k<=n;k++)bl[cidx(x,h+k,z)]=31}}
     if(rng()<0.35){const x=wx+2+floor(rng()*12),z=wz+2+floor(rng()*12);const inf=this.lavaInfo(x,z);if(!inf.volcano&&!inf.river&&inf.height>L+1&&inf.height+9<GH)this.placeCharredTree(x,inf.height+1,z,rng)}
-    if(typeof dimOnlyOf==='function'&&dimOnlyOf()==='lava')this.dimOnlyTrees(c,rng); // dimOnlyModsV1: Magma Trees (Lava Only worlds only)
     // a volcano shrine now and then: one per 10x10-chunk region (the same region rule /tp uses to find it)
     {const r2=this.regionOrigin(cx,cz,10,141);if(r2)this.placeVolcanoShrine(wx+8,wz+8,r2)}
+    ancientRuinsHook(this,cx,cz); // ancientRuinsV1: Ancient Ruins (one per 12x12-chunk region), built by placeAncientRuins
+    if(typeof dimOnlyOf==='function'&&dimOnlyOf()==='lava')this.dimOnlyTrees(c,rng); // dimOnlyModsV1: Magma Trees (Lava Only worlds only), after the ruins so the ruins clear their own space first
     const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0&&!BLOCKS[bl[i]].leaves&&bl[i]!==129)continue;bl[i]=id;c.meta[i]=meta}}
     if(this.savedMods){const sm=this.savedMods[cx+','+cz];if(sm){for(const [i,v] of sm){bl[i]=v&255;c.meta[i]=v>>8;c.mods.set(i,v)}}const sb=this.savedBents&&this.savedBents[cx+','+cz];if(sb)for(const [i,be] of sb)c.bents.set(+i,be)}
     this.applyPendingLoot(c);this.registerSpawners(c);this.lightChunk(c);this.relightDirty();return c},
@@ -8159,6 +8221,7 @@ RECIPES.pop();
 {const N=98,D=26,G=24,R=(p,x,out)=>RECIPES.push({p,k:{N,D,G,X:x},out:[out,1],shaped:true,mod:'god'}); // netherite block, diamond block, gold block ring the centre piece
   R(['NGN','DXD','NGN'],467,680);R(['NGN','GXG','DND'],468,681);R(['NDN','GXG','.N.'],I.netherite_sword,682);R(['NND','NXG','DG.'],I.netherite_axe,683);R(['NGD','NXG','NGD'],301,684);
   R(['NNN','DXD','G.G'],I.netherite_helmet,685);RECIPES.push({p:['NGN','GEG','NGN'],k:{N,G,E:395},out:[689,1],shaped:true,mod:'god'}); // Gold Elytra (godHeartsElytraV1): netherite blocks, gold blocks and an Elytra
+  RECIPES.push({p:['NGN','DXD','.X.'],k:{N,D,G,X:I.netherite_pickaxe},out:[691,1],shaped:true,mod:'god'}); // God Pickaxe (godPickaxeV1): pickaxe shape, netherite pickaxe in the middle of the handle
   R(['NDN','GXG','NDN'],I.netherite_chestplate,686);R(['NNN','GXG','D.D'],I.netherite_leggings,687);R(['NDN','GXG','N.N'],I.netherite_boots,688)}
 function keyMatch(k,id){if(k===undefined)return id===0;if(Array.isArray(k))return k.includes(id);return k===id}
 function matchRecipe(grid,w,h){
@@ -8618,7 +8681,7 @@ function renderHearts(el,p){const S=2;const big=!!p._godHp&&(p.maxHp||20)>=GOD_H
 function hpHearts(mx){const h=mx/2;return h%1?h.toFixed(1):String(h)}
 function renderMountHearts(el,m){const S=2;let cv=el.firstChild;if(!cv||cv.tagName!=='CANVAS'){el.innerHTML='';cv=document.createElement('canvas');cv.width=10*8*S+S;cv.height=9*S*2+S;cv.style.cssText='width:'+cv.width+'px;height:'+cv.height+'px;image-rendering:pixelated;position:absolute;right:0;bottom:0';el.appendChild(cv)}
   const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);const hp=Math.ceil(m.hp),mx=Math.min(40,Math.ceil(m.maxHp||20));drawHeartRow(cv,Math.min(hp,20),Math.min(mx,20),'mount',9*S+S,false);if(mx>20)drawHeartRow(cv,Math.max(0,hp-20),mx-20,'mount',0,false)}
-function updateHUD(){if(typeof enchModeTick==='function')enchModeTick();syncMobileControls();const p=player;const creative=p.mode==='creative';{const dr=entities.find(e=>(e instanceof Dragon||e instanceof Wither||(e instanceof Mob&&e.def.nemesis&&e.boss)||(e instanceof Mob&&e.type==='grok'&&Math.hypot(e.x-player.x,e.z-player.z)<64))&&!e.dead&&!e.dying);$('bossbar').style.display=dr?'block':'none';if(dr){$('bossfill').style.width=Math.max(0,dr.hp/dr.maxHp*100)+'%';$('bossname').textContent=dr.type==='grok'?(game.grok&&game.grok.phase==='fight'?(dr.p2?'GROK  -  OVERDRIVE':'GROK'):'Grok (talk to him: press T)'):dr instanceof Wither?'Wither':dr instanceof Dragon?'Ender Dragon':(HEROES[dr.heroKey]||{}).n||'Boss'}}$('status').style.display=creative?'none':'grid';if(creative)return;
+function updateHUD(){if(typeof enchModeTick==='function')enchModeTick();syncMobileControls();const p=player;const creative=p.mode==='creative';{const dr=entities.find(e=>(e instanceof Dragon||e instanceof Wither||(e instanceof Mob&&e.def.nemesis&&e.boss)||(e instanceof Mob&&e.type==='grok'&&Math.hypot(e.x-player.x,e.z-player.z)<64)||(e instanceof Mob&&e.type==='magma_king'&&Math.hypot(e.x-player.x,e.z-player.z)<64))&&!e.dead&&!e.dying);$('bossbar').style.display=dr?'block':'none';if(dr){$('bossfill').style.width=Math.max(0,dr.hp/dr.maxHp*100)+'%';$('bossname').textContent=dr.type==='magma_king'?'Magma King'+(dr.hp<=dr.maxHp*0.5?'  -  ENRAGED':''):dr.type==='grok'?(game.grok&&game.grok.phase==='fight'?(dr.p2?'GROK  -  OVERDRIVE':'GROK'):'Grok (talk to him: press T)'):dr instanceof Wither?'Wither':dr instanceof Dragon?'Ender Dragon':(HEROES[dr.heroKey]||{}).n||'Boss'}}$('status').style.display=creative?'none':'grid';if(creative)return;
   const meter=(el,label,val,max,color)=>{const pct=Math.max(0,Math.min(100,val/max*100));el.innerHTML='<div class="meter"><span>'+label+'</span><i><b style="width:'+pct+'%;background:'+color+'"></b></i><em>'+Math.ceil(val)+'</em></div>'};
   const heartsOn=game.mods.hearts||opts.hearts||p._godHp;if(heartsOn)renderHearts($('hearts'),p);else{const mx=p.maxHp||20;meter($('hearts'),'HEALTH'+(mx>20?' '+hpHearts(mx)+' hearts':'')+((p.absorb||0)>0?' +'+Math.ceil(p.absorb):''),p.hp,mx,'linear-gradient(90deg,#9d2f2f,#ef6653)');if(mx>20){const em=$('hearts').querySelector('em');if(em)em.textContent=Math.ceil(p.hp)+'/'+mx}}
   if(heartsOn&&p.riding&&p.riding instanceof Mob&&p.riding.hp!==undefined)renderMountHearts($('food'),p.riding);else meter($('food'),'ENERGY',p.hunger,20,'linear-gradient(90deg,#a76f27,#efbd51)');const ap=armorPoints();if(ap>0)meter($('armor'),'ARMOR',ap,20,'linear-gradient(90deg,#456473,#98b7c4)');else $('armor').innerHTML='';
@@ -10308,6 +10371,11 @@ function trySpawnMobs(){
       continue}
     if(world.lava){const g=world.getBlock(x,y-1,z);const inf=world.lavaInfo(x,z);const cave=world.getSky(x,y,z)===0&&y<inf.height-4;
       const place=(type,n,tall)=>{for(let i=0;i<n;i++){const ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2;const b0=world.getBlock(ox,y,oz);if((b0!==0&&b0!==129)||world.getBlock(ox,y+1,oz)!==0||(tall&&world.getBlock(ox,y+2,oz)!==0)||!BLOCKS[world.getBlock(ox,y-1,oz)].opaque)continue;const m=new Mob(type,ox+0.5,y,oz+0.5);if(boxesOverlapEntity(m.x-m.w/2,m.y,m.z-m.w/2,m.x+m.w/2,m.y+m.h,m.z+m.w/2))continue;entities.push(m);if(MOBDEF[type].passive)passive++;else hostile++}};
+      if(!noMobsOn()&&game.difficulty>0&&!cave&&(g===127||g===128||g===135||g===125)){ // lavaRichV1: groups of piglins and lots of obsidian golems (and mites) on the Lava World surface
+        const cnt=t=>entities.filter(e=>e instanceof Mob&&!e.dead&&e.type===t).length;
+        const rp=Math.random();
+        if(rp<0.16&&cnt('piglin')+cnt('piglin_brute')<18){const n=3+floor(Math.random()*3);place('piglin',n,true);if(Math.random()<0.2)place('piglin_brute',1,true)}
+        else if(rp<0.30&&cnt('obsidian_golem')<12){place('obsidian_golem',1+(Math.random()<0.4?1:0),true);if(Math.random()<0.5)place('obsidian_mite',1+floor(Math.random()*2),false)}}
       if(!noMobsOn()&&hostile<14&&game.difficulty>0){const r=Math.random(); // lavaWorldV1: fire mobs (and blazes) roam the Lava World
         if(cave){if(r<0.10)place(Math.random()<0.7?'cinder_hound':'magma_brute',1,true)}
         else if(g===125&&inf.volcano){if(r<0.06)place(Math.random()<0.5?'ember_imp':'blaze',1,true)}
@@ -11046,7 +11114,7 @@ function applySpecPiece(k,pc,key){const sp=pc.spec;if(!sp)return;paintSpecTextur
     const id=CUSTOM_WEAPON0+k;defItem(id,mat+'_'+tt,{label:sp.name,icon:tt,mat,stack:1,tool:tt,tier:MAT[mat].tier,speed:tt==='spear'?1:MAT[mat].speed,dur:MAT[mat].dur,dmg:TOOL_DMG[tt][mat],atkSpd:TOOL_SPD[tt][mat],fuel:0,burnHit:!!sp.fire,custom:true});
     const base=sp.dmg>=15?263:sp.dmg>=9?260:4;const shape={sword:[base,base,256],spear:[base,256,256],axe:[base,base,base,256],pickaxe:[base,base,base,256,256]}[tt]||[base,base,256];if(key!==undefined){shapeless(shape.concat([key]),[id,1]);RECIPES[RECIPES.length-1].custom=true}}}
 function customArmorPerks(){const set=new Set();if(!player||!player.armor)return set;for(const a of player.armor){if(!a)continue;const d=ITEMS[a.id];if(d&&d.perks)for(const x of d.perks)set.add(x)}return set}
-function tickCustomArmor(dt){const p=player;grokTick(dt);if(p.dead){if(p._godHp)godHeartsOff();return}godTick(dt);oneBlockTick(dt);dimOnlyTick();const perks=customArmorPerks();if(!perks.size)return;if(perks.has('fireproof')&&p.fireT>0)p.fireT=0;if(perks.has('regen')){p.regenT=(p.regenT||0)+dt;if(p.regenT>2.5){p.regenT=0;if(p.hp<p.maxHp){p.hp=Math.min(p.maxHp,p.hp+1);updateHUD()}}}}
+function tickCustomArmor(dt){const p=player;grokTick(dt);lavaBossTick(dt); /* lavaBossV1 */if(p.dead){if(p._godHp)godHeartsOff();return}godTick(dt);oneBlockTick(dt);dimOnlyTick(); /* dimOnlyModsV1 */const perks=customArmorPerks();if(!perks.size)return;if(perks.has('fireproof')&&p.fireT>0)p.fireT=0;if(perks.has('regen')){p.regenT=(p.regenT||0)+dt;if(p.regenT>2.5){p.regenT=0;if(p.hp<p.maxHp){p.hp=Math.min(p.maxHp,p.hp+1);updateHUD()}}}}
 /* ---- Mod kinds: food, tools, armour, guns, vehicles, creatures, structures, recipes and world rules ----
    Every piece is plain data (kind + data object, optional 16x16 photo in px). Nothing is ever stored or run as code, so a shared piece is safe:
    MOD_SCHEMA[kind] is the one table that builds the Mod Maker form, fills defaults and validates (modPieceValid). */
@@ -12162,6 +12230,7 @@ function warAttackHook(){const r=player.riding;return !!(r&&r.def&&r.def.ship)} 
 const TP_STRUCT={
   village:{size:20,salt:101,ok:m=>[BI.plains,BI.forest,BI.taiga,BI.snowy_taiga,BI.desert].includes(m.biome)&&m.height>SEA+2},
   temple:{size:18,salt:102,ok:m=>m.biome===BI.desert,alias:['desert_temple','pyramid']},
+  ancient_ruins:{size:12,salt:173,lava:true,locate:(cx,cz)=>!!ancientRuinsRegion(world,cx,cz),alias:['ruins','ancient_ruin','ancientruins','netherite_portal','ancient_portal'],note:'The unlightable netherite portal stands in the middle of the ruins'}, // ancientRuinsV1
   volcano_shrine:{size:10,salt:141,lava:true,ok:()=>true,alias:['volcanoshrine','lava_shrine','fire_shrine','shrine','volcano_temple','lava_temple'],note:'Magma brutes and ember imps guard the altar; chests hold magma shards and, rarely, an Obsidian Gem'},
   igloo:{size:14,salt:103,ok:m=>m.biome===BI.snowy_taiga},
   cabin:{size:20,salt:119,ok:m=>(m.biome===BI.snowy_taiga||m.biome===BI.taiga)&&m.height>SEA+2&&m.height<100,spot:()=>world.cabinSpot(),alias:['spruce_cabin','abandoned_cabin','log_cabin'],note:'The world has one abandoned spruce cabin; the door faces south'},
@@ -13978,6 +14047,7 @@ function spawnTpTick(dt){const T=game.spawnTp;if(!T)return;const p=player;if(!wo
   const a=Math.ceil(T.t);T.t-=dt;if(T.t<=0){game.spawnTp=null;game.spawnTpCd=performance.now()/1000+SPAWN_TP_CD;game.spawnTpGo=true;try{runCommand('tp '+T.kind)}finally{game.spawnTpGo=false}return}
   if(Math.ceil(T.t)!==a)showMessage(Math.ceil(T.t)+'...')}
 function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,'');const parts=raw.split(/\s+/);const cmd=(parts[0]||'').toLowerCase();const args=parts.slice(1);const say=showMessage;
+  if(cmd==='locate'&&ancientRuinsLocate(args,say))return; // ancientRuinsV1: /locate ruins
   if(publicCheatBlocked(cmd,args)){say('Cheats are off on public servers: no /'+cmd+(cmd==='spawn'&&args.length?' '+args.join(' '):'')+' here'+(/^(build|place|structure)$/.test(cmd)?' (use /spawn <structure> instead: one every 30 s)':'')+'. You can still /spawn, /spawn <mob or structure>, /tp spawn, /tp home and /seed. Host a private room or play solo to use cheats.');playSound('hurt',0.4,0.7);return}
   if(cmd==='grok'){grokCmd(args);return} // grokShowdownV1
   switch(cmd){
@@ -14033,6 +14103,120 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'seed':say('Seed: '+game.seed);return;
     case 'kill':{let n=0;for(const e of entities){if(e instanceof Mob&&!e.def.passive&&!e.dead&&!(e.type==='wolf'&&e.tamed)&&Math.hypot(e.x-p.x,e.z-p.z)<32){e.dead=true;n++}}say('Removed '+n+' hostile mobs nearby');return}
     default:say('Unknown command. Try /help')}}
+/* ---- lavaBossV1: the Magma King, a 500 HP lava boss. It waits in a lava arena in the Lava World, a round blackstone platform
+   ringed by lava about 110-200 blocks from where you arrive. It wakes up when you come close, lobs fireballs, slams the ground
+   (temporary fire splashes up around it) and, below half health, calls small magma cubes. Beat it for the Magma Heart trophy. ---- */
+const LAVA_BOSS_HP=500,MAGMA_HEART=748,LB_ARENA_R=11,LB_RING_R=15,LB_WAKE=26;
+// trophy icon: a dark magma heart with glowing cracks
+TPL.magmaheart=["................","................","..oooo....oooo..",".oddyyo..oyyddo.",".odyyyyyoyyyyyo.",".oyyyyyyyyyyyyo.",".oyyyyoyyoyyyyo.","..oyyyyyyyyyyo..","..odyyyyyyyydo..","...odyyyyyydo...","....odyyyyydo...",".....odyydo.....","......oddo......",".......oo.......","................","................"];
+defItem(MAGMA_HEART,'magma_heart',{label:'Magma Heart',icon:'magmaheart',stack:16,iconPal:['magmaheart',{o:[30,12,8],d:[92,30,16],y:[255,120,24]}]});
+MOBDEF.magma_king={hp:LAVA_BOSS_HP,w:1.9,h:3.6,speed:2.7,dmg:6,noDespawn:true,noBurn:true,fireproof:true,follow:64,drops:()=>[[262,12+floor(Math.random()*7)],[375,2+floor(Math.random()*3)]],xp:[100,120],sound:'golem'};
+MOBDEF.magma_cube={hp:12,w:0.8,h:0.8,speed:2.6,dmg:3,noBurn:true,fireproof:true,fireHit:true,drops:r=>[[490,r()<0.5?1:0]],xp:[2,3],sound:'slime',follow:32};
+MOB_LABEL.magma_king='Magma King';MOB_LABEL.magma_cube='Magma Cube';MOB_TYPES.push('magma_king','magma_cube');
+const LB={fires:[],arena:null,world:null,told:false,checkT:0};
+function lbHost(){return !(typeof MP!=='undefined'&&MP.active&&!MP.host)}
+function lbDiffK(){const d=heroDiff();return d<=1?0.75:d>=3?1.25:1}
+function lbBoss(){for(const e of entities)if(e instanceof Mob&&e.type==='magma_king'&&!e.dead&&!e.dying)return e;return null}
+function lbArena(){if(!world||!world.lava)return null;if(LB.world===world&&LB.arena)return LB.arena;for(const k of world.populated)if(typeof k==='string'&&k.startsWith('lbA:')){const a=k.split(':').slice(1).map(Number);LB.world=world;LB.arena={x:a[0],y:a[1],z:a[2]};return LB.arena}return null}
+function lbDead(){return world.populated.has('lbDead')}
+// pick a spot 110-200 blocks from the arrival portal, on ground that is not a lava lake if possible
+function lbPickSpot(){const p=player;const rng=mulberry32(hashInt(floor(p.x),floor(p.z),7717,world.seed));let best=null;
+  for(let t=0;t<24;t++){const a=rng()*PI*2,r=110+rng()*90;const x=floor(p.x+Math.cos(a)*r),z=floor(p.z+Math.sin(a)*r);const inf=world.lavaInfo(x,z);const ok=!inf.river&&inf.height>LAVA_SEA+1&&!inf.volcano;
+    if(ok)return [x,z];if(!best&&!inf.river)best=[x,z]}
+  return best||[floor(p.x)+140,floor(p.z)]}
+function lbBuildArena(x,z){ensureChunks(x,z,2);const inf=world.lavaInfo(x,z);const y=clamp(Math.max(inf.height,LAVA_SEA+2)+1,LAVA_SEA+3,GH-16);
+  for(let dx=-LB_RING_R-1;dx<=LB_RING_R+1;dx++)for(let dz=-LB_RING_R-1;dz<=LB_RING_R+1;dz++){const d=Math.hypot(dx,dz);if(d>LB_RING_R+1)continue;const bx=x+dx,bz=z+dz;
+    for(let dy=1;dy<=12;dy++)world.setBlock(bx,y+dy,bz,0,0,{silent:true}); // open sky over the arena
+    if(d<=LB_ARENA_R){world.setBlock(bx,y,bz,d>LB_ARENA_R-1.2?125:140,0,{silent:true});for(let dy=-1;dy>=-4;dy--){const b=world.getBlock(bx,y+dy,bz);if(b===0||b===9||!BLOCKS[b].solid)world.setBlock(bx,y+dy,bz,125,0,{silent:true})}}
+    else if(d<=LB_RING_R){world.setBlock(bx,y,bz,9,0,{silent:true});world.setBlock(bx,y-1,bz,125,0,{silent:true})}
+    else world.setBlock(bx,y,bz,125,0,{silent:true})}
+  // four basalt pillars with a glowing magma top, and a magma block in the middle where the king rises
+  for(const [px,pz] of [[-8,-8],[8,-8],[-8,8],[8,8]]){for(let dy=1;dy<=4;dy++)world.setBlock(x+px,y+dy,z+pz,125,0,{silent:true});world.setBlock(x+px,y+5,z+pz,126,0,{silent:true})}
+  world.setBlock(x,y,z,126,0,{silent:true});
+  world.populated.add('lbA:'+x+':'+y+':'+z);LB.world=world;LB.arena={x,y,z};return LB.arena}
+function lbSpawn(a,summoned){const m=new Mob('magma_king',a[0],a[1],a[2]);m.hp=m.maxHp=LAVA_BOSS_HP;m.arenaBoss=!summoned;entities.push(m);return m}
+// temporary fire from the ground slam: remembered and put back after a few seconds
+function lbPlaceFire(x,y,z){if(world.getBlock(x,y,z)!==0)return;const below=world.getBlock(x,y-1,z);if(!below||!BLOCKS[below].solid)return;world.setBlock(x,y,z,81,0,{silent:true});LB.fires.push({w:world,x,y,z,t:5})}
+function lbCleanFires(dt,all){for(let i=LB.fires.length-1;i>=0;i--){const f=LB.fires[i];f.t-=dt;if(f.t>0&&!all)continue;if(f.w===world&&world.getBlock(f.x,f.y,f.z)===81)world.setBlock(f.x,f.y,f.z,0,0,{silent:true});LB.fires.splice(i,1)}}
+function lavaBossTick(dt){if(!world||game.state!=='playing')return;
+  if(LB.fires.length)lbCleanFires(dt,!world.lava&&LB.fires.some(f=>f.w!==world));
+  if(!world.lava||game.paused||!lbHost())return;
+  let a=lbArena();
+  if(!a){LB.checkT-=dt;if(LB.checkT>0)return;LB.checkT=1;const s=lbPickSpot();a=lbBuildArena(s[0],s[1]);
+    if(!LB.told){LB.told=true;showMessage('A Magma King sleeps in a lava arena at '+a.x+', '+a.z+'. Be ready before you go!')}}
+  if(player.dead)return;
+  // a boss restored from a save forgets its flags: if it is gone and the arena is not marked beaten, it comes back (once) when you return
+  if(LB.world===world&&LB.seen&&!lbBoss()){LB.seen=false;if(!lbDead()&&!LB.rearmed){LB.rearmed=true;world.populated.delete('lbSpawned')}}
+  if(lbBoss())LB.seen=true;
+  if(lbDead())return;
+  const p=player,d=Math.hypot(p.x-(a.x+0.5),p.z-(a.z+0.5));
+  if(d<LB_WAKE&&Math.abs(p.y-a.y)<14&&!lbBoss()&&world.hasChunk(a.x,a.z)&&!world.populated.has('lbSpawned')){world.populated.add('lbSpawned');const m=lbSpawn([a.x+0.5,a.y+1,a.z+0.5]);m.fireT0=1.5;m.slamT=5;
+    spawnParticles('fire',m.x,m.y+1,m.z,60);spawnParticles('smoke',m.x,m.y+2,m.z,20);playSoundAt('blaze',m.x,m.y,m.z,1.5,0.4);grokBigSafe('THE MAGMA KING AWAKENS!');showMessage('The Magma King rises from the lava! (500 HP)')}}
+function grokBigSafe(t){const el=$('grokBig');if(!el){showMessage(t);return}el.textContent=t;el.style.opacity=1;clearTimeout(grokBigSafe._t);grokBigSafe._t=setTimeout(()=>{el.style.opacity=0},2600)}
+// fireball: lobbed in an arc at the player
+function lbFireball(m){const p=player;const ex=m.x,ey=m.y+m.h*0.8,ez=m.z;const dx=p.x-ex,dz=p.z-ez,dh=Math.hypot(dx,dz);const T=clamp(dh/13,0.6,1.8);
+  const f=new Arrow(ex,ey,ez,dx/T,(p.y+0.9-ey)/T+10*T,dz/T,'mob',0);f.fireball=true;
+  f.render=function(EB){EB.box((x,y,z)=>[this.x+x,this.y+y,this.z+z],-0.28,-0.28,-0.28,0.28,0.28,0.28,TEX.fire,[1.6,1.1,0.4],[1,1],true);EB.box((x,y,z)=>[this.x+x,this.y+y,this.z+z],-0.14,-0.14,-0.14,0.14,0.14,0.14,TEX.white,[2,1.9,1.2],[1,1],true)};
+  f.onImpact=function(t){playSoundAt('fizz',this.x,this.y,this.z);spawnParticles('fire',this.x,this.y,this.z,14);
+    if(t===player){damageEntity(player,5*lbDiffK(),{x:this.x,y:this.y,z:this.z,type:'fireball',mob:m});if(!(player.effects&&player.effects.fire_res>0))player.fireT=Math.max(player.fireT||0,3)}
+    else{const bx=floor(this.x),by=floor(this.y),bz=floor(this.z);if(world.getBlock(bx,by,bz)===0)lbPlaceFire(bx,by,bz);else if(world.getBlock(bx,by+1,bz)===0)lbPlaceFire(bx,by+1,bz)}};
+  entities.push(f);playSoundAt('blaze',ex,ey,ez,1.2,0.6);m.swingT=0.4}
+// ground slam: hurts and knocks back anyone close, splashes temporary fire around the king
+function lbSlam(m,P2){const p=player;m.swingT=0.5;m.slamAnim=0.5;playSoundAt('explode',m.x,m.y,m.z,1.6,0.45);
+  for(let i=0;i<40;i++){const a=i/40*PI*2;spawnParticles('fire',m.x+Math.cos(a)*3,m.y+0.3,m.z+Math.sin(a)*3,1)}spawnParticles('smoke',m.x,m.y+0.5,m.z,16);
+  const d=Math.hypot(p.x-m.x,p.z-m.z);
+  if(!p.dead&&d<6&&Math.abs(p.y-m.y)<3.5){const hit=damageEntity(p,(d<3?7:5)*lbDiffK(),{x:m.x,y:m.y,z:m.z,type:'mob',mob:m});
+    if(!p.dead&&p.mode!=='creative'&&!p.riding){const l=d||1;p.vx+=(p.x-m.x)/l*7;p.vz+=(p.z-m.z)/l*7;p.vy=Math.max(p.vy,6)}
+    if(hit&&!(p.effects&&p.effects.fire_res>0))p.fireT=Math.max(p.fireT||0,2)}
+  const n=P2?12:8;for(let i=0;i<n;i++){const a=i/n*PI*2+Math.random()*0.4,r=2.5+Math.random()*4;const x=floor(m.x+Math.cos(a)*r),z=floor(m.z+Math.sin(a)*r);let y=floor(m.y)+2;while(y>floor(m.y)-3&&world.getBlock(x,y-1,z)===0)y--;lbPlaceFire(x,y,z)}}
+function lbSummon(m){m.p2=true;grokBigSafe('MAGMA CUBES!');showMessage('The Magma King roars and calls magma cubes to help him!');playSoundAt('blaze',m.x,m.y,m.z,1.6,0.3);
+  let n=0;for(let i=0;i<3;i++){const a=i*2.1+Math.random();const c=new Mob('magma_cube',m.x+Math.sin(a)*3,m.y+0.5,m.z+Math.cos(a)*3);c.lbMinion=true;c.angry=true;c.vy=5;if(!c.dead){entities.push(c);n++}spawnParticles('fire',c.x,c.y+0.5,c.z,10)}return n}
+function lbPunch(m){const p=player;m.swingT=0.4;damageEntity(p,6*lbDiffK(),{x:m.x,y:m.y,z:m.z,type:'mob',mob:m});playSoundAt('golem',m.x,m.y,m.z,1,0.5)}
+// the Magma King's brain, every frame (replaces the normal mob AI)
+function lavaBossMobTick(m,dt){const p=player;m.fireT=0;
+  if(m.hurtT>0)m.hurtT-=dt;if(m.invT>0)m.invT-=dt;if(m.atkCd>0)m.atkCd-=dt;if(m.swingT>0)m.swingT-=dt;if(m.slamAnim>0)m.slamAnim-=dt;
+  const dx=p.x-m.x,dz=p.z-m.z,dist=Math.hypot(dx,dz),dist3=Math.hypot(dx,p.y-m.y,dz);if(dist>0.05)m.yaw=Math.atan2(-dx,-dz);
+  let mx=0,mz=0;const P2=m.hp<=m.maxHp*0.5;
+  const active=!p.dead&&dist3<48&&game.difficulty>0||(!p.dead&&dist3<48&&m.lastHit>0);
+  if(active){
+    if(P2&&!m.p2)lbSummon(m);
+    if(P2){m.sumT=(m.sumT||25)-dt;if(m.sumT<=0){m.sumT=25;if(entities.filter(e=>e instanceof Mob&&e.lbMinion&&!e.dead&&!e.dying).length<2)lbSummon(m)}}
+    const sp=m.def.speed*(P2?1.2:1);if(dist>3){mx=dx/dist*sp;mz=dz/dist*sp}
+    // keep it from wandering into the lava ring around the arena
+    if(m.arenaBoss===undefined)m.arenaBoss=!!(world.lava&&lbArena());
+  const a=m.arenaBoss?lbArena():null;if(a&&Math.hypot(m.x+mx*0.6-(a.x+0.5),m.z+mz*0.6-(a.z+0.5))>LB_ARENA_R-1){mx=mz=0}
+    m.slamT=(m.slamT===undefined?5:m.slamT)-dt;
+    if(dist<3.4&&Math.abs(p.y-m.y)<3&&m.atkCd<=0){m.atkCd=1.3;lbPunch(m)}
+    if(m.slamT<=0&&dist<7.5){m.slamT=P2?5:6.5;lbSlam(m,P2)}
+    m.fireT0=(m.fireT0===undefined?2:m.fireT0)-dt;
+    if(m.fireT0<=0&&dist3>3&&dist3<36){m.fireT0=P2?2.2:3;lbFireball(m);if(P2)setTimeout(()=>{if(!m.dead&&!m.dying&&!player.dead)lbFireball(m)},450)}}
+  else if(m.arenaBoss){const a=lbArena();if(a){const ax=a.x+0.5-m.x,az=a.z+0.5-m.z,l=Math.hypot(ax,az);if(l>2){mx=ax/l*1.5;mz=az/l*1.5}}}
+  const acc=m.onGround?12:6;m.vx+=(mx-m.vx)*Math.min(1,acc*dt);m.vz+=(mz-m.vz)*Math.min(1,acc*dt);if((mx||mz)&&m.onGround&&m.collidedH)m.vy=8.6;
+  m.physics(dt,{step:1,friction:0.6,gravity:32,airStep:!!(mx||mz)});m.fallDist=0;
+  const a=m.arenaBoss?lbArena():null;if(a&&m.y<a.y-6){m.x=a.x+0.5;m.y=a.y+1;m.z=a.z+0.5;m.vx=m.vy=m.vz=0}
+  const hs=Math.hypot(m.vx,m.vz);m.walkAmp+=(Math.min(1,hs/2)-m.walkAmp)*Math.min(1,dt*8);m.walkT+=hs*dt*2.2;
+  if(Math.random()<dt*6)spawnParticles('fire',m.x+(Math.random()-0.5)*1.4,m.y+0.5+Math.random()*2.6,m.z+(Math.random()-0.5)*1.4,1)}
+function lavaBossDefeated(m){for(const e of entities)if(e instanceof Mob&&e.lbMinion&&!e.dead){e.dead=true;spawnParticles('smoke',e.x,e.y+0.4,e.z,6)}
+  spawnItem(m.x,m.y+1,m.z,{id:MAGMA_HEART,count:1},[0,4,0],0);lbCleanFires(0,true);
+  if(world.lava&&(m.arenaBoss||lbArena()))world.populated.add('lbDead');
+  spawnParticles('fire',m.x,m.y+1.5,m.z,50);playSound('levelup');showMessage('The Magma King is defeated! It dropped a Magma Heart.')}
+// look: a huge dark-crust golem with glowing orange and yellow cracks, burning eyes and a crown of magma spikes
+function lavaBossRender(m,part,swing,W,N){const crust=[0.50,0.31,0.23],dark=[0.36,0.22,0.17],hot=[2.2,0.9,0.15],yellow=[2.4,1.9,0.5];
+  const P2=m.hp<=m.maxHp*0.5;const pulse=1+Math.sin((game.time||0)*4)*0.15;const glow=P2?[2.6,0.55,0.1]:hot;
+  const slam=m.slamAnim>0?Math.sin(m.slamAnim/0.5*PI):0;const atk=m.swingT>0?Math.sin(m.swingT/0.4*PI):0;
+  for(const sd of [-1,1]){const r=swing*0.6*sd-atk*1.4-slam*2.2;part([-4.5,-21,-4.5,4.5,0,4.5],-15*sd,20,0,r,0,0,N,crust);part([-4.8,-22,-4.8,4.8,-16,4.8],-15*sd,20,0,r,0,0,N,dark);part([-1.2,-15,-4.7,1.2,-4,-4.6],-15*sd,20,0,r,0,0,W,glow)} // arms + crack
+  for(const sd of [-1,1])part([-4.2,0,-4.2,4.2,10,4.2],-5*sd,0,0,swing*0.5*-sd,0,0,N,dark); // legs
+  part([-11,10,-6,11,30,6],0,0,0,0,0,0,N,crust); // body
+  part([-11.4,28,-6.4,11.4,31,6.4],0,0,0,0,0,0,N,dark); // shoulders
+  part([-0.7,13,-6.2,0.7,27,-5.9],0,0,0,0,0,0,W,[glow[0]*pulse,glow[1]*pulse,glow[2]]);part([-5,19,-6.2,5,20.2,-5.9],0,0,0,0,0,0,W,glow);part([-3,15,-6.2,-1.6,16,-5.9],0,0,0,0,0,0,W,yellow);part([1.6,23,-6.2,4,24,-5.9],0,0,0,0,0,0,W,yellow); // chest cracks
+  part([-0.7,14,5.9,0.7,26,6.2],0,0,0,0,0,0,W,glow); // back crack
+  part([-6.5,31,-6,6.5,42,6],0,0,0,0,0,0,N,crust); // head
+  part([-4.6,37,-6.3,-1.4,39.4,-6.0],0,0,0,0,0,0,W,yellow);part([1.4,37,-6.3,4.6,39.4,-6.0],0,0,0,0,0,0,W,yellow); // eyes
+  part([-3.6,33,-6.3,3.6,34.2,-6.0],0,0,0,0,0,0,W,glow); // mouth crack
+  for(let i=-2;i<=2;i++)part([-1,42,-1,1,42+(i%2?3:5.5),1],i*2.2,0,0,0,0,i*0.12,W,i%2?glow:yellow); // crown
+}
+function magmaCubeRender(m,part,W,N){const sq=m.onGround?1:1.15;part([-6,0,-6,6,12*sq,6],0,0,0,0,0,0,N,[0.42,0.22,0.14]);part([-6.2,4,-6.2,6.2,6,6.2],0,0,0,0,0,0,W,[2.2,0.9,0.15]);
+  part([-4,7,-6.3,-1.5,9,-6.1],0,0,0,0,0,0,W,[2.4,1.9,0.5]);part([1.5,7,-6.3,4,9,-6.1],0,0,0,0,0,0,W,[2.4,1.9,0.5])}
 /* ---- main loop ---- */
 let lastT=performance.now();
 function loop(now){
@@ -14080,6 +14264,64 @@ function showGraphicsHelp(detail){
     '<p style="margin:0;color:#d9c7a2">Ironcraft already switches to a simpler graphics mode when WebGL2 is unavailable. This screen shows only when even that mode cannot start.</p>'+
     (detail?'<p style="margin:14px 0 0;color:#a89880;font:13px/1.4 ui-monospace,monospace;white-space:pre-wrap">'+esc(detail)+'</p>':'')+'</div>';
 }
+/* ---- ancientRuinsV1: Ancient Ruins in the Lava World, with an unlightable netherite-block portal in the middle ---- */
+const ANCIENT_FRAME=98,AR_META=14,AR_SIZE=12,AR_SALT=173; // one ruins per 12x12-chunk region (192x192 blocks), same deterministic region rule as the volcano shrine
+function ancientRuinsRegion(W,cx,cz){ // this chunk is a ruins origin? (skip it if a volcano shrine sits within 26 blocks, so the two never overlap)
+  if(!W.lava)return null;const r=W.regionOrigin(cx,cz,AR_SIZE,AR_SALT);if(!r)return null;
+  const x=cx*16+8,z=cz*16+8;let best=1e9;const pcx=cx,pcz=cz;
+  for(let dx=-12;dx<=12;dx++)for(let dz=-12;dz<=12;dz++){if(!W.regionOrigin(pcx+dx,pcz+dz,10,141))continue;best=Math.min(best,Math.hypot(dx*16,dz*16))}
+  return best<26?null:r}
+function ancientRuinsHook(W,cx,cz){const r=ancientRuinsRegion(W,cx,cz);if(r)W.placeAncientRuins(cx*16+8,cz*16+8,r)}
+Object.assign(World.prototype,{
+  placeAncientRuins(x,z,rng){ // crumbling blackstone ruins on a solid pad, netherite-look portal frame in the middle
+    const R=7;let top=-1;for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++)top=Math.max(top,this.lavaInfo(x+dx,z+dz).height);
+    const y=Math.min(Math.max(top,LAVA_SEA+2),GH-14); // pad sits at the highest ground under the ruins, and always above the lava sea
+    const BS=140,PB=141,GB=142,BA=125,NB=88,MG=126,F=ANCIENT_FRAME;
+    // solid pad and foundation down to the ground (or into the lava), so lava never gets in
+    for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++){const edge=Math.max(abs(dx),abs(dz))===R;
+      const bottom=Math.max(1,Math.min(this.lavaInfo(x+dx,z+dz).height,LAVA_SEA)-3,y-16);
+      for(let yy=bottom;yy<y;yy++)this.setGen(x+dx,yy,z+dz,yy<y-2?BA:BS,0,false);
+      const fl=edge?(rng()<0.5?BS:BA):rng()<0.1?GB:rng()<0.55?PB:BS;this.setGen(x+dx,y,z+dz,fl,0,false);
+      for(let yy=y+1;yy<=y+11;yy++)this.setGen(x+dx,yy,z+dz,0,0,false)} // clear the air above (hills, trees, lava)
+    // hillside skirt: any ground around the pad that rises above the ruins floor is cut back to floor level, so a hill never buries the ruins
+    for(let dx=-R-5;dx<=R+5;dx++)for(let dz=-R-5;dz<=R+5;dz++){if(Math.max(abs(dx),abs(dz))<=R)continue;
+      for(let yy=y+1;yy<=Math.min(CH-1,y+30);yy++){if(this.getGen(x+dx,yy,z+dz)!==0)this.setGen(x+dx,yy,z+dz,0,0,false)}}
+    // low crumbling outer wall with gaps
+    for(let dx=-R+1;dx<=R-1;dx++)for(let dz=-R+1;dz<=R-1;dz++){if(Math.max(abs(dx),abs(dz))!==R-1)continue;if(abs(dx)<=1&&dz===R-1)continue; // south entrance
+      const h=rng()<0.18?0:1+floor(rng()*2);for(let k=1;k<=h;k++)if(rng()>0.12)this.setGen(x+dx,y+k,z+dz,rng()<0.3?NB:rng()<0.5?PB:BS,0,false)}
+    // four corner pillars, broken at different heights, magma-glow caps on the tall ones
+    for(const [px,pz] of [[-5,-5],[5,-5],[-5,5],[5,5]]){const h=3+floor(rng()*4);for(let k=1;k<=h;k++)this.setGen(x+px,y+k,z+pz,rng()<0.25?NB:BS,0,false);if(h>=5||rng()<0.5)this.setGen(x+px,y+h+1,z+pz,MG,0,false)}
+    // a few fallen blocks lying around
+    for(let i=0;i<4;i++){const fx=x-4+floor(rng()*9),fz=z+(rng()<0.5?-4:4);if(abs(fx-x)<=2&&fz<z)continue;this.setGen(fx,y+1,fz,PB,0,false)}
+    // the ancient portal: a full 4 wide x 5 tall frame of ancient netherite on a small raised dais, facing south
+    for(let dx=-2;dx<=3;dx++)for(let dz=-1;dz<=1;dz++)this.setGen(x+dx,y+1,z+dz,PB,0,false);
+    for(let i=-1;i<=2;i++){this.setGen(x+i,y+2,z,F,AR_META,false);this.setGen(x+i,y+6,z,F,AR_META,false)}
+    for(let j=3;j<=5;j++){this.setGen(x-1,y+j,z,F,AR_META,false);this.setGen(x+2,y+j,z,F,AR_META,false)}
+    this.setGen(x-2,y+2,z,GB,0,false);this.setGen(x+3,y+2,z,GB,0,false); // gilded corners by the dais
+    // loot chest behind the portal
+    this.setChest(x,y+1,z-3,0,'ancient_ruins',rng,4+floor(rng()*3));
+  }});
+function isAncientFrame(x,y,z){return world.getBlock(x,y,z)===ANCIENT_FRAME&&world.getMeta(x,y,z)===AR_META} // ancientRuinsV1: a netherite block tagged with meta 14
+function ancientFrameNear(x,y,z,r){for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++)for(let dz=-r;dz<=r;dz++)if(isAncientFrame(x+dx,y+dy,z+dz))return true;return false}
+// explosions, pistons and /setblock all go through setBlock: refuse to replace or rewrite a tagged frame block
+{const _sb=World.prototype.setBlock;World.prototype.setBlock=function(x,y,z,id,meta=0,opt={}){if(!(id===ANCIENT_FRAME&&meta===AR_META)&&this.getBlock(x,y,z)===ANCIENT_FRAME&&this.getMeta(x,y,z)===AR_META)return false;return _sb.call(this,x,y,z,id,meta,opt)}} // ancientRuinsV1
+function ancientInsideFrame(x,y,z){ // is (x,y,z) in the opening of an ancient frame?
+  for(const [dx,dz] of [[1,0],[0,1]]){let a=0,b=0;while(a<3&&!isAncientFrame(x-dx*(a+1),y,z-dz*(a+1)))a++;while(b<3&&!isAncientFrame(x+dx*(b+1),y,z+dz*(b+1)))b++;
+    if(world.getBlock(x-dx*(a+1),y,z-dz*(a+1))===ANCIENT_FRAME&&world.getMeta(x-dx*(a+1),y,z-dz*(a+1))===AR_META&&world.getBlock(x+dx*(b+1),y,z+dz*(b+1))===ANCIENT_FRAME&&world.getMeta(x+dx*(b+1),y,z+dz*(b+1))===AR_META&&a+b<=2)return true}
+  return false}
+function ancientPortalFizzle(x,y,z){spawnParticles('smoke',x+0.5,y+0.5,z+0.5,24);playSoundAt('fizz',x,y,z,1,0.7);
+  const now=performance.now();if(!ancientPortalFizzle.t||now-ancientPortalFizzle.t>2500){ancientPortalFizzle.t=now;showMessage('The ancient portal refuses to light... something keeps it sealed.')}}
+function ancientRuinsUseHook(st,hd,t){ // right-click with flint and steel or a lava bucket on the ancient frame, or inside its opening: fizzle, never light
+  if(!t||!t.block)return false;const igniter=hd&&(hd.id===299||hd.id===298||hd.igniter);if(!igniter)return false;
+  const n=FACE_DIR[t.face]||[0,0,0];const fx=t.bx+n[0],fy=t.by+n[1],fz=t.bz+n[2];
+  if(!isAncientFrame(t.bx,t.by,t.bz)&&!(ancientFrameNear(fx,fy,fz,3)&&ancientInsideFrame(fx,fy,fz)))return false;
+  ancientPortalFizzle(isAncientFrame(t.bx,t.by,t.bz)?t.bx:fx,isAncientFrame(t.bx,t.by,t.bz)?t.by:fy,isAncientFrame(t.bx,t.by,t.bz)?t.bz:fz);player.swing=0.4;return true}
+function ancientRuinsLocate(args,say){const n=(args[0]||'').toLowerCase().replace(/[\s-]+/g,'_');if(!/^(ruins|ancient_ruins|ancient_ruin|ancientruins|netherite_portal)$/.test(n)){say('Usage: /locate ruins');return true}
+  if(onPublicServer()){say('/locate is off on public servers');return true}
+  goDim('lava');const hit=findStructureNear(TP_STRUCT.ancient_ruins,player.x,player.z,250);
+  if(!hit){say('No Ancient Ruins found nearby');return true}
+  say('Ancient Ruins at X '+hit.x+', Z '+hit.z+' ('+Math.round(hit.d)+' blocks away). /tp ruins takes you there.');return true}
+
 function boot(){
   try{initGL()}catch(e){console.error(e&&e.stack||e);const msg=e&&e.message||'';showGraphicsHelp(/^(no-context|no-vao|The game canvas is missing)$/.test(msg)?'':msg);return}
   buildHUD();buildGuis();setupMenus();if(typeof lifeBindMenus==='function')lifeBindMenus();setupInput();setupMobileControls();
