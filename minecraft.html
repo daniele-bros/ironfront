@@ -625,7 +625,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn modbtn" data-mod="avengers">Avengers: OFF</button>
   <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Pick a Marvel movie and play one of its heroes or its villain: Iron Man, Hulk, Thor, Captain America, Spider-Man, Ant-Man, Black Panther, Doctor Strange, the Guardians, Loki, Thanos, Ultron and more. You get their look, their weapon (Cap's shield comes back, Mjolnir and Stormbreaker call lightning) and two powers on G and H. Heroes fight that movie's enemies in waves until the villain arrives; villains face the Avengers.</div>
   <button class="btn modbtn" data-mod="hearts">Hearts: OFF</button>
-  <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Your health shows as a row of Minecraft-style hearts with every kind the game has: red hearts and half hearts, hardcore hearts with eyes, green poisoned hearts, black withered hearts, blue frozen hearts, gold absorption hearts from golden apples, a flash when you take damage, a shiver when you are nearly dead, and your horse's hearts while you ride.</div>
+  <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Your health shows as a row of pixel hearts: red hearts and half hearts, hardcore hearts with a visor, green poisoned hearts, black withered hearts, blue frozen hearts, gold absorption hearts from golden apples, a flash when you take damage, a shiver when you are nearly dead, and your horse's hearts while you ride.</div>
   <button class="btn modbtn" data-mod="enchantmode">Enchant Mode: OFF</button>
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">Enchant Mode: every 60 seconds the item you are holding (any item, even a block or food) gets a random enchantment. A countdown sits on the HUD. You can also turn it on with /enchantmode on. The anvil can put any enchant on any item at any level.</div>
   <button class="btn modbtn" data-mod="fusion">Fusion: OFF</button>
@@ -704,7 +704,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn" id="btnTimber">Tree Chopping: ON</button>
   <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Chop a tree's log with an axe and the whole tree falls: every log drops and the leaves fall off (saplings and apples too). Sneak while chopping to cut a single log. Log houses and placed leaves are left alone.</div>
   <button class="btn" id="btnHearts">Health Display: Bar</button>
-  <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Minecraft Hearts shows your health as pixel hearts: red, hardcore, poisoned, withered, frozen and gold absorption hearts, with a flash when you are hit and your horse's hearts while riding. It is your own setting and works in every world, even ones you join.</div>
+  <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Hearts shows your health as pixel hearts: red, hardcore, poisoned, withered, frozen and gold absorption hearts, with a flash when you are hit and your horse's hearts while riding. It is your own setting and works in every world, even ones you join.</div>
   <button class="btn" id="btnInfo">Show Day &amp; Coordinates: OFF</button>
   <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Shows the day you are on, the time and your X Y Z position in the top-left corner while you play. Also shown above.</div>
   <button class="btn" id="btnOptionsBack" style="margin-top:14px">Done</button>
@@ -786,7 +786,7 @@ function randInt(rng,a,b){return a+floor(rng()*(b-a+1))}
 function pick(rng,arr){return arr[floor(rng()*arr.length)]}
 function fmtTime(t){const h=floor(t/1000+6)%24,m=floor((t%1000)/1000*60);return (h<10?'0':'')+h+':'+(m<10?'0':'')+m}
 
-/* ---- Simplex noise (Stefan Gustavson's algorithm), seeded ---- */
+/* ---- Simplex noise (Stefan Gustavson's public-domain algorithm), seeded. The implementation here is original. ---- */
 class Simplex{
   constructor(seed){
     const rng=mulberry32(seed);const p=new Uint8Array(256);for(let i=0;i<256;i++)p[i]=i;
@@ -2239,18 +2239,19 @@ function buildIcons(){
     ICONS[def.id]=c.toDataURL();ICONCV[def.id]=c;
   }
 }
-// HUD icons (hearts, food, armor, bubbles)
+// HUD icons. Original pixel art: a wide heart, a stew bowl, a shield, and a rising bubble.
 function hudIcon(kind,state){
   const c=document.createElement('canvas');c.width=9;c.height=9;const x=c.getContext('2d');
-  const put=(rows,pal)=>{for(let j=0;j<9;j++)for(let i=0;i<9;i++){const ch=rows[j][i];if(pal[ch]){x.fillStyle=pal[ch];x.fillRect(i,j,1,1)}}};
-  if(kind==='heart'){const H=[".ff...ff.","fkkf.fkkf","fkkkfkkkf","fkkkkkkkf",".fkkkkkf.","..fkkkf..","...fkf...","....f....","........."];
-    const col=state==='full'?'#ff1313':state==='half'?'#ff1313':'#3b3b3b';put(H,{f:'#1a0000',k:col});if(state==='half'){put([".........","....fkkf.","....fkkkf","....fkkkf","....fkkf.","....fkf..","....f....",".........","........."],{k:'#3b3b3b',f:'#1a0000'})}
-    if(state!=='empty'){x.fillStyle='#ff7070';x.fillRect(2,2,1,1);if(state==='full')x.fillRect(3,2,1,1)}}
-  if(kind==='food'){const F=["...ffff..","..fkkkkf.","..fkkkkkf","..fkkkkkf","..ffkkkf.",".fwwfff..","fwwf.....","fwf......",".f......."];
-    const col=state==='empty'?'#3b3b3b':'#c97b33';put(F,{f:'#1a0a00',k:col,w:state==='empty'?'#2a2a2a':'#f0e0c0'});if(state==='half'){put([".........","......kk.","......kkf","......kkf","......kf.",".........",".........",".........","........."],{k:'#3b3b3b',f:'#1a0a00'})}}
-  if(kind==='armor'){const A=["..fffff..",".fkkkkkf.",".fkkkkkf.",".fkkkkkf.",".fkfkfkf.",".fkfkfkf.","..fkkkf..","...fff...","........."];
-    put(A,{f:'#1a1a1a',k:state==='empty'?'#3b3b3b':'#d0d0d0'});if(state==='half'){put([".........",".....kkf.",".....kkf.",".....kkf.",".....fkf.",".....fkf.",".....kf..",".........","........."],{k:'#3b3b3b',f:'#1a1a1a'})}}
-  if(kind==='air'){put(["...fff...","..fkkkf..",".fkkkwkf.",".fkkkkkf.",".fkkkkkf.","..fkkkf..","...fff...",".........","........."],{f:'#101030',k:'#5d8ee8',w:'#c0d8ff'})}
+  const empty='#3b3b3b';
+  const put=(rows,pal)=>{for(let j=0;j<9;j++)for(let i=0;i<9;i++){const ch=rows[j][i];if(!pal[ch])continue;const dim=state==='half'&&i>=5&&ch!=='f';x.fillStyle=dim?empty:pal[ch];x.fillRect(i,j,1,1)}};
+  if(kind==='heart'){const col=state==='empty'?empty:'#e23b3b';
+    put(["ff.....ff","fkk...kkf","fkkk.kkkf","fkkkkkkkf","fkkkkkkkf",".fkkkkkf.","..fkkkf..","...fkf...","....f...."],{f:'#3a1010',k:col});
+    if(state!=='empty'){x.fillStyle='#ffc0c0';x.fillRect(1,1,1,2)}}
+  if(kind==='food'){const col=state==='empty'?empty:'#c9843a';
+    put([".........",".kkkkkkk.","fkwwwwwwf","fkkkkkkkf","fkkkkkkkf",".fffffff.",".fkkkkkf.","..fffff..","........."],{f:'#3a2414',k:col,w:state==='empty'?empty:'#f2e2b8'})}
+  if(kind==='armor'){const col=state==='empty'?empty:'#d8d8d8';
+    put(["..fffff..",".fkkkkkf.","fkkkkkkkf","fkkkkkkkf","fkkbkkbkf",".fkkkkkf.","..fkkkf..","...fkf...","....f...."],{f:'#1c1c1c',k:col,b:'#6a6a6a'})}
+  if(kind==='air'){put(["......ff.",".ff..fkkf","fkkf.fkkf","fkkf..ff.","fkkf.....","fkkf.....",".ff......",".........","........."],{f:'#101030',k:'#6aa0ee'})}
   return c.toDataURL();
 }
 /* ===================== WORLD: CHUNKS, GENERATION, LIGHTING ===================== */
@@ -8663,9 +8664,9 @@ function swapHands(){const p=player;const t=p.off[0];p.off[0]=p.inv[p.sel];p.inv
 function shieldInHands(){const p=player;const m=p.inv[p.sel];if(m&&ITEMS[m.id].shield)return m;const o=p.off[0];if(o&&ITEMS[o.id].shield)return o;return null}
 function updateHotbar(){const hb=$('hotbar').children;const ob=$('offhandBox').firstChild;if(ob)renderSlot(ob);for(let i=0;i<9;i++){renderSlot(hb[i]);hb[i].classList.toggle('sel',i===player.sel)}
   const st=player.inv[player.sel];const tag=st?st.id+'|'+(st.ench?Object.keys(st.ench).map(k=>k+st.ench[k]).join(','):''):'';if(player.sel!==lastSel||tag!==player._heldTag){lastSel=player.sel;player._heldTag=tag;const n=$('itemname');n.textContent=st?stackName(st):'';n.style.opacity=1;clearTimeout(itemNameT);itemNameT=setTimeout(()=>n.style.opacity=0,1500)}}
-/* ---- Hearts mod: Minecraft-style pixel hearts ---- */
-const HEART_ROWS=['.XX...XX.','XLLX.XLLX','XLFFXFFFX','XFFFFFFFX','.XFFFFFX.','..XFFFX..','...XFX...','....X....'];
-const HEART_HARD=['.XX...XX.','XLLX.XLLX','XEEFXFEEX','XFFFFFFFX','.XFEEEFX.','..XFFFX..','...XFX...','....X....']; // hardcore: eyes and a grin
+/* ---- Hearts mod: original pixel hearts (wide lobes, a visor on the hardcore face) ---- */
+const HEART_ROWS=['XX.....XX','XLL...LLX','XFFF.FFFX','XFFFFFFFX','XFFFFFFFX','.XFFFFFX.','..XFFFX..','...XFX...'];
+const HEART_HARD=['XX.....XX','XLL...LLX','XFFF.FFFX','XEFEFEFEX','XFFFFFFFX','.XFFFFFX.','..XFFFX..','...XFX...']; // hardcore: a dark visor, not a face
 const HEART_COL={normal:{F:'#ff1313',L:'#ff7b7b'},hardcore:{F:'#ff1313',L:'#ff7b7b',E:'#5a0000'},poison:{F:'#4e9331',L:'#8bd56c'},wither:{F:'#101010',L:'#3a3a3a'},frozen:{F:'#3ab3da',L:'#a0e9ff'},absorb:{F:'#f1c232',L:'#ffe98a'},mount:{F:'#d94c2f',L:'#ff9d82'},container:{F:'#5c5c5c',L:'#7a7a7a'},flash:{F:'#fff',L:'#fff',E:'#aaa'}};
 const HEART_CACHE={};
 function heartSprite(kind,half){const key=kind+(half?'h':'');if(HEART_CACHE[key])return HEART_CACHE[key];const S=2,c=document.createElement('canvas');c.width=9*S;c.height=9*S;const x=c.getContext('2d');const rows=kind==='hardcore'?HEART_HARD:HEART_ROWS;const col=HEART_COL[kind];
@@ -10930,7 +10931,7 @@ function setupMenus(){
   const smoothLabel=()=>$('btnSmooth').textContent='Smooth Lighting: '+(meshSmooth()?'ON':'OFF');$('btnSmooth').onclick=()=>{if(R.webgl2)opts.smooth=!opts.smooth;else R.liteSmooth=!R.liteSmooth;smoothLabel();if(world)for(const c of world.chunks.values())c.dirty=true};smoothLabel();
   $('btnTimber').onclick=()=>{opts.timber=!opts.timber;$('btnTimber').textContent='Tree Chopping: '+(opts.timber?'ON':'OFF');saveOpts()};$('btnTimber').textContent='Tree Chopping: '+(opts.timber!==false?'ON':'OFF');
   $('btnKeepInv').onclick=()=>{opts.keepInv=!opts.keepInv;$('btnKeepInv').textContent='Keep Inventory on Death: '+(opts.keepInv?'ON':'OFF');saveOpts();if(opts.keepInv)showMessage('On public servers your items always drop when you die')};$('btnKeepInv').textContent='Keep Inventory on Death: '+(opts.keepInv?'ON':'OFF');
-  const heartsLabel=()=>$('btnHearts').textContent='Health Display: '+(opts.hearts?'Minecraft Hearts':'Bar');$('btnHearts').onclick=()=>{opts.hearts=!opts.hearts;heartsLabel();saveOpts();if(game.state==='playing')updateHUD()};heartsLabel();
+  const heartsLabel=()=>$('btnHearts').textContent='Health Display: '+(opts.hearts?'Pixel Hearts':'Bar');$('btnHearts').onclick=()=>{opts.hearts=!opts.hearts;heartsLabel();saveOpts();if(game.state==='playing')updateHUD()};heartsLabel();
   const infoLabel=()=>$('btnInfo').textContent='Show Day & Coordinates: '+(opts.info?'ON':'OFF');$('btnInfo').onclick=()=>{opts.info=!opts.info;infoLabel();saveOpts();updateInfoHud()};infoLabel();
   $('btnClouds').onclick=()=>{opts.clouds=!opts.clouds;$('btnClouds').textContent='Clouds: '+(opts.clouds?'ON':'OFF')};$('btnClouds').textContent='Clouds: '+(opts.clouds?'ON':'OFF');
 }
