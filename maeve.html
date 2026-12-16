@@ -142,21 +142,33 @@ function audio() {
   } catch (e) { return null; }
 }
 
-// Real horse calls, trimmed and normalized. Whinny: Hü, public domain,
-// https://commons.wikimedia.org/wiki/File:Wiehern.ogg
+// Real horse calls. Each neigh picks one of the two whinnies.
+// Whinny 1: shadoWisp, "horse neigh shortened.wav", CC0 1.0, shortened from
+// foxen10 "Horse_Whinny.wav" (also CC0 1.0).
+// https://freesound.org/people/shadoWisp/sounds/269571/
+// https://freesound.org/people/foxen10/sounds/149024/
+// Whinny 2: Joseph Sardin, "Horse Neighing #3", CC0 1.0.
+// https://bigsoundbank.com/horse-neighing-3-s0863.html
+// https://bigsoundbank.com/licenses.html
 // Snort: Denis Chardonnet, CC0 1.0, https://bigsoundbank.com/breath-of-a-horse-2-s0286.html
-const HORSE_URL = { whinny: 'assets/sounds/horse-whinny.mp3', snort: 'assets/sounds/horse-snort.mp3' };
-const horseEl = { whinny: new Audio(HORSE_URL.whinny), snort: new Audio(HORSE_URL.snort) };
-horseEl.whinny.preload = 'auto';
-horseEl.snort.preload = 'auto';
+const HORSE_URL = { whinny: 'assets/sounds/horse-whinny.mp3', whinny2: 'assets/sounds/horse-whinny-2.mp3', snort: 'assets/sounds/horse-snort.mp3' };
+const horseEl = {};
 const horseBuf = {};
+let lastWhinny = '';
+['whinny', 'whinny2', 'snort'].forEach((k) => { horseEl[k] = new Audio(HORSE_URL[k]); horseEl[k].preload = 'auto'; });
 function loadHorseBufs() {
   const a = audio();
   if (!a || horseBuf.loading) return;
   horseBuf.loading = true;
-  ['whinny', 'snort'].forEach((k) => {
+  ['whinny', 'whinny2', 'snort'].forEach((k) => {
     fetch(HORSE_URL[k]).then((r) => r.arrayBuffer()).then((b) => a.decodeAudioData(b)).then((buf) => { horseBuf[k] = buf; }).catch(() => {});
   });
+}
+function pickWhinny() {
+  let k = Math.random() < 0.5 ? 'whinny' : 'whinny2';
+  if (k === lastWhinny) k = k === 'whinny' ? 'whinny2' : 'whinny';
+  lastWhinny = k;
+  return k;
 }
 function playClip(kind, gain) {
   if (!soundOn) return;
@@ -185,8 +197,10 @@ function playClip(kind, gain) {
 }
 function playHorseVoice() {
   loadHorseBufs();
-  playClip('whinny', 0.72);
-  setTimeout(() => { if (soundOn) playClip('snort', 0.38); }, 1380);
+  const kind = pickWhinny();
+  playClip(kind, 0.72);
+  const dur = horseBuf[kind] ? horseBuf[kind].duration : 1.5;
+  setTimeout(() => { if (soundOn) playClip('snort', 0.38); }, Math.min(1450, Math.max(800, (dur - 0.12) * 1000)));
 }
 
 function tone(opts) {
