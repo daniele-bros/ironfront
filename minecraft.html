@@ -255,6 +255,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
 <div id="hud">
   <div id="crosshair"></div>
   <div id="bossbar" style="display:none"><div id="bossname">Void Dragon</div><div class="bbar"><i id="bossfill"></i></div></div>
+  <div id="mhHud" style="display:none;position:absolute;top:34px;left:50%;transform:translateX(-50%);font-size:16px;font-weight:bold;color:#ffe9a8;text-shadow:2px 2px 0 #200;background:rgba(30,0,0,.5);padding:4px 12px;border:2px solid rgba(255,90,60,.6);border-radius:4px;white-space:pre;text-align:center;pointer-events:none;line-height:1.35"></div>
   <div id="grokHud" style="display:none;position:absolute;top:52px;right:12px;font-size:18px;font-weight:bold;color:#9fe8ff;text-shadow:2px 2px 0 #001018;background:rgba(0,10,20,.45);padding:4px 10px;border:1px solid rgba(120,220,255,.4)"></div>
   <div id="grokBig" style="position:absolute;top:30%;left:50%;transform:translateX(-50%);font-size:44px;font-weight:bold;color:#9fe8ff;text-shadow:3px 3px 0 #001018,0 0 18px #3cf;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap"></div>
   <div id="grokSay" style="display:none;position:absolute;top:84px;left:50%;transform:translateX(-50%);width:560px;max-width:90%;font-size:16px;color:#e8f8ff;background:rgba(5,12,24,.82);border:2px solid #4cd3ff;padding:8px 12px;text-shadow:1px 1px 0 #000"></div>
@@ -646,6 +647,8 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">The whole world is the End: the big main island, the outer islands and the Void Dragon. The exit portal stays shut, so you are stuck there! Pale Chorus Crystal trees with purple crystal leaves grow on the islands: their wood makes planks, and their leaves drop saplings and Chorus Berries. If you fall into the void you float back to spawn. Switch it on when you create a new world.</div>
   <button class="btn modbtn" data-mod="lavaonly">Lava Only: OFF</button>
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">The whole world is the Lava World: volcanoes, lava rivers and fire mobs, and you are stuck there! Magma Trees with blackstone trunks and glowing orange leaves grow on the ash plains. The leaves never burn, and they drop Magma saplings and spicy Magma Peppers. Switch it on when you create a new world.</div>
+  <button class="btn modbtn" data-mod="manhunt">Manhunt: OFF</button>
+  <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">There is a BOUNTY on your head! You start with fully OP gear (enchanted netherite armour and tools, golden apples, ender pearls) plus a Viper SMG and a Heavy Sniper that never run out of bullets. Hunters come in waves that get bigger: cloaked Assassins sneak up and dash in to stab, and Snipers paint you with a red laser before they fire (keep moving!). Escape by reaching the extraction pad about 600 blocks away: follow the red flare beam and the arrow at the top, then hold the pad for 10 seconds. Works in the Overworld, so it turns off One Block, Jungle War and the Only mods.</div>
   <button class="btn modbtn" data-mod="grokshowdown">Grok Showdown: OFF</button>
   <div class="hint" style="color:#aaa;width:440px;margin:4px 0 0">You have ONE HOUR of play time to prepare. Then Grok arrives! Talk to him (press T) and ask him questions, then fight him to the death. Win and he drops a Key Card that opens the Grok Vault near spawn: chests full of stacked loot and every armor set in the game, even God armor. Switch it on when you create a new world.</div>
   <button class="btn modbtn" data-mod="hazards">Hazards: ON</button>
@@ -2771,7 +2774,7 @@ function dimOnlyOf(){const m=game.mods;if(!m)return null;for(const k of DIM_ONLY
 function dimOnlyName(k){return k==='nether'?'Nether':k==='end'?'End':'Lava World'}
 function dimOnlyNorm(m){ // only one dimension-only mod at a time, and never together with the other world-shape mods
   if(!m)return m;let keep=null;for(const k of DIM_ONLY_KEYS)if(m[k]){if(keep)m[k]=false;else keep=k}
-  if(keep){m.oneblock=false;m.war2=false}return m}
+  if(keep){m.oneblock=false;m.war2=false}if(keep||m.oneblock||m.war2)m.manhunt=false; /* manhuntModV1: Manhunt needs the normal Overworld */return m}
 function dimOnlyStuck(){const k=dimOnlyOf();if(!k)return false;showMessage("You're stuck in the "+dimOnlyName(k)+'!');return true}
 // a dimension change is stopped when a dimension-only world would be left (going back INTO it is fine)
 function dimOnlyBlocksTravel(dest){const k=dimOnlyOf();if(!k)return false;if(dest===k)return false;return dimOnlyStuck()}
@@ -3252,6 +3255,7 @@ function renderFrame(dt){
   EB.clear();EBI.clear();
   {const rd2=(rd+24)*(rd+24),P=R.planes;for(const e of entities){if(e.dead)continue;if(e.x!==undefined&&!e.noCull){const ddx=e.x-ex,ddz=e.z-ez;if(ddx*ddx+ddz*ddz>rd2)continue;const m=Math.max(e.w||1,e.h||1,2)+1.5;if(P&&!aabbInFrustum(P,e.x-m,e.y-m,e.z-m,e.x+m,e.y+(e.h||1)+m,e.z+m))continue}e.render(EB,EBI,dt)}} // only entities within render distance and in view are tessellated
   if(world.war2)war2Wall(EB);
+  if(game.mh||MH_TR.length)mhRender(EB); // manhuntModV1
   if(vehChaseOn()||(game.cam&&!(player.riding&&player.riding.def&&player.riding.def.vehicle)))renderAvatar(EB,EBI,dt);
   renderParticles(EB);
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -3350,7 +3354,7 @@ function drawHand(dt){const gl=R.gl;const p=player;const st=p.inv[p.sel];const i
   if(st&&def.shield){const tf=makeTF(0.62-ba*0.32+bob,-0.55+ba*0.3+swingY*0.3+bob,-0.85+ba*0.1,-0.25-ba*0.1,-0.55+ba*0.35,-0.25+ba*0.2,0,0,0,1);flat(id,tf,1.1);return}
   if(!st){EB.clear();const tf=makeTF(0.75+bob,-0.7+swingY+bob,-0.85,-0.55+swingR*0.5,swingR*0.6+0.9,0.35,0,0,0,1);skinHand(EB,tf,l);EB.draw(R.progE,R.atlasTex,{vp:proj,fogStart:100,fogEnd:200});return}
   if(def.gun&&GUN_MODELS[id]){if(p.scoped)return;const fp=GUN_FP[id];const kick=Math.pow(1-sw,2)*(def.gun.recoil*5+0.2);EB.clear();
-    const tf=makeTF(fp[1]+bob,fp[2]+bob*0.7-kick*0.015,fp[3]+kick*0.07,0.13-kick*0.03,kick*0.2,0.03,0,0,0,fp[0]);drawGun(EB,tf,id,l,sw,st&&st.att);EB.draw(R.progE,R.atlasTex,{vp:proj,fogStart:100,fogEnd:200});return}
+    const tf=makeTF(fp[1]+bob,fp[2]+bob*0.7-kick*0.015,fp[3]+kick*0.07,0.13-kick*0.03,kick*0.2,0.03,0,0,0,fp[0]);drawGun(EB,tf,id,l,sw,st&&st.att);if(def.mhGun&&p.mhFlashN>0){p.mhFlashN--;mhFlashFP(EB,tf,id)}EB.draw(R.progE,R.atlasTex,{vp:proj,fogStart:100,fogEnd:200});return}
   if(wpnModel(id)){if(p.scoped)return;const fp=WPN_FP[id]||(ITEMS[id]&&ITEMS[id].tool==='spear'?WPN_FP[468]:null),ch=Math.min(1,p.bowCharge||0),th=Math.sin(sw*PI);EB.clear();let tf;
     if(id===301)tf=makeTF(fp[1]-ch*0.22+bob+swingY*0.3,fp[2]+ch*0.06+bob*0.7,fp[3]+ch*0.1,0.5-ch*0.3+swingR*0.25,0.05,-0.35+ch*0.25,0,0,0,fp[0]); // upright on the right, canted, drawn in toward the eye as it is pulled
     else if(fp.length>4)tf=makeTF(fp[1]+bob+th*0.05,fp[2]+bob*0.7-th*0.1,fp[3]-th*0.25,fp[4]+swingR*0.25,fp[5]+swingR*0.8,fp[6],0,0,0,fp[0]); // hero weapons: their own grip, chopped forward on a swing
@@ -3459,7 +3463,7 @@ class Arrow extends Entity{constructor(x,y,z,vx,vy,vz,owner,dmg){super(x,y,z);th
     const nx=this.x+this.vx*dt,ny=this.y+this.vy*dt,nz=this.z+this.vz*dt;
     // entity hit
     if(this.bullet&&!this.shell)bulletNearMiss(this,nx,ny,nz);const targets=this.ghost?[]:this.owner&&this.owner.def&&(this.owner.def.soldier||this.owner.aiEnemy)?soldierTargets(this):this.owner==='player'?entities.filter(e=>(e instanceof Mob||e.hittable)&&!e.dead&&e!==this.skip&&!(this.bullet&&e.team==='player'&&e.def&&e.def.soldier)):(MP.active&&MP.host?[player,...[...MP.remote.values()].filter(r=>!r.hidden&&r.hasTarget)]:[player]);
-    for(const t of targets){if(t.dead||(this._pierced&&this._pierced.has(t)))continue;const w=t.w/2+0.1;const hit=t.def&&t.def.ship?shipSegHit(t,ox,oy,oz,nx,ny,nz):segAABB(ox,oy,oz,nx,ny,nz,t.x-w,t.y-0.1,t.z-w,t.x+w,t.y+t.h+0.1,t.z+w);if(hit){if(this.onImpact){this.x=nx;this.y=ny;this.z=nz;this.onImpact(t);this.dead=true;return}if(this.bullet&&this.volley&&t.lastVolley===this.volley)t.invT=0;if(this.bullet)t.lastVolley=this.volley;if(damageEntity(t,enchArrowDmg(this,t),{x:ox,y:oy,z:oz,type:'arrow',shooter:this.owner,crit:this.crit,kb:this.kb||4,fromMob:this.owner!=='player',thrown:this.thrown,breach:this.breach||0,loot:this.loot||0})){enchOnImpact(this,t);if(enchRetrievable(this)){if(this.loyalty){this.returning=true;this.x=nx;this.y=ny;this.z=nz;playSound('arrowhit');return}else{this.x=nx;this.y=ny;this.z=nz;this.stuck=true;this.vx=this.vy=this.vz=0;playSound('arrowhit');return}}if(this.extraShot){playSound('arrowhit');this.dead=true;return}if(this.effect&&t===player)player.effects[this.effect]=Math.max(player.effects[this.effect]||0,this.effectT);if(this.tipped&&t!==player)applyPotion(this.tipped,1,false,t);if(this.flame&&t!==player)t.fireT=Math.max(t.fireT||0,5)}playSound('arrowhit');if((this.pierce|0)>0){this.pierce--;this._pierced=this._pierced||new Set();this._pierced.add(t);continue}this.dead=true;return}}
+    for(const t of targets){if(t.dead||(this._pierced&&this._pierced.has(t)))continue;const w=t.w/2+0.1;const hit=t.def&&t.def.ship?shipSegHit(t,ox,oy,oz,nx,ny,nz):segAABB(ox,oy,oz,nx,ny,nz,t.x-w,t.y-0.1,t.z-w,t.x+w,t.y+t.h+0.1,t.z+w);if(hit){if(this.onImpact){this.x=nx;this.y=ny;this.z=nz;this.onImpact(t);this.dead=true;return}if(this.bullet&&((this.volley&&t.lastVolley===this.volley)||this.noInv))t.invT=0;if(this.bullet)t.lastVolley=this.volley;if(damageEntity(t,enchArrowDmg(this,t),{x:ox,y:oy,z:oz,type:'arrow',shooter:this.owner,crit:this.crit,kb:this.kb||4,fromMob:this.owner!=='player',thrown:this.thrown,breach:this.breach||0,loot:this.loot||0})){enchOnImpact(this,t);if(enchRetrievable(this)){if(this.loyalty){this.returning=true;this.x=nx;this.y=ny;this.z=nz;playSound('arrowhit');return}else{this.x=nx;this.y=ny;this.z=nz;this.stuck=true;this.vx=this.vy=this.vz=0;playSound('arrowhit');return}}if(this.extraShot){playSound('arrowhit');this.dead=true;return}if(this.effect&&t===player)player.effects[this.effect]=Math.max(player.effects[this.effect]||0,this.effectT);if(this.tipped&&t!==player)applyPotion(this.tipped,1,false,t);if(this.flame&&t!==player)t.fireT=Math.max(t.fireT||0,5)}playSound('arrowhit');if((this.pierce|0)>0){this.pierce--;this._pierced=this._pierced||new Set();this._pierced.add(t);continue}this.dead=true;return}}
     // block hit
     const segLen=sqrt((nx-ox)**2+(ny-oy)**2+(nz-oz)**2);const bh=raycast(ox,oy,oz,nx-ox,ny-oy,nz-oz,segLen,false);
     if(bh&&bh.block&&this.onImpact){this.x=bh.x;this.y=bh.y;this.z=bh.z;this.onImpact(null);this.dead=true;return}
@@ -3469,7 +3473,7 @@ class Arrow extends Entity{constructor(x,y,z,vx,vy,vz,owner,dmg){super(x,y,z);th
     if(this.y<0||this.age>30||(this.extraShot&&this.age>6))this.dead=true;
     if(this.crit&&Math.random()<dt*20)spawnParticles('crit',this.x,this.y,this.z,1);
   }
-  render(EB){const l=lightAt(this.x,this.y,this.z);const tf=makeTF(this.x,this.y,this.z,this.yaw,this.pitch,0,0,0,0,1);if(this.spear){const mat=this.stack&&ITEMS[this.stack.id]&&ITEMS[this.stack.id].mat;const mc=(MAT[mat]&&MAT[mat].color)||[200,200,200];const C=[mc[0]/255,mc[1]/255,mc[2]/255],S=[0.45,0.32,0.18];EB.box(tf,-0.03,-0.03,-0.7,0.03,0.03,0.55,TEX.white,S,l,true);EB.box(tf,-0.045,-0.045,-0.95,0.045,0.045,-0.7,TEX.white,C,l,true);EB.box(tf,-0.025,-0.025,-1.12,0.025,0.025,-0.95,TEX.white,C,l,true);return}if(this.trident){const c=[0.35,0.85,0.8],d=[0.25,0.6,0.58];EB.box(tf,-0.04,-0.04,-0.55,0.04,0.04,0.55,TEX.white,d,l,true);EB.box(tf,-0.04,-0.04,-0.95,0.04,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,-0.2,-0.04,-0.85,-0.12,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,0.12,-0.04,-0.85,0.2,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,-0.2,-0.04,-0.6,0.2,0.04,-0.52,TEX.white,c,l,true);return}if(this.bullet){const bw=this.big?0.07:0.03;EB.box(tf,-bw,-bw,this.big?-0.45:-0.25,bw,bw,0.05,TEX.white,this.col||[1,0.85,0.4],[1,1],true);return}EB.box(tf,-0.03,-0.03,-0.35,0.03,0.03,0.25,TEX.white,[0.6,0.5,0.35],l,true);EB.box(tf,-0.05,-0.05,-0.45,0.05,0.05,-0.35,TEX.white,[0.8,0.8,0.85],l,true);EB.box(tf,-0.08,-0.01,0.1,0.08,0.01,0.3,TEX.white,[0.9,0.9,0.9],l,true);EB.box(tf,-0.01,-0.08,0.1,0.01,0.08,0.3,TEX.white,[0.9,0.9,0.9],l,true)}
+  render(EB){const l=lightAt(this.x,this.y,this.z);const tf=makeTF(this.x,this.y,this.z,this.yaw,this.pitch,0,0,0,0,1);if(this.spear){const mat=this.stack&&ITEMS[this.stack.id]&&ITEMS[this.stack.id].mat;const mc=(MAT[mat]&&MAT[mat].color)||[200,200,200];const C=[mc[0]/255,mc[1]/255,mc[2]/255],S=[0.45,0.32,0.18];EB.box(tf,-0.03,-0.03,-0.7,0.03,0.03,0.55,TEX.white,S,l,true);EB.box(tf,-0.045,-0.045,-0.95,0.045,0.045,-0.7,TEX.white,C,l,true);EB.box(tf,-0.025,-0.025,-1.12,0.025,0.025,-0.95,TEX.white,C,l,true);return}if(this.trident){const c=[0.35,0.85,0.8],d=[0.25,0.6,0.58];EB.box(tf,-0.04,-0.04,-0.55,0.04,0.04,0.55,TEX.white,d,l,true);EB.box(tf,-0.04,-0.04,-0.95,0.04,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,-0.2,-0.04,-0.85,-0.12,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,0.12,-0.04,-0.85,0.2,0.04,-0.55,TEX.white,c,l,true);EB.box(tf,-0.2,-0.04,-0.6,0.2,0.04,-0.52,TEX.white,c,l,true);return}if(this.bullet){const bw=this.big?0.07:0.03;const tr=this.tracer?Math.min(this.tracer,0.05+this.age*90):0.05;EB.box(tf,-bw,-bw,this.big?-0.45:-0.25,bw,bw,tr,TEX.white,this.col||[1,0.85,0.4],[1,1],true);return} /* manhuntModV1: tracer tail */EB.box(tf,-0.03,-0.03,-0.35,0.03,0.03,0.25,TEX.white,[0.6,0.5,0.35],l,true);EB.box(tf,-0.05,-0.05,-0.45,0.05,0.05,-0.35,TEX.white,[0.8,0.8,0.85],l,true);EB.box(tf,-0.08,-0.01,0.1,0.08,0.01,0.3,TEX.white,[0.9,0.9,0.9],l,true);EB.box(tf,-0.01,-0.08,0.1,0.01,0.08,0.3,TEX.white,[0.9,0.9,0.9],l,true)}
 }
 /* ---- tank shell: a heavy arrow that flies a little flat, then explodes on the first block or mob it touches ---- */
 class TankShell extends Arrow{constructor(x,y,z,vx,vy,vz,tank){super(x,y,z,vx,vy,vz,'player',0);this.tank=tank;this.noGravity=true;this.w=0.3;this.h=0.3;this.kb=0;this.shell=true}
@@ -4741,7 +4745,7 @@ class Mob extends Entity{
     if(type==='slime'){this.setSize(Math.random()<0.4?3:Math.random()<0.5?2:1);this.hopT=Math.random()*2}
     this.tpT=2+Math.random()*4;this.drinkT=0;this.stareT=0;this.drinking=0;this.screamT=0;this.tamed=false;this.sitting=false;this.prey=null;this.shakeT=0;
     if(type==='horse'){this.color=floor(Math.random()*7);this.hp=this.maxHp=15+floor(Math.random()*16);this.hspeed=7+Math.random()*6;this.hjump=7.5+Math.random()*4;this.temper=0;this.temperMax=floor(Math.random()*100);this.saddled=false;this.rider=null;this.buckT=0;this.jumpCd=0;this.gallopT=0}
-    if(typeof noMobsOn==='function'&&noMobsOn()&&type!=='soldier'&&type!=='nemesis'&&type!=='grok'&&hostileMobType(type,this))this.dead=true;
+    if(typeof noMobsOn==='function'&&noMobsOn()&&type!=='soldier'&&type!=='nemesis'&&type!=='grok'&&type!=='assassin'&&type!=='mh_sniper'&&hostileMobType(type,this))this.dead=true;
   }
   setSize(n){this.size=n;this.w=0.51*n;this.h=0.51*n;this.hp=this.maxHp=n*n;this.dmgOverride=n===1?0:n}
   mount(){const p=player;if(p.riding||this.rider||this.baby)return false;if(this.def.vehicle==='sub'&&!this.subBoard())return false;p.riding=this;this.rider=p;this.moveDir=null;this.panicT=0;p.sneaking=false;p.h=1.8;p.eyeHeight=1.62;
@@ -5182,6 +5186,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     if(this.def.static){this.updateShulker(dt);return}
     if(this.type==='grok'){grokMobTick(this,dt);return} // grokShowdownV1
     if(this.type==='magma_king'){lavaBossMobTick(this,dt);return} // lavaBossV1
+    if(this.type==='assassin'){mhAssassinTick(this,dt);return}if(this.type==='mh_sniper'){mhSniperTick(this,dt);return} // manhuntModV1
     if(this.def.nemesis)nemesisTick(this,dt);
     if(this.def.soldier){this.soldierTick(dt);return}
     if(this.def.spec&&this.def.spec.fly&&this.def.spec.kind!=='vehicle'&&!this.rider)this.customFly(dt);
@@ -5317,7 +5322,8 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     else this.angry=true;
     if(playerStruck(src)&&this.def.bearCharge){this.chargeT=12;this.angry=true;this.boltT=0;this.panicT=0;this.panicYaw=0}
   }
-  onDeath(){const r=Math.random;if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this); // lavaBossV1if(this.def.vehicle&&!this.boomed&&!this.def.noBoom){this.boomed=true;explode(this.x,this.y+1,this.z,this.def.vehicle==='bomber'?4:2.5)}if(this.type==='slime'&&this.size>1){const n=2+floor(r()*3);for(let i=0;i<n;i++){const s=new Mob('slime',this.x+(r()-0.5)*this.w,this.y+0.2,this.z+(r()-0.5)*this.w);s.setSize(this.size-1);s.vx=(r()-0.5)*6;s.vz=(r()-0.5)*6;s.vy=4;s.angry=this.angry;entities.push(s)}}
+  onDeath(){const r=Math.random;if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this); /* lavaBossV1 */if(this.mhHunter)mhHunterDied(this); /* manhuntModV1 */
+    if(this.def.vehicle&&!this.boomed&&!this.def.noBoom){this.boomed=true;explode(this.x,this.y+1,this.z,this.def.vehicle==='bomber'?4:2.5)}if(this.type==='slime'&&this.size>1){const n=2+floor(r()*3);for(let i=0;i<n;i++){const s=new Mob('slime',this.x+(r()-0.5)*this.w,this.y+0.2,this.z+(r()-0.5)*this.w);s.setSize(this.size-1);s.vx=(r()-0.5)*6;s.vz=(r()-0.5)*6;s.vy=4;s.angry=this.angry;entities.push(s)}}
     const drops=game.randomDrops?randomDrops():this.def.drops(r,this);if(!game.randomDrops&&typeof lootMobDrops==='function')lootMobDrops(this,drops);if(game.mods&&game.mods.guns&&!this.def.passive&&!this.def.animal&&Math.random()<0.6)drops.push([Math.random()<0.75?463:464,2+floor(Math.random()*4)]);const loot=this.lastHit>game.time-5?(this.lootLvl||0):0;for(const d of drops){if(d[0]&&d[1]>0)spawnItem(this.x,this.y+0.3,this.z,{id:d[0],count:d[1]+(loot?floor(r()*(loot+1)):0)},null,undefined,{local:!(MP.active&&MP.host)})}
     if(this.lastHit>game.time-5)spawnXP(this.x,this.y+0.3,this.z,this.def.xp[0]+floor(Math.random()*(this.def.xp[1]-this.def.xp[0]+1)));playSoundAt(this.def.sound+'_death',this.x,this.y,this.z)}
   interact(stack){ // right click by player, returns true if consumed action
@@ -5462,6 +5468,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
         part([-6,10,-6,6,11,6],0,24,0,hp,hy,0,N,hat);part([-4,11,-4,4,15,4],0,24,0,hp,hy,0.1,N,hat);part([-3,15,-3,3,19,3],0,24,0,hp,hy,0.25,N,hat);part([-2,19,-2,2,23,2],0,24,0,hp,hy,0.45,N,hat);break}
       case 'nemesis':{heroNpcRender(this,EB,EBI);break}
       case 'grok':{grokRender(this,part,swing,W,N);break}
+      case 'assassin':{mhAssassinRender(this,part,swing,W,N);break} case 'mh_sniper':{mhSniperRender(this,part,swing,W,N);break} // manhuntModV1
       case 'magma_king':{lavaBossRender(this,part,swing,W,N);break} case 'magma_cube':{magmaCubeRender(this,part,W,N);break} // lavaBossV1
       case 'silverfish':{const c=[0.55,0.56,0.6];for(let i=0;i<5;i++){const w=[1.5,2,2,1.5,1][i],h=[2,3,3,2,1.5][i],z0=-6+i*2.6,sw=Math.sin(this.walkT*3+i*0.9)*(0.4+this.walkAmp*1.2);part([-w+sw,0,z0,w+sw,h,z0+2.6],0,0,0,0,0,0,i===0?N:N,c)}break}
       case 'spider':case 'cave_spider':case 'crystal_crawler':case 'obsidian_mite':{const c=this.type==='obsidian_mite'?[0.12,0.08,0.17]:this.type==='crystal_crawler'?[0.72,0.36,0.86]:this.type==='cave_spider'?[0.1,0.22,0.38]:[0.22,0.2,0.2];part([-3,5,-3,3,11,3],0,0,0,0,0,0,N,c);part([-5,4,3,5,12,15],0,0,0,0,0,0,N,c);part([-4,-4,-8,4,4,0],0,8,-3,hp,hy,0,face(this.type==='cave_spider'?TEX.cave_spider_face:TEX.spider_face),c);
@@ -6174,7 +6181,7 @@ function fireGun(st,hd){const p=player;const g=hd.gun;if(g.needGuns&&!(game.mods
   p.gunHeld=true;p.gunCd=g.rate;const volley=(game.volley=(game.volley||0)+1);if(p.mode!=='creative'&&!g.free&&!(st.att&&st.att.extmag&&volley%2))removeItem(g.ammo,1);damageItem(st,1);
   const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();
   const att=st.att||{};let spread=(g.scope||att.scope)&&!p.scoped?(g.hipSpread||g.spread*3):g.spread;if(att.grip)spread*=0.7;if(att.laser)spread*=0.7;if(att.suppressor)spread*=0.9;for(let i=0;i<g.pellets;i++){const sx=d[0]+(Math.random()-0.5)*spread*2,sy=d[1]+(Math.random()-0.5)*spread*2,sz=d[2]+(Math.random()-0.5)*spread*2;const L=sqrt(sx*sx+sy*sy+sz*sz);
-    const b=new (g.rocket?Rocket:Arrow)(e[0]+d[0]*0.6,e[1]+d[1]*0.6-0.05,e[2]+d[2]*0.6,sx/L*g.speed,sy/L*g.speed,sz/L*g.speed,'player',g.dmg);b.bullet=!g.rocket;b.noGravity=true;b.kb=g.pellets>1?2:3;b.volley=volley;if(g.vehMul)b.vehMul=g.vehMul;if(g.col){b.col=g.col;b.big=true}entities.push(b)}
+    const b=new (g.rocket?Rocket:Arrow)(e[0]+d[0]*0.6,e[1]+d[1]*0.6-0.05,e[2]+d[2]*0.6,sx/L*g.speed,sy/L*g.speed,sz/L*g.speed,'player',g.dmg);b.bullet=!g.rocket;b.noGravity=true;b.kb=g.pellets>1?2:3;b.volley=volley;if(g.vehMul)b.vehMul=g.vehMul;if(g.col){b.col=g.col;b.big=true}if(g.tracer)b.tracer=g.tracer;if(g.noInv)b.noInv=true;if(g.pierce)b.pierce=g.pierce;entities.push(b)}if(g.shake)game.shake=Math.max(game.shake||0,g.shake);if(hd.mhGun)mhTracer(g);
   if(!att.suppressor)spawnParticles('flash',e[0]+d[0]*1.5+0.15,e[1]+d[1]*1.5-0.2,e[2]+d[2]*1.5,g.pellets>1?6:3);
   if(att.suppressor)playSound('pop',0.5,0.5);else playSound(g.snd,1,0.9+Math.random()*0.2);p.pitch+=g.recoil*(att.grip?0.4:1);if(g.rocket){game.shake=Math.max(game.shake||0,0.6);spawnParticles('smoke',e[0]+d[0]*1.2,e[1]+d[1]*1.2-0.3,e[2]+d[2]*1.2,8)}p.swing=0;p.exh+=0.02}
 
@@ -10779,8 +10786,8 @@ function wtApplyChunk(W,c){
 function findSpawn(){return findSpawnFor(world)}
 function findSpawnFor(W){if(W.oneBlock)return [0.5,OB_Y+1.05,0.5]; /* oneBlockV1 */if(game.mods&&game.mods.war2)return [CTF_BASE.blue[0]+0.5,W.columnInfo(CTF_BASE.blue[0],CTF_BASE.blue[1]).height+2,CTF_BASE.blue[1]-7.5];/* Jungle War: inside the blue depot, by the flag pole */if(typeof lifePlace==='function'&&lifePlace()==='island'){for(let r=48;r<130;r+=3){for(let a=0;a<PI*2;a+=0.28){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>=SEA+1&&info.height<=SEA+5&&info.biome===BI.beach)return [x+0.5,info.height+1,z+0.5]}}return [80.5,SEA+4,0.5]}if(typeof lifePlace==='function'&&lifePlace()==='ocean'){for(let r=0;r<400;r+=4){for(let a=0;a<PI*2;a+=0.5){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>SEA+1)return [x+0.5,info.height+1,z+0.5]}}return [0.5,SEA+4,0.5]}for(let r=0;r<400;r+=8){for(let a=0;a<PI*2;a+=0.7){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>SEA+1&&info.biome!==BI.mountains&&info.biome!==BI.ocean)return [x+0.5,info.height+1,z+0.5]}}return [0.5,80,0.5]}
 /* ---- world lifecycle ---- */
-const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion',hazards:'Hazards',nomobs:'No Hostile Mobs',god:'God',skyislands:'Sky Islands',crystalcaves:'Crystal Caves',candyland:'Candy Land',oneblock:'One Block',grokshowdown:'Grok Showdown',netheronly:'Nether Only',endonly:'End Only',lavaonly:'Lava Only'};
-function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,god:false,hazards:true,nomobs:false,skyislands:false,crystalcaves:false,candyland:false,oneblock:false,grokshowdown:false,netheronly:false,endonly:false,lavaonly:false},m);dimOnlyNorm(game.mods);const g=game.mods;if(g.noMobs){g.nomobs=true;delete g.noMobs}if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;if(g.nomobs&&typeof purgeMobs==='function')purgeMobs();
+const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion',hazards:'Hazards',nomobs:'No Hostile Mobs',god:'God',skyislands:'Sky Islands',crystalcaves:'Crystal Caves',candyland:'Candy Land',oneblock:'One Block',grokshowdown:'Grok Showdown',netheronly:'Nether Only',endonly:'End Only',lavaonly:'Lava Only',manhunt:'Manhunt'};
+function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;const old=game.mods||{};game.mods=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,god:false,hazards:true,nomobs:false,skyislands:false,crystalcaves:false,candyland:false,oneblock:false,grokshowdown:false,netheronly:false,endonly:false,lavaonly:false,manhunt:false},m);dimOnlyNorm(game.mods);const g=game.mods;if(g.noMobs){g.nomobs=true;delete g.noMobs}if(g.war2)g.war=true;if(g.lifelike)g.camping=true;if(g.war){g.guns=true;if(!old.war&&typeof warKit==='function')warKit()}if(!g.avengers&&game.hero)heroClear();if(g.avengers&&!old.avengers)game.heroAsked=false;if(g.nomobs&&typeof purgeMobs==='function')purgeMobs();
   if(g.weather&&!game.wx)game.wx={storm:false,I:0,t:20+Math.random()*40,lt:4,flash:0,tornado:null};else if(!g.weather&&game.wx){stopWeatherLoops();game.wx=null}
   game.hx=g.horror?(game.hx||{amb:15,beat:0}):null;
   if(g.apocalypse&&!game.ax)game.ax={wave:0,next:60,active:false,mobs:[],warned:{},left:0};else if(!g.apocalypse&&game.ax){for(const mb of game.ax.mobs)mb.dead=true;game.ax=null;$('waveHud').style.display='none'}
@@ -10788,6 +10795,7 @@ function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;cons
   const list=worldList();const meta=list.find(w=>w.id===game.worldId);if(meta){meta.mods=Object.assign({},g);meta.drops=g.random?'random':'normal';localStorage.setItem('ic_worlds',JSON.stringify(list))}
   if(MP.active&&MP.host&&!fromHost)mpSend({t:'mods',mods:g});
   if(g.grokshowdown&&!old.grokshowdown&&!game.grok)showMessage('Grok Showdown starts its one-hour clock in a new world: switch it on when you create a new world'); // grokShowdownV1
+  if(g.manhunt&&!old.manhunt&&!game.mh&&!(MP.active&&!MP.host)){if(world.dimKey==='over'&&!world.oneBlock&&!world.war2)mhStart([player.x,player.y,player.z],true);else{g.manhunt=false;showMessage('Manhunt needs the normal Overworld')}}else if(!g.manhunt&&old.manhunt&&game.mh)mhStop(); // manhuntModV1
   if(g.oneblock&&!old.oneblock&&!world.oneBlock)showMessage('One Block makes a brand new void world: switch it on when you create a new world'); // oneBlockV1
   {const dk=DIM_ONLY_KEYS.find(q=>g[q]&&!old[q]);if(dk&&world.dimKey!==DIM_ONLY[dk])showMessage(MODN[dk]+' makes a brand new world that is the '+dimOnlyName(DIM_ONLY[dk])+': switch it on when you create a new world')} // dimOnlyModsV1
   if(g.fusion&&!old.fusion&&!(MP.active)){giveItems(184,1);showMessage('Fusion: you got a Fusion Table. Place it and right-click it.')}if(g.enchantmode&&!old.enchantmode){game.enchModeT=60;game._enchTickAt=null}if(!g.enchantmode){const h=$('enchHud');if(h)h.style.display='none'}
@@ -10828,7 +10836,7 @@ function startWorld(meta,save){game.godOwner=null;fuseReset();fuseLoad(save&&sav
   game.spawns={};game.mySpawn=null;game.mySpawnShown=false;game.wmpPvp=[];game.wmpPB={};game.pvpHud=null;game.wmpRB=null;game.war=null;game.hero=null;game.heroAsked=false;game.wmpBattle=null;game.wmpCounter=null;wmAsk=false;wmCd=null;game.dims={over:null,nether:null,end:null,lava:null};game.modDimStash={};game.homeMsg=null;game.gen=meta.gen||(save&&save.gen)||1;game.ctfSize=[5,10,30,100].includes(+meta.ctfSize)?+meta.ctfSize:10;game.ctf=null;world=new World(meta.seed);game.seed=meta.seed;game.worldId=meta.id;game.worldName=meta.name;game.difficulty=game.mods.hardcore?3:(game.mods.apocalypse?Math.max(1,meta.diff):meta.diff);game.randomDrops=game.mods.random;entities.length=0;particles.length=0;activeFurnaces.clear();game.plates=new Map();game.nukeTimers=new Map();game.nukeTimerDim=new Map();if(MP.active)for(const r of MP.remote.values()){r.dead=false;entities.push(r)}
   {const dk=dimOnlyOf();if(!save&&dk){world=dimOnlyWorld(dk);game.dims.over=null}} // dimOnlyModsV1: a new dimension-only world IS that dimension
   const p=player;if(p._godHp){p._godHp=false;p.maxHp=20}p.godPower=null;game._godAsked=false;game._godAskedWorn=false;p.mode=meta.mode;p.inv.fill(null);p.armor.fill(null);p.off[0]=null;p.sel=0;p.hp=20;p.absorb=0;p.absorbT=0;p.coldT=0;p.frozen=false;p.koT=0;$('koov').style.opacity=0;p.effLvl={};p.swimming=false;p.hunger=20;p.sat=5;p.exh=0;p.xp=0;p.level=0;p.dead=false;p.flying=false;p.effects={};p.spawn=null;p.fireT=0;p.air=300;p.vx=p.vy=p.vz=0;p.riding=null;if(typeof lifeResetStats==='function')lifeResetStats();
-  game.grok=(save&&save.grok)||null;if(game.grok&&game.grok.phase==='fight'){game.grok.phase='talk';game.grok.talkT=-60} /* grokShowdownV1 */
+  game.grok=(save&&save.grok)||null;game.mh=(save&&save.mh)||null; /* manhuntModV1 */if(game.grok&&game.grok.phase==='fight'){game.grok.phase='talk';game.grok.talkT=-60} /* grokShowdownV1 */
   if(save){if(game.ax&&save.apoc)game.ax.wave=save.apoc.wave||0;world.time=save.time;world.day=save.day||0;game.worldSpawn=save.spawn;world.savedMods={};for(const k in save.mods)world.savedMods[k]=save.mods[k];world.savedBents=save.bents||{};world.populated=new Set(save.pop||[]);
     legacyFixStacks(save,0);delete save[LEGACY_DIM];if(Array.isArray(save.items))save.items=save.items.filter(Boolean);const sp=save.player;if(sp.hp<=0)game.respawnOnLoad=true;Object.assign(p,{x:sp.x,y:sp.y,z:sp.z,yaw:sp.yaw,pitch:sp.pitch,hp:sp.hp,hunger:sp.hunger,sat:sp.sat,xp:sp.xp,level:sp.level,sel:sp.sel,spawn:sp.spawn,flying:sp.flying||false,thirst:sp.thirst,temp:sp.temp,stam:sp.stam});if(p.thirst===undefined&&typeof lifeResetStats==='function')lifeResetStats();p.off[0]=sp.offhand||null;for(let i=0;i<36;i++)p.inv[i]=sp.inv[i]||null;for(let i=0;i<4;i++)p.armor[i]=sp.armor[i]||null;fuseSanitize();godLoadPower(sp);
     game.pendingMobs=save.mobs||[];game.pendingItems=save.items||[];nukeTimersLoad(save.nukeT);game.warWins=save.warWins|0;game.godOwner=(MP.active&&MP.host&&save.godOwner&&save.godOwner.id)?{id:String(save.godOwner.id).slice(0,64),name:String(save.godOwner.name||'Player').slice(0,16)}:null;game._warLoaded=true;wmpLoad(save.war);game.spawns=save.spawns||{};if(save.ctf){game.ctf=ctfNorm(save.ctf);if(game.ctf)game.ctf.you='blue'}game.hero=save.hero?heroLoad(save.hero):null;if(game.hero)game.heroAsked=true;
@@ -10850,7 +10858,7 @@ function startWorld(meta,save){game.godOwner=null;fuseReset();fuseLoad(save&&sav
     if(i<need.length)setTimeout(step,0);else{finishLoad()}};setTimeout(step,10);
 }
 function finishLoad(){const p=player;if(!game.pendingMobs.length&&player.spawn===null&&world.time===1000){}
-  if(game.freshWorld){const s=world.oneBlock?findSpawn():findSurfaceSpawn(p.x,p.z);game.worldSpawn=s;p.x=s[0];p.y=s[1];p.z=s[2];game.freshWorld=false;if(dimOnlyOf()&&world.dimKey===dimOnlyOf())dimOnlySetupFresh(); /* dimOnlyModsV1: safe spawn in the dimension */if(game.mods&&game.mods.grokshowdown&&world.dimKey==='over'&&!world.oneBlock&&!(MP.active&&!MP.host))grokStart(); /* grokShowdownV1 */if(world.war2&&!(MP.active&&!MP.host))war2Setup(s); /* joinFloodGuard: a guest gets the bases from the host's world data; building them again sent 200,000+ block packets to the host */
+  if(game.freshWorld){const s=world.oneBlock?findSpawn():findSurfaceSpawn(p.x,p.z);game.worldSpawn=s;p.x=s[0];p.y=s[1];p.z=s[2];game.freshWorld=false;if(dimOnlyOf()&&world.dimKey===dimOnlyOf())dimOnlySetupFresh(); /* dimOnlyModsV1: safe spawn in the dimension */if(game.mods&&game.mods.grokshowdown&&world.dimKey==='over'&&!world.oneBlock&&!(MP.active&&!MP.host))grokStart(); /* grokShowdownV1 */if(game.mods&&game.mods.manhunt&&world.dimKey==='over'&&!world.oneBlock&&!world.war2&&!(MP.active&&!MP.host))mhStart(s,true); /* manhuntModV1 */if(world.war2&&!(MP.active&&!MP.host))war2Setup(s); /* joinFloodGuard: a guest gets the bases from the host's world data; building them again sent 200,000+ block packets to the host */
     if(typeof lifePlace==='function'&&lifePlace()){lifeFreshSpawn(s);if(typeof lifeKit==='function')lifeKit()}
     else if(!world.oneBlock&&!dimOnlyOf())for(const type of ['sheep','pig','cow','chicken','horse']){for(let t=0;t<12;t++){const a=Math.random()*PI*2,r=8+Math.random()*14;if(spawnPack(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),type==='chicken'?4:3,false)>0)break}}}else{const bx=floor(p.x),bz=floor(p.z);if(!feetHeadFree(bx,floor(p.y),bz,false)){const spot=safeSpotNear(p.x,p.z);p.x=spot[0];p.y=spot[1];p.z=spot[2]}}
   if(game.legacyHome){game.legacyHome=false;const s=game.worldSpawn||findSurfaceSpawn(0,0);ensureChunks(s[0],s[2],2);const spot=safeSpotNear(s[0],s[2]);p.x=spot[0];p.y=spot[1];p.z=spot[2];p.vx=p.vy=p.vz=0;p.fallDist=0;{const hm=game.homeMsg;setTimeout(()=>showMessage(hm||'The dimension you were in is gone, so you are back at the world spawn. Try the new Lava World!'),600)}} // lavaWorldV1: a player saved in the removed dimension comes home safely
@@ -10872,7 +10880,7 @@ function saveWorld(){if(!world||game.state!=='playing'||game.noSave)return;const
   const overSaveWorld=world.dimKey==='over'?world:(game.dims.over?game.dims.over.world:null);
   if(overSaveWorld){for(const c of overSaveWorld.chunks.values()){const k=c.cx+','+c.cz;if(!overSaveWorld.savedMods)overSaveWorld.savedMods={};if(!overSaveWorld.savedBents)overSaveWorld.savedBents={};if(c.mods.size)overSaveWorld.savedMods[k]=Array.from(c.mods);if(c.bents.size)overSaveWorld.savedBents[k]=Array.from(c.bents)}Object.assign(mods,overSaveWorld.savedMods||{});Object.assign(bents,overSaveWorld.savedBents||{})}
   const mobs=[],items=[];const overEnts=world.dimKey==='over'?entities:(game.dims.over?game.dims.over.ents:[]);for(const e of overEnts){if(e.dead)continue;if(e instanceof Wither&&!e.dying)mobs.push({type:'wither',x:e.x,y:e.y,z:e.z,hp:e.hp});else if(e instanceof Mob&&!e.dying&&e.type!=='grok'&&!e.grokDrone)mobs.push({type:e.type,x:e.x,y:e.y,z:e.z,hp:e.hp,baby:e.baby,growT:e.growT,sheared:e.sheared,woolId:e.woolId,prof:e.prof,tradeSeed:e.tradeSeed,vlevel:e.vlevel,vxp:e.vxp,uses:e.trades?e.trades.map(t=>t.uses):undefined,tamed:e.tamed||undefined,sitting:e.sitting||undefined,color:e.color,hspeed:e.hspeed,hjump:e.hjump,saddled:e.saddled||undefined,maxHp:e.type==='horse'?e.maxHp:undefined,size:e.size,demand:e.trades?e.trades.map(t=>t.demand||0):undefined,restocks:e.restocks,tm:e.def.soldier?e.team:undefined,nt:e.def.soldier?e.nation:undefined,kd:e.def.soldier?e.kind:undefined,gn:e.def.soldier?e.gunId:undefined,el:e.elite||undefined,od:e.def.soldier?e.order:undefined,op:e.def.soldier&&e.orderPos?e.orderPos:undefined});else if(e instanceof ItemEntity)items.push({x:e.x,y:e.y,z:e.z,id:e.stack.id,count:e.stack.count,dur:e.stack.dur,ench:e.stack.ench,items:e.stack.items})}
-  const save={v:1,ch:CH,grok:game.grok||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[])};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
+  const save={v:1,ch:CH,grok:game.grok||undefined,mh:game.mh||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[])};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
   const wid=game.worldId;const nt=nukeTimersSave();if(nt)save.nukeT=nt;if(game.warWins)save.warWins=game.warWins;if(game.godOwner&&MP.active&&MP.host)save.godOwner=game.godOwner;if(game.war)save.war=wmpSave();if(game.ctf&&world&&world.war2)save.ctf=ctfSave();if(game.hero)save.hero=heroSave();if(game.spawns&&Object.keys(game.spawns).length)save.spawns=game.spawns;{const fz=fuseSave();if(fz)save.fusions=fz}const packed=packSave(save);SaveDB.put('ic_world_'+wid,packed).then(ok=>{if(ok)return;let done=false;try{localStorage.setItem('ic_world_'+wid,JSON.stringify(save));done=true}catch(e){}if(!done&&game.time-saveFailT>60){saveFailT=game.time;showMessage('Save failed: the browser gave no room to save. Free space by removing old worlds from the world list.')}});
   try{const list=worldList();const m=list.find(w=>w.id===wid);if(m){m.played=Date.now();localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}
   if(ridePos){p.y=ridePos[1]}game.lastSave=game.time;
@@ -10907,7 +10915,7 @@ function setupMenus(){
   $('btnCreate').onclick=()=>{MP.createPublic=false;$('createTitle').textContent='Create New World';$('wName').value='New World';$('wSeed').value='';showMenu('createMenu')};$('btnCreateBack').onclick=()=>{if(MP.createPublic){MP.createPublic=false;showMenu('mpMenu')}else showMenu('worldMenu')};
   const mods={weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,enchantmode:false,god:false,hazards:true,nomobs:false};
   const refreshFun=()=>{for(const b of document.querySelectorAll('.modbtn')){const k=b.dataset.mod;b.textContent=MODN[k]+': '+(mods[k]?'ON':'OFF');b.style.color=mods[k]?'#8f8':''}const on=Object.keys(mods).filter(k=>mods[k]);$('btnFun').textContent='Fun Mods: '+(on.length?on.map(k=>MODN[k]).join(', '):'None')};
-  let funLive=false;$('btnFun').onclick=()=>{funLive=false;$('funHint').textContent='Mix and match. You can change them later from the pause menu.';showMenu('funMenu')};for(const b of document.querySelectorAll('.modbtn'))b.onclick=()=>{const mk=b.dataset.mod;mods[mk]=!mods[mk];if(mk==='war'&&mods.war)mods.guns=true;if(mods[mk]&&typeof DIM_ONLY_KEYS!=='undefined'){if(DIM_ONLY_KEYS.includes(mk)){for(const q of DIM_ONLY_KEYS)if(q!==mk)mods[q]=false;mods.oneblock=false;mods.war2=false}else if(mk==='oneblock'||mk==='war2')for(const q of DIM_ONLY_KEYS)mods[q]=false} /* dimOnlyModsV1 */refreshFun()};
+  let funLive=false;$('btnFun').onclick=()=>{funLive=false;$('funHint').textContent='Mix and match. You can change them later from the pause menu.';showMenu('funMenu')};for(const b of document.querySelectorAll('.modbtn'))b.onclick=()=>{const mk=b.dataset.mod;mods[mk]=!mods[mk];if(mk==='war'&&mods.war)mods.guns=true;if(mods[mk]&&typeof DIM_ONLY_KEYS!=='undefined'){if(DIM_ONLY_KEYS.includes(mk)){for(const q of DIM_ONLY_KEYS)if(q!==mk)mods[q]=false;mods.oneblock=false;mods.war2=false}else if(mk==='oneblock'||mk==='war2')for(const q of DIM_ONLY_KEYS)mods[q]=false} /* dimOnlyModsV1 */if(mods[mk]){if(mk==='manhunt'){for(const q of DIM_ONLY_KEYS)mods[q]=false;mods.oneblock=false;mods.war2=false}else if(mk==='oneblock'||mk==='war2'||DIM_ONLY_KEYS.includes(mk))mods.manhunt=false} /* manhuntModV1 */refreshFun()};
   // from the pause menu: edit the mods of the world you are playing and apply them on the spot
   $('btnModsP').onclick=()=>{if(MP.active&&!MP.host){showMessage('Only the host can change fun mods');return}Object.assign(mods,game.mods);refreshFun();funLive=true;$('funHint').textContent='Changes apply to this world right away and are saved with it.';showMenu('funMenu')};
   $('btnFunDone').onclick=()=>{if(funLive){funLive=false;applyModsLive(Object.assign({},mods));for(const k in mods)mods[k]=false;mods.hazards=true;refreshFun();showMenu('pauseMenu')}else showMenu('createMenu')};$('btnFunClear').onclick=()=>{for(const k in mods)mods[k]=false;refreshFun()};refreshFun();hzWireUI();
@@ -11205,7 +11213,7 @@ function applySpecPiece(k,pc,key){const sp=pc.spec;if(!sp)return;paintSpecTextur
     const id=CUSTOM_WEAPON0+k;defItem(id,mat+'_'+tt,{label:sp.name,icon:tt,mat,stack:1,tool:tt,tier:MAT[mat].tier,speed:tt==='spear'?1:MAT[mat].speed,dur:MAT[mat].dur,dmg:TOOL_DMG[tt][mat],atkSpd:TOOL_SPD[tt][mat],fuel:0,burnHit:!!sp.fire,custom:true});
     const base=sp.dmg>=15?263:sp.dmg>=9?260:4;const shape={sword:[base,base,256],spear:[base,256,256],axe:[base,base,base,256],pickaxe:[base,base,base,256,256]}[tt]||[base,base,256];if(key!==undefined){shapeless(shape.concat([key]),[id,1]);RECIPES[RECIPES.length-1].custom=true}}}
 function customArmorPerks(){const set=new Set();if(!player||!player.armor)return set;for(const a of player.armor){if(!a)continue;const d=ITEMS[a.id];if(d&&d.perks)for(const x of d.perks)set.add(x)}return set}
-function tickCustomArmor(dt){const p=player;grokTick(dt);lavaBossTick(dt); /* lavaBossV1 */if(p.dead){if(p._godHp)godHeartsOff();return}godTick(dt);oneBlockTick(dt);const perks=customArmorPerks();if(!perks.size)return;if(perks.has('fireproof')&&p.fireT>0)p.fireT=0;if(perks.has('regen')){p.regenT=(p.regenT||0)+dt;if(p.regenT>2.5){p.regenT=0;if(p.hp<p.maxHp){p.hp=Math.min(p.maxHp,p.hp+1);updateHUD()}}}}
+function tickCustomArmor(dt){const p=player;grokTick(dt);lavaBossTick(dt); /* lavaBossV1 */manhuntTick(dt); /* manhuntModV1 */if(p.dead){if(p._godHp)godHeartsOff();return}godTick(dt);oneBlockTick(dt);const perks=customArmorPerks();if(!perks.size)return;if(perks.has('fireproof')&&p.fireT>0)p.fireT=0;if(perks.has('regen')){p.regenT=(p.regenT||0)+dt;if(p.regenT>2.5){p.regenT=0;if(p.hp<p.maxHp){p.hp=Math.min(p.maxHp,p.hp+1);updateHUD()}}}}
 /* ---- Mod kinds: food, tools, armour, guns, vehicles, creatures, structures, recipes and world rules ----
    Every piece is plain data (kind + data object, optional 16x16 photo in px). Nothing is ever stored or run as code, so a shared piece is safe:
    MOD_SCHEMA[kind] is the one table that builds the Mod Maker form, fills defaults and validates (modPieceValid). */
@@ -14171,7 +14179,8 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
       say('- Ships on water: Patrol Boat (12 blocks, driver + twin machine gun, 14 blocks/s) and Destroyer (50 blocks, captain, two deck guns with explosive shells and an anti-air cannon that aims up to 85 degrees, 6 blocks/s). V changes seat, left click fires. /spawn patrol boat or /spawn destroyer near water, or craft their eggs from iron blocks, planks and diamonds.');
       say('- Extra war-only guns and anti-aircraft guns.');return}
     case 'modcapture':{modCaptureCmd(args,say);return}
-    case 'spawn':case 'summon':{if(cmd==='spawn'&&!args.length){if(onPublicServer())spawnTpRequest('spawn',say);else runCommand('tp spawn');return}if(onPublicServer()&&pubSpawnHost(args,say))return;if(guestSpawnCmd(args,say))return;if(enemyAirCmd(args,say))return;if(soldierCmd(args,say))return;if(/^(landmark|scene)s?$/i.test(args[0]||'')){nsCommand(args.slice(1),say);return}if(/portal/i.test(args.join('_'))&&!/ruin/i.test(args.join('_'))){spawnNetherPortal(say,portalKindOf(args.join('_')));return}{const dn=(args[0]||'').toLowerCase().replace(/[\s-]+/g,'_');const dd=DISASTER_ALIAS[dn]||(DISASTER_NAMES.includes(dn)?dn:null);if(dd){startDisaster(dd,args[1],say);return}}const words=args.filter(a=>!/^\d+$/.test(a)),num=args.find(a=>/^\d+$/.test(a));const t=words.join('_');const type=t&&!structExact(t)?mobTypeFromName(t):null;if(!type&&spawnStructureAt(t,say))return;if(!type){say('Mobs: '+MOB_TYPES.map(k=>mobLabel(k)).join(', '));say('Structures: '+spawnStructList()+' (built where you are looking)');return}if(MOBDEF[type].ship){spawnShipCmd(type,say);return}const n=clamp(parseInt(num)||1,1,20);const d=eyeDir();for(let i=0;i<n;i++)entities.push(new Mob(type,p.x+d[0]*3+(Math.random()-0.5)*2,p.y+0.5,p.z+d[2]*3+(Math.random()-0.5)*2));say('Spawned '+n+' '+mobLabel(type));return}
+    case 'spawn':case 'summon':{if(cmd==='spawn'&&!args.length){if(onPublicServer())spawnTpRequest('spawn',say);else runCommand('tp spawn');return}if(onPublicServer()&&pubSpawnHost(args,say))return;if(guestSpawnCmd(args,say))return;if(enemyAirCmd(args,say))return;if(mhSummonCmd(args,say))return;if(soldierCmd(args,say))return;if(/^(landmark|scene)s?$/i.test(args[0]||'')){nsCommand(args.slice(1),say);return}if(/portal/i.test(args.join('_'))&&!/ruin/i.test(args.join('_'))){spawnNetherPortal(say,portalKindOf(args.join('_')));return}{const dn=(args[0]||'').toLowerCase().replace(/[\s-]+/g,'_');const dd=DISASTER_ALIAS[dn]||(DISASTER_NAMES.includes(dn)?dn:null);if(dd){startDisaster(dd,args[1],say);return}}const words=args.filter(a=>!/^\d+$/.test(a)),num=args.find(a=>/^\d+$/.test(a));const t=words.join('_');const type=t&&!structExact(t)?mobTypeFromName(t):null;if(!type&&spawnStructureAt(t,say))return;if(!type){say('Mobs: '+MOB_TYPES.map(k=>mobLabel(k)).join(', '));say('Structures: '+spawnStructList()+' (built where you are looking)');return}if(MOBDEF[type].ship){spawnShipCmd(type,say);return}const n=clamp(parseInt(num)||1,1,20);const d=eyeDir();for(let i=0;i<n;i++)entities.push(new Mob(type,p.x+d[0]*3+(Math.random()-0.5)*2,p.y+0.5,p.z+d[2]*3+(Math.random()-0.5)*2));say('Spawned '+n+' '+mobLabel(type));return}
+    case 'manhunt':case 'hunt':{mhCmd(args,say);return} // manhuntModV1
     case 'godpower':case 'godchoice':{if(!(game.mods&&game.mods.god)){say('Turn on the God mod first');return}if(!godHasAll()){say('You need all four God armour pieces first');return}if(!godCan()){godOnlyOne();return}godAsk();return}
     case 'hero':case 'avenger':case 'avengers':case 'villain':heroCmd(args,say);return;
     case 'morph':case 'unmorph':case 'disguise':morphCmd(cmd,args,say);return;
@@ -14308,6 +14317,214 @@ function lavaBossRender(m,part,swing,W,N){const crust=[0.50,0.31,0.23],dark=[0.3
 }
 function magmaCubeRender(m,part,W,N){const sq=m.onGround?1:1.15;part([-6,0,-6,6,12*sq,6],0,0,0,0,0,0,N,[0.42,0.22,0.14]);part([-6.2,4,-6.2,6.2,6,6.2],0,0,0,0,0,0,W,[2.2,0.9,0.15]);
   part([-4,7,-6.3,-1.5,9,-6.1],0,0,0,0,0,0,W,[2.4,1.9,0.5]);part([1.5,7,-6.3,4,9,-6.1],0,0,0,0,0,0,W,[2.4,1.9,0.5])}
+/* ---- manhuntModV1: the MANHUNT fun mod. There is a bounty on your head. You start with fully OP gear and two guns with
+   infinite bullets (the Viper SMG and the Heavy Sniper), and hunters come for you in waves that get bigger and meaner:
+   Assassins (dark, cloaked, fast, they dash in and stab) and Snipers (they keep their distance, paint you with a red
+   laser for about two seconds, then fire one heavy shot: keep moving!). Escape by reaching the extraction pad about
+   600 blocks away (follow the red flare beam and the HUD arrow), then hold the pad for 10 seconds until extraction. ---- */
+const MH_SMG=749,MH_SNIPER=750,MH_EGG_A=751,MH_EGG_S=752,MH_EXT_DIST=600,MH_HOLD=10,MH_MAX_A=8,MH_MAX_S=4;
+{const tintPal=(icon,tn)=>{const ip=ICONDEF[icon];if(!ip)return null;const pal={};for(const c in ip[1]){const v=ip[1][c];pal[c]=Array.isArray(v)&&'mhdgGwWvstSLpr'.includes(c)?v.map((x,i)=>Math.min(255,Math.round(x*tn[i]))):v}return [ip[0],pal]};
+  const ps=tintPal('smg',[0.55,0.5,0.55]),pn=tintPal('sniper',[0.6,0.66,0.55]);
+  defItem(MH_SMG,'viper_smg',Object.assign({label:'Viper SMG',icon:'smg',stack:1,mhGun:true,gun:{dmg:4,rate:0.08,speed:125,spread:0.04,pellets:1,ammo:463,auto:true,snd:'gun',recoil:0.008,free:true,tracer:4,col:[2.4,1.7,0.5],noInv:true}},ps?{iconPal:ps}:{}));
+  defItem(MH_SNIPER,'heavy_sniper',Object.assign({label:'Heavy Sniper',icon:'sniper',stack:1,mhGun:true,gun:{dmg:70,rate:1.5,speed:260,spread:0.0015,hipSpread:0.03,pellets:1,ammo:463,auto:false,snd:'sniper',recoil:0.12,scope:true,scopeK:0.12,free:true,tracer:9,pierce:2,col:[1.9,1.6,0.6],noInv:true,shake:0.35}},pn?{iconPal:pn}:{}));
+  defItem(MH_EGG_A,'assassin_spawn_egg',{label:'Assassin Spawn Egg',icon:'egg',iconPal:['egg',{m:[22,20,28],l:[150,40,210]}],spawnMob:'assassin',stack:16});
+  defItem(MH_EGG_S,'hunter_sniper_spawn_egg',{label:'Hunter Sniper Spawn Egg',icon:'egg',iconPal:['egg',{m:[70,82,46],l:[230,40,40]}],spawnMob:'mh_sniper',stack:16});
+  // held models: the Viper SMG is a blacked-out SMG with red stripes and a red-dot sight; the Heavy Sniper is a long olive
+  // anti-materiel rifle with a muzzle brake, a box magazine and a bipod
+  const tint=(src,t)=>GUN_MODELS[src].map(b=>{const o=Object.assign({},b[7]||{}),c=o.col||[1,1,1];const w=b[6]==='gun_wood';const tt=w?[0.36,0.4,0.3]:t;o.col=[c[0]*tt[0],c[1]*tt[1],c[2]*tt[2]];return b.slice(0,6).concat([w?'gun_metal':b[6],o])});
+  const RED=[2.4,0.25,0.2],MZ=['gun_dark','gun_dark','gun_dark','gun_dark','gun_dark','gun_muzzle'],N5={f:[5]};
+  GUN_MODELS[MH_SMG]=tint(478,[0.5,0.5,0.56]).concat([[1.72,4.2,-8.5,1.86,4.9,4.5,'gun_steel',{col:RED}],[-1.86,4.2,-8.5,-1.72,4.9,4.5,'gun_steel',{col:RED}],
+    [-0.9,6.6,-5,0.9,8.6,-1.5,'gun_dark',{col:[0.5,0.5,0.55]}],[-0.6,7.1,-5.1,0.6,8.2,-4.95,'gun_lens',{col:[3,0.35,0.3]}]]);
+  GUN_MODELS[MH_SNIPER]=tint(466,[0.62,0.66,0.6]).concat([[-0.9,4.7,-50,0.9,6.5,-40,'gun_dark',{col:[0.55,0.55,0.6]}],[-1.7,4.1,-55,1.7,7.1,-50,'gun_dark',{col:[0.5,0.5,0.55]}],
+    [1.7,4.9,-54,1.8,6.3,-51,'gun_steel'],[-1.8,4.9,-54,-1.7,6.3,-51,'gun_steel'],[-1.2,4.5,-56,1.2,6.7,-55,MZ,N5],
+    [-1.3,-5,-9,1.3,1,-3,'gun_metal',{col:[0.4,0.42,0.36]}],[-2.6,-6,-33,-1.9,4.7,-32.3,'gun_steel'],[1.9,-6,-33,2.6,4.7,-32.3,'gun_steel']]);
+  GUN_FP[MH_SMG]=GUN_FP[478];GUN_FP[MH_SNIPER]=[0.024,0.4,-0.5,-0.74]}
+// ---- the hunters ----
+MOBDEF.assassin={hp:40,w:0.6,h:1.9,speed:6.3,dmg:11,noDespawn:true,noBurn:true,follow:64,drops:r=>[[312,r()<0.3?1:0],[277,r()<0.5?1:0],[308,r()<0.08?1:0]],xp:[6,9],sound:'hurt'};
+MOBDEF.mh_sniper={hp:30,w:0.6,h:1.9,speed:3.4,dmg:26,noDespawn:true,noBurn:true,follow:80,drops:r=>[[277,1],[308,r()<0.25?1:0]],xp:[8,11],sound:'hurt'};
+MOB_LABEL.assassin='Assassin';MOB_LABEL.mh_sniper='Hunter Sniper';MOB_TYPES.push('assassin','mh_sniper');
+if(typeof MOB_BY_LABEL!=='undefined'){MOB_BY_LABEL.assassin='assassin';MOB_BY_LABEL.assassins='assassin';MOB_BY_LABEL.hunter_sniper='mh_sniper';MOB_BY_LABEL.mh_sniper='mh_sniper'}
+function mhOn(){return !!(game.mods&&game.mods.manhunt&&game.mh)}
+function mhHost(){return !(typeof MP!=='undefined'&&MP.active&&!MP.host)}
+function mhHunters(){const a=[];for(const e of entities)if(e instanceof Mob&&!e.dead&&!e.dying&&(e.type==='assassin'||e.type==='mh_sniper'))a.push(e);return a}
+function mhFmt(t){t=Math.max(0,floor(t));return String(floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
+function mhDiffK(){return [0.6,0.8,1,1.3][game.difficulty|0]||1}
+function mhLOS(ax,ay,az,bx,by,bz){const dx=bx-ax,dy=by-ay,dz=bz-az,L=Math.hypot(dx,dy,dz);if(L<0.5)return true;const h=raycast(ax,ay,az,dx/L,dy/L,dz/L,L,false);return !(h&&h.block)}
+// ---- starting a hunt: the kit, the extraction point far away, and a short head start ----
+function mhKit(full){const p=player;const E=(o)=>o;
+  const give=(id,n,ench)=>{const def=ITEMS[id];if(!def)return;if(full&&def.armor!==undefined&&!p.armor[def.armor]){p.armor[def.armor]={id,count:1,ench:ench&&E(ench)};return}
+    let left=n;while(left>0){const k=Math.min(left,def.stack||64);const st={id,count:k};if(ench)st.ench=Object.assign({},ench);const rest=addToInventory(st);if(rest>0)spawnItem(p.x,p.y+1,p.z,{id,count:rest,ench:st.ench});left-=k}};
+  if(!(typeof hasItem==='function'&&hasItem(MH_SMG)))give(MH_SMG,1);if(!(typeof hasItem==='function'&&hasItem(MH_SNIPER)))give(MH_SNIPER,1);
+  if(full){give(380,1,{sharpness:5,looting:3,unbreaking:3,mending:1});give(381,1,{efficiency:5,unbreaking:3,mending:1});give(277,32);give(308,8);give(312,8);give(4,64);
+    const A={protection:4,unbreaking:3,mending:1};give(386,1,A);give(387,1,A);give(388,1,A);give(389,1,Object.assign({feather_falling:4},A))}
+  updateHotbar();if(game.gui&&typeof renderAllSlots==='function')renderAllSlots()}
+function mhPickExtraction(sx,sz){for(let t=0;t<60;t++){const a=Math.random()*PI*2,r=MH_EXT_DIST+(t>30?(Math.random()-0.5)*160:0);const x=floor(sx+Math.cos(a)*r),z=floor(sz+Math.sin(a)*r);
+    const inf=world.columnInfo(x,z);if(!(inf.height>SEA+1&&inf.height<SEA+30&&inf.biome!==BI.ocean))continue;let lo=inf.height,hi=inf.height;for(const [ax,az] of [[-6,-6],[6,-6],[-6,6],[6,6],[0,6],[6,0],[0,-6],[-6,0]]){const h=world.columnInfo(x+ax,z+az).height;lo=Math.min(lo,h);hi=Math.max(hi,h)}if(hi-lo<=(t<40?3:6)&&lo>SEA)return {x,z,y:null,built:false}}
+  return {x:floor(sx+MH_EXT_DIST),z:floor(sz),y:null,built:false}}
+function mhStart(s,fresh){const p=player;s=s||[p.x,p.y,p.z];game.mh={t:0,wave:0,next:25,kills:0,bounty:1000,deaths:0,won:false,hold:0,ext:mhPickExtraction(s[0],s[2]),start:[floor(s[0]),floor(s[2])]};
+  mhKit(fresh!==false);const e=game.mh.ext;
+  setTimeout(()=>{grokBigSafe('MANHUNT: A BOUNTY IS ON YOUR HEAD!');showMessage('MANHUNT! Hunters are coming in 25 seconds. Reach the extraction pad at '+e.x+', '+e.z+' (follow the red flare beam and the arrow at the top).');showMessage('Viper SMG and Heavy Sniper never run out of bullets. Right-click to shoot. Hold Shift with the Heavy Sniper to zoom in through the scope.')},1200)}
+function mhStop(){for(const m of mhHunters())m.dead=true;game.mh=null;mhHud()}
+// ---- spawning a wave around the player: assassins sneak in from behind, snipers set up far away on high ground ----
+function mhSpot(minR,maxR,behind,wantHigh){const p=player,d=eyeDir();const fa=Math.atan2(d[2],d[0]);let best=null,bs=-1e9;
+  for(let t=0;t<10;t++){const a=behind?fa+PI+(Math.random()-0.5)*2.4:Math.random()*PI*2,r=minR+Math.random()*(maxR-minR);const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r;
+    if(!world.hasChunk(floor(x),floor(z)))continue;const y=findGround(x,z);if(y<3||y>CH-4)continue;const bl=world.getBlock(floor(x),y-1,floor(z));if(bl===8||bl===9)continue;
+    if(world.getBlock(floor(x),y,floor(z))!==0||world.getBlock(floor(x),y+1,floor(z))!==0)continue;
+    let sc=Math.random();if(wantHigh){sc+=(y-p.y)*0.3;if(mhLOS(x,y+1.5,z,p.x,p.y+1.4,p.z))sc+=10}if(sc>bs){bs=sc;best=[x+0,y,z]}}
+  return best}
+function mhSpawnHunter(type,spot,lv,elite){const m=new Mob(type,spot[0],spot[1]+0.05,spot[2]);const k=(1+Math.min(0.8,0.08*(lv-1)))*mhDiffK();
+  m.mhHunter=true;m.hp=m.maxHp=Math.round(m.def.hp*k*(elite?2.6:1));m.mhDmg=m.def.dmg*k*(elite?1.3:1);m.elite=!!elite;m.angry=true;entities.push(m);
+  if(type==='assassin'){m.cloak=true;spawnParticles('smoke',m.x,m.y+1,m.z,6)}return m}
+function mhWave(){const g=game.mh,n=++g.wave;const H=mhHunters();let na=H.filter(e=>e.type==='assassin').length,ns=H.length-na;
+  const wa=Math.min(2+floor((n-1)*0.75),7),ws=Math.min(1+floor((n-1)/2),3);let a=0,s=0;
+  for(let i=0;i<wa&&na<MH_MAX_A;i++){const sp=mhSpot(22,34,true,false);if(sp){mhSpawnHunter('assassin',sp,n,n%5===0&&i===0);na++;a++}}
+  for(let i=0;i<ws&&ns<MH_MAX_S;i++){const sp=mhSpot(32,48,false,true);if(sp){mhSpawnHunter('mh_sniper',sp,n,false);ns++;s++}}
+  g.bounty+=500;grokBigSafe('WAVE '+n+': HUNTERS INCOMING');showMessage('Wave '+n+': '+a+' assassin'+(a===1?'':'s')+' and '+s+' sniper'+(s===1?'':'s')+' are hunting you!'+(n%5===0?' An ELITE assassin leads them!':''));playSound('horn',0.6,0.8)}
+function mhHunterDied(m){if(!m.mhHunter||!game.mh)return;game.mh.kills++;game.mh.bounty+=m.elite?1000:250}
+// ---- the extraction pad: an 11 x 11 landing pad with a gold rim, a white H and red beacons on the corners ----
+function mhBuildPad(e){ensureChunks(e.x,e.z,1);let sum=0,n=0;for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++){sum+=world.columnInfo(e.x+dx,e.z+dz).height;n++}const y=clamp(Math.round(sum/n)+1,SEA+2,CH-20);
+  const wasLive=world.liveBuild;world.liveBuild=true;
+  try{const H=(dx,dz)=>(Math.abs(dx)===2&&Math.abs(dz)<=3)||(dz===0&&Math.abs(dx)<=2);
+    for(let dx=-8;dx<=8;dx++)for(let dz=-8;dz<=8;dz++){const x=e.x+dx,z=e.z+dz;for(let dy=0;dy<=16;dy++)world.setBlock(x,y+dy,z,0,0,{silent:true});
+      if(Math.abs(dx)>=6||Math.abs(dz)>=6)continue;const edge=Math.abs(dx)===5||Math.abs(dz)===5;world.setBlock(x,y-1,z,edge?24:H(dx,dz)?20:72,0,{silent:true});
+      for(let dy=2;dy<=6;dy++){const b=world.getBlock(x,y-dy,z);if(b!==0&&BLOCKS[b]&&BLOCKS[b].solid&&!BLOCKS[b].leaves)break;world.setBlock(x,y-dy,z,52,0,{silent:true})}}
+    for(const [dx,dz] of [[-5,-5],[5,-5],[-5,5],[5,5]]){world.setBlock(e.x+dx,y,e.z+dz,25,0,{silent:true});world.setBlock(e.x+dx,y+1,e.z+dz,194,0,{silent:true})}}
+  finally{world.liveBuild=wasLive}e.y=y;e.built=true}
+// ---- every frame ----
+function manhuntTick(dt){const g=game.mh;if(!g||!world||game.state!=='playing'){mhHud();return}
+  if(!(game.mods&&game.mods.manhunt)){mhHud();return}
+  if(game.paused||!mhHost()||world.dimKey!=='over'){mhHud();return}
+  const p=player;
+  if(p.dead){if(!g.deadSeen){g.deadSeen=true;g.deaths++;for(const m of mhHunters())m.dead=true;g.next=Math.max(g.next,20);g.hold=0;g.bounty=Math.max(1000,Math.round(g.bounty*0.75))}mhHud();return}
+  if(g.deadSeen){g.deadSeen=false;mhKit(false);showMessage('You respawned. Your guns are back. The hunters are regrouping: 20 seconds!')}
+  const e=g.ext;
+  if(!g.won){g.t+=dt;g.next-=dt;const H=mhHunters();if(!H.length&&g.wave>0&&g.next>8)g.next=8;if(g.next<=0){mhWave();g.next=Math.max(26,46-g.wave*2)}
+    for(const m of H)if(Math.hypot(m.x-p.x,m.z-p.z)>120)m.dead=true}
+  if(!e.built&&Math.hypot(p.x-e.x,p.z-e.z)<90&&world.hasChunk(e.x,e.z))mhBuildPad(e);
+  if(e.built&&!g.won){const on=Math.abs(p.x-(e.x+0.5))<=5.5&&Math.abs(p.z-(e.z+0.5))<=5.5&&p.y>=e.y-0.6&&p.y<e.y+5;
+    if(on){if(g.hold<=0){grokBigSafe('HOLD THE PAD FOR '+MH_HOLD+' SECONDS!');showMessage('Extraction is coming! Stay on the pad. The hunters make one last push!');const w=g.wave;mhWave();g.wave=w;g.next=Math.max(g.next,20)}
+      const before=Math.ceil(MH_HOLD-g.hold);g.hold+=dt;const after=Math.ceil(MH_HOLD-g.hold);if(after!==before&&after>0)playSound('click',0.8,1.4);
+      if(g.hold>=MH_HOLD)mhWin()}
+    else if(g.hold>0){g.hold=0;showMessage('You left the pad! Get back on it to be extracted.')}}
+  if(e.built&&Math.random()<dt*8&&Math.hypot(p.x-e.x,p.z-e.z)<96){spawnParticles('fire',e.x+0.5+(Math.random()-0.5),e.y+1+Math.random()*3,e.z+0.5+(Math.random()-0.5),1);if(Math.random()<0.4)spawnParticles('smoke',e.x+0.5,e.y+3+Math.random()*3,e.z+0.5,1)}
+  mhHud()}
+function mhWin(){const g=game.mh;g.won=true;g.hold=MH_HOLD;for(const m of mhHunters()){spawnParticles('smoke',m.x,m.y+1,m.z,8);m.dead=true}
+  const e=g.ext;for(let i=0;i<60;i++)spawnParticles(i%2?'flash':'fire',e.x+0.5+(Math.random()-0.5)*8,e.y+1+Math.random()*8,e.z+0.5+(Math.random()-0.5)*8,1);
+  grokBigSafe('EXTRACTED! YOU ESCAPED!');playSound('levelup');addXP(50);
+  showMessage('You escaped the Manhunt in '+mhFmt(g.t)+' with a $'+g.bounty.toLocaleString()+' bounty, '+g.kills+' hunters down, '+g.wave+' waves survived. Type /manhunt restart to be hunted again!')}
+// ---- assassin brain: stalk while cloaked, decloak close by, dash in and stab, sometimes slip back into the shadows ----
+function mhAssassinTick(m,dt){const p=player;if(m.hurtT>0)m.hurtT-=dt;if(m.invT>0)m.invT-=dt;if(m.atkCd>0)m.atkCd-=dt;if(m.swingT>0)m.swingT-=dt;m.dashCd=(m.dashCd===undefined?0.6:m.dashCd)-dt;if(m.dashT>0)m.dashT-=dt;if(m.backT>0)m.backT-=dt;
+  const dx=p.x-m.x,dz=p.z-m.z,dist=Math.hypot(dx,dz),dy=p.y-m.y;let mx=0,mz=0;const alive=!p.dead&&p.mode!=='creative'&&p.mode!=='spectator';
+  if(alive&&dist<64){if(dist>0.05)m.yaw=Math.atan2(-dx,-dz);
+    const wasCloak=m.cloak;m.cloak=dist>11&&!(m.hurtT>0);if(wasCloak&&!m.cloak){playSoundAt('whisper',m.x,m.y,m.z,1.3,0.9);spawnParticles('smoke',m.x,m.y+1,m.z,6)}
+    const sp=m.def.speed*(m.elite?1.08:1);
+    if(m.backT>0){mx=-dx/dist*sp*0.8;mz=-dz/dist*sp*0.8}
+    else if(dist>1.3){mx=dx/dist*sp;mz=dz/dist*sp}
+    if(m.dashT>0){mx=dx/dist*17;mz=dz/dist*17}
+    else if(!m.cloak&&m.dashCd<=0&&dist>3.5&&dist<11.5&&Math.abs(dy)<3){m.dashT=0.28;m.dashCd=4.5+Math.random()*2;m.vy=4;playSoundAt('enderman_tp',m.x,m.y,m.z,1.6,0.7);spawnParticles('smoke',m.x,m.y+0.8,m.z,8)}
+    if(dist<2.1&&Math.abs(dy)<2.2&&m.atkCd<=0){m.atkCd=0.75;m.swingT=0.4;const hit=damageEntity(p,m.mhDmg||m.def.dmg,{x:m.x,y:m.y,z:m.z,type:'mob',mob:m,breach:3,kb:3});
+      if(hit){spawnParticles('crit',p.x,p.y+1.2,p.z,5);if(Math.random()<0.3){m.backT=0.9;m.cloak=true}}}
+    // stuck behind a wall or far behind: a shadow step to just behind you
+    if(m.collidedH&&m.onGround)m.vy=8.6;
+    m.stuckT=(m.stuckT||0)+((Math.hypot(m.vx,m.vz)<1.2&&dist>4)?dt:-dt*0.5);if(m.stuckT<0)m.stuckT=0;
+    if(m.stuckT>2.2||(dist>40&&m.cloak&&Math.random()<dt*0.3)){m.stuckT=0;const sp2=mhSpot(6,10,true,false);if(sp2){spawnParticles('smoke',m.x,m.y+1,m.z,10);m.x=sp2[0];m.y=sp2[1]+0.05;m.z=sp2[2];m.vx=m.vz=0;m.cloak=true;spawnParticles('smoke',m.x,m.y+1,m.z,10);playSoundAt('enderman_tp',m.x,m.y,m.z,1.4,0.5)}}}
+  else m.cloak=true;
+  if(entityInWater(m)&&m.vy<3)m.vy+=20*dt;
+  const acc=m.onGround?14:5;m.vx+=(mx-m.vx)*Math.min(1,acc*dt);m.vz+=(mz-m.vz)*Math.min(1,acc*dt);
+  m.physics(dt,{step:1,friction:0.6,gravity:32,airStep:!!(mx||mz)});if(m.y<-10)m.dead=true;
+  const hs=Math.hypot(m.vx,m.vz);m.walkAmp+=(Math.min(1,hs/3)-m.walkAmp)*Math.min(1,dt*8);m.walkT+=hs*dt*2.4;
+  if(m.cloak&&Math.random()<dt*3)spawnParticles('smoke',m.x+(Math.random()-0.5)*0.6,m.y+0.3+Math.random()*1.4,m.z+(Math.random()-0.5)*0.6,1)}
+// ---- sniper brain: keep 20-50 blocks away with a clear view, paint you with the laser, then one heavy shot ----
+const MH_AIM=2.1,MH_LOCK=0.6;
+function mhSniperTick(m,dt){const p=player;if(m.hurtT>0)m.hurtT-=dt;if(m.invT>0)m.invT-=dt;m.cd=(m.cd===undefined?1.5:m.cd)-dt;m.losT=(m.losT||0)-dt;
+  const dx=p.x-m.x,dz=p.z-m.z,dist=Math.hypot(dx,dz);let mx=0,mz=0;const alive=!p.dead&&p.mode!=='creative'&&p.mode!=='spectator';
+  if(alive&&dist<90){if(dist>0.05)m.yaw=Math.atan2(-dx,-dz);
+    const ey=m.y+1.5,ty=p.y+1.1;
+    if(m.losT<=0){m.losT=0.25;m.los=dist<70&&mhLOS(m.x-Math.sin(m.yaw)*0.8,ey,m.z-Math.cos(m.yaw)*0.8,p.x,ty,p.z)}
+    if(m.los)m.noLos=0;else m.noLos=(m.noLos||0)+dt;
+    const sp=m.def.speed;if(dist<18){mx=-dx/dist*sp;mz=-dz/dist*sp}else if(dist>50||(m.noLos>2&&dist>8)){mx=dx/dist*sp;mz=dz/dist*sp}
+    if(m.noLos>7){m.noLos=0;const s2=mhSpot(28,42,false,true);if(s2){m.x=s2[0];m.y=s2[1]+0.05;m.z=s2[2];m.vx=m.vz=0}}
+    if(m.los&&m.cd<=0&&dist<70){const was=m.aimT||0;m.aimT=was+dt;mx*=0.2;mz*=0.2;m.aimPt=[p.x,ty,p.z];
+      if(was<MH_AIM-MH_LOCK&&m.aimT>=MH_AIM-MH_LOCK){playSound('click',1,2);game.mhLockT=game.time}
+      if(m.aimT>=MH_AIM){mhSniperFire(m);m.aimT=0;m.cd=3.2+Math.random()*1.6}}
+    else if(m.aimT>0)m.aimT=Math.max(0,m.aimT-dt*2)}
+  else m.aimT=0;
+  if(m.collidedH&&m.onGround&&(mx||mz))m.vy=8.6;if(entityInWater(m)&&m.vy<3)m.vy+=20*dt;
+  const acc=m.onGround?12:5;m.vx+=(mx-m.vx)*Math.min(1,acc*dt);m.vz+=(mz-m.vz)*Math.min(1,acc*dt);
+  m.physics(dt,{step:1,friction:0.6,gravity:32,airStep:!!(mx||mz)});if(m.y<-10)m.dead=true;
+  const hs=Math.hypot(m.vx,m.vz);m.walkAmp+=(Math.min(1,hs/2)-m.walkAmp)*Math.min(1,dt*8);m.walkT+=hs*dt*2.2}
+function mhMuzzle(m){return [m.x-Math.sin(m.yaw)*1.65,m.y+1.24,m.z-Math.cos(m.yaw)*1.65]}
+function mhSniperFire(m){const p=player,o=mhMuzzle(m);const t=[p.x,p.y+1.1,p.z];let dx=t[0]-o[0],dy=t[1]-o[1],dz=t[2]-o[2];const L=Math.hypot(dx,dy,dz)||1;const sp=0.006;
+  dx=dx/L+(Math.random()-0.5)*sp*2;dy=dy/L+(Math.random()-0.5)*sp*2;dz=dz/L+(Math.random()-0.5)*sp*2;const N=Math.hypot(dx,dy,dz),V=140;
+  const b=new Arrow(o[0],o[1],o[2],dx/N*V,dy/N*V,dz/N*V,m,m.mhDmg||m.def.dmg);b.bullet=true;b.noGravity=true;b.kb=3;b.skip=m;b.crit=false;b.breach=3;b.tracer=7;b.col=[2.6,0.35,0.25];b.big=true;entities.push(b);
+  spawnParticles('flash',o[0],o[1],o[2],5);spawnParticles('smoke',o[0],o[1],o[2],3);playSoundAt('sniper',m.x,m.y,m.z,0.9,1);if(Math.hypot(p.x-m.x,p.z-m.z)>24)playSound('sniper',0.35,0.8)}
+// ---- looks ----
+function mhAssassinRender(m,part,swing,W,N){const blink=m.cloak&&((floor((game.time||0)*14)+(m.id|0))%3===0);
+  const cloth=m.cloak?[0.05,0.04,0.08]:[0.09,0.08,0.12],trim=m.elite?[1.4,1.05,0.3]:[0.45,0.12,0.6],eye=m.elite?[3,2.4,0.6]:[3,0.25,0.25],blade=[1.3,1.35,1.5];const atk=m.swingT>0?Math.sin(m.swingT/0.4*PI)*1.6:0;
+  if(!blink){
+    for(const sd of [-1,1])part([-2,-12,-2,2,0,2],-2*sd,12,0,swing*0.9*sd,0,0,N,cloth); // legs
+    part([-4,12,-2.2,4,24,2.2],0,0,0,0,0,0,N,cloth);part([-4.2,16,-2.4,4.2,17.2,2.4],0,0,0,0,0,0,W,trim); // body and sash
+    part([-3.6,12,1.9,3.6,23.5,3.2],0,0,0,0.12,0,0,N,[0.03,0.02,0.05]); // cape
+    for(const sd of [-1,1]){const r=sd>0?-0.5-atk:-0.35-swing*0.5;part([-1.6,-12,-1.6,1.6,0,1.6],6*sd,23,0,r,0,0,N,cloth);part([-0.35,-18,-3.8,0.35,-11.5,-2.2],6*sd,23,0,r,0,0,W,blade);part([-0.8,-12.4,-3.4,0.8,-11.6,-1.4],6*sd,23,0,r,0,0,W,trim)} // arms with blades
+    part([-4.4,24,-4.4,4.4,32.6,4.4],0,0,0,0,0,0,N,[0.04,0.035,0.06]); // hood
+    part([-3.4,25,-4.6,3.4,29.5,-4.3],0,0,0,0,0,0,W,[0.01,0.01,0.015]); // shadowed face
+    part([-0.8,32.4,-2,0.8,34.2,3],0,0,0,0,0,0,N,[0.04,0.035,0.06])} // hood peak
+  part([-2.6,27,-4.75,-1,27.9,-4.6],0,0,0,0,0,0,W,eye);part([1,27,-4.75,2.6,27.9,-4.6],0,0,0,0,0,0,W,eye)} // glowing eyes (always visible)
+function mhSniperRender(m,part,swing,W,N){const ghil=[0.24,0.3,0.14],ghil2=[0.33,0.27,0.15],dark=[0.12,0.12,0.12],skin=[0.62,0.48,0.38];
+  const aiming=m.aimT>0;
+  for(const sd of [-1,1])part([-2,-12,-2,2,0,2],-2*sd,12,0,swing*0.8*sd,0,0,N,sd>0?ghil:ghil2);
+  part([-4,12,-2.2,4,24,2.2],0,0,0,0,0,0,N,ghil);part([-4.4,18,-2.6,4.4,24.6,2.6],0,0,0,0,0,0,N,ghil2); // body, ghillie shoulders
+  for(const [x,y,z] of [[-3,22,-2.9],[2,20,-2.8],[0,15,-2.7],[-2,19,2.7],[3,16,2.7]])part([-1.2,-1,-0.5,1.2,1.5,0.5],x,y,z,0.3,0,0.4,N,[0.2,0.36,0.12]); // leafy tufts
+  for(const sd of [-1,1])part([-1.6,-12,-1.6,1.6,0,1.6],5.6*sd,23,0,-1.45,sd*0.25,0,N,ghil); // both arms forward on the rifle
+  part([-4,24,-4,4,32,4],0,0,0,0,0,0,N,skin);part([-4.3,29,-4.3,4.3,33,4.3],0,0,0,0,0,0,N,ghil2);part([-4.3,24,-4.3,4.3,27.6,4.3],0,0,0,0,0,0,N,[0.2,0.26,0.12]); // head, ghillie hood, face scarf
+  part([-3,28,-4.4,3,29.2,-4.2],0,0,0,0,0,0,W,dark); // goggles strap
+  // the rifle: long barrel, stock, scope with a red lens that glints while it aims
+  part([-0.6,19,-26,0.6,20.4,2],0,0,0,0,0,0,W,dark);part([-1,18.2,-6,1,21,4],0,0,0,0,0,0,W,[0.28,0.3,0.22]);part([-0.8,21,-8,0.8,22.6,-1],0,0,0,0,0,0,W,dark);
+  const gl=aiming?(m.aimT>=MH_AIM-MH_LOCK&&floor((game.time||0)*10)%2?[4,1.2,1]:[3.2,0.3,0.2]):[0.6,0.15,0.12];part([-0.6,21.2,-8.2,0.6,22.4,-8],0,0,0,0,0,0,W,gl);
+  part([-1.2,18.6,-27.5,1.2,20.8,-25.8],0,0,0,0,0,0,W,dark)} // muzzle brake
+// ---- tracer lines and the first-person muzzle flash for the Manhunt guns ----
+const MH_TR=[];
+function mhTracer(g){const p=player,d=eyeDir(),e=[p.x,p.y+p.eyeHeight,p.z];const cy=Math.cos(p.yaw),sy=Math.sin(p.yaw),big=g.dmg>30;
+  const s=[e[0]+d[0]*1.1+cy*0.28,e[1]+d[1]*1.1-0.22,e[2]+d[2]*1.1-sy*0.28];let L=150;const h=raycast(e[0],e[1],e[2],d[0],d[1],d[2],150,false);if(h&&h.block)L=Math.hypot(h.x-e[0],h.y-e[1],h.z-e[2]);
+  if(!big)for(const m of entities){if(!(m instanceof Mob)||m.dead||m.dying)continue;const dx=m.x-e[0],dz=m.z-e[2];if(dx*dx+dz*dz>L*L)continue;const w=m.w/2+0.1;
+    if(segAABB(e[0],e[1],e[2],e[0]+d[0]*L,e[1]+d[1]*L,e[2]+d[2]*L,m.x-w,m.y,m.z-w,m.x+w,m.y+m.h,m.z+w)){const dd=Math.hypot(dx,m.y+m.h/2-e[1],dz);if(dd<L)L=dd}}
+  MH_TR.push({a:s,b:[e[0]+d[0]*L,e[1]+d[1]*L,e[2]+d[2]*L],t:performance.now()+(big?180:80),n:0,w:big?0.06:0.03,col:big?[3,2.5,1.2]:[3,2.1,0.6]});if(MH_TR.length>40)MH_TR.shift();
+  p.mhFlashN=2}
+function mhTracersRender(EB){const now=performance.now();for(let i=MH_TR.length-1;i>=0;i--){const T=MH_TR[i];T.n++;if(now>T.t&&T.n>3){MH_TR.splice(i,1);continue}
+    const dx=T.b[0]-T.a[0],dy=T.b[1]-T.a[1],dz=T.b[2]-T.a[2],L=Math.hypot(dx,dy,dz);if(L<0.5)continue;const tf=makeTF(T.a[0],T.a[1],T.a[2],Math.atan2(-dx,-dz),Math.atan2(dy,Math.hypot(dx,dz)),0,0,0,0,1);
+    EB.box(tf,-T.w,-T.w,-L,T.w,T.w,0,TEX.white,T.col,[1,1],true)}}
+function mhFlashFP(EB,tf,id){const P=GUN_MODELS[id];if(!P)return;let z=0,mz=null;for(const b of P)if(b[2]<z){z=b[2];mz=b}const yc=mz?(mz[1]+mz[4])/2:5,xc=mz?(mz[0]+mz[3])/2:0,s=id===MH_SNIPER?1.7:1,C=[3,2.7,1.4],O=[3,1.5,0.35];
+  EB.box(tf,xc-3.2*s,yc-0.8*s,z-7*s,xc+3.2*s,yc+0.8*s,z-0.3,TEX.white,O,[1,1],false);EB.box(tf,xc-0.8*s,yc-3.2*s,z-7*s,xc+0.8*s,yc+3.2*s,z-0.3,TEX.white,O,[1,1],false);EB.box(tf,xc-1.5*s,yc-1.5*s,z-4*s,xc+1.5*s,yc+1.5*s,z-0.3,TEX.white,C,[1,1],false)}
+// world-space extras: the red flare beam over the extraction pad (shown toward it even when it is far away) and the sniper lasers
+function mhRender(EB){if(MH_TR.length)mhTracersRender(EB);const g=game.mh;if(!g||!(game.mods&&game.mods.manhunt)||world.dimKey!=='over')return;const p=player;
+  if(!g.won){const e=g.ext;const dx=e.x+0.5-p.x,dz=e.z+0.5-p.z,d=Math.hypot(dx,dz);const lim=clamp(chunkRange()*16*0.55,40,72);let bx=e.x+0.5,bz=e.z+0.5;if(d>lim){bx=p.x+dx/d*lim;bz=p.z+dz/d*lim}
+    const by=e.built?e.y:Math.max(SEA,floor(p.y)-20);const tf=makeTF(bx,by,bz,0,0,0,0,0,0,1);const pul=1+Math.sin((game.time||0)*5)*0.15;
+    EB.box(tf,-0.4,0,-0.4,0.4,170,0.4,TEX.white,[3*pul,0.6,0.25],[1,1],true);EB.box(tf,-0.9,0,-0.9,0.9,170,0.9,TEX.white,[1.6,0.2,0.1],[1,1],true)}
+  for(const m of entities){if(!(m instanceof Mob)||m.type!=='mh_sniper'||m.dead||m.dying||!(m.aimT>0)||!m.aimPt)continue;const o=mhMuzzle(m),t=m.aimPt;
+    const dx=t[0]-o[0],dy=t[1]-o[1],dz=t[2]-o[2],L=Math.hypot(dx,dy,dz);if(L<1)continue;const lock=m.aimT>=MH_AIM-MH_LOCK;if(lock&&floor((game.time||0)*12)%2)continue;
+    const tf=makeTF(o[0],o[1],o[2],Math.atan2(-dx,-dz),Math.atan2(dy,Math.hypot(dx,dz)),0,0,0,0,1);const w=lock?0.035:0.02;EB.box(tf,-w,-w,-(L-0.6),w,w,0,TEX.white,lock?[4,0.5,0.4]:[3,0.1,0.1],[1,1],true)}}
+// ---- the HUD line: bounty, wave, time, distance and arrow to extraction, and a flashing warning when a sniper locks on ----
+function mhHud(){const el=$('mhHud');if(!el)return;const g=game.mh;let txt='',warn=false;
+  if(g&&game.state==='playing'&&game.mods&&game.mods.manhunt){const p=player,e=g.ext;
+    if(world.dimKey!=='over')txt='MANHUNT paused: the hunters lost your trail (go back to the Overworld)';
+    else if(g.won)txt='ESCAPED in '+mhFmt(g.t)+'  |  BOUNTY $'+g.bounty.toLocaleString()+'  |  '+g.kills+' hunters down';
+    else{const dx=e.x+0.5-p.x,dz=e.z+0.5-p.z,d=Math.hypot(dx,dz);const f=eyeDir();const rel=Math.atan2(dx*f[2]-dz*f[0],dx*f[0]+dz*f[2]);const ar=['\u2191','\u2197','\u2192','\u2198','\u2193','\u2199','\u2190','\u2196'][((Math.round(-rel/(PI/4))%8)+8)%8];
+      const H=mhHunters().length;txt='BOUNTY $'+g.bounty.toLocaleString()+'  |  '+(g.wave?'WAVE '+g.wave:'HUNTERS IN '+Math.ceil(g.next)+'s')+'  |  '+mhFmt(g.t)+'  |  HUNTERS '+H+'  |  EXTRACTION '+floor(d)+'m '+ar;
+      if(g.hold>0)txt+='  |  HOLD '+Math.ceil(MH_HOLD-g.hold)+'s';
+      warn=entities.some(m=>m instanceof Mob&&m.type==='mh_sniper'&&!m.dead&&m.aimT>0)}}
+  if(warn)txt+='\n\u26A0 SNIPER LASER ON YOU - MOVE! \u26A0';
+  if(el._t!==txt){el._t=txt;el.textContent=txt;el.style.display=txt?'block':'none'}const hot=warn&&floor((game.time||0)*6)%2===0;if(el._hot!==hot){el._hot=hot;el.style.borderColor=hot?'#ff3020':'rgba(255,90,60,.6)';el.style.background=hot?'rgba(120,0,0,.6)':'rgba(30,0,0,.5)'}}
+// ---- /manhunt and /summon assassin | sniper ----
+function mhCmd(args,say){const a=(args[0]||'').toLowerCase();
+  if(a==='restart'||a==='start'||a==='again'){if(!(game.mods&&game.mods.manhunt)){say('Turn on the Manhunt mod first (pause menu, Fun Mods)');return}if(world.dimKey!=='over'){say('Go back to the Overworld first');return}for(const m of mhHunters())m.dead=true;mhStart([player.x,player.y,player.z],false);say('A new Manhunt begins! A new extraction point is '+MH_EXT_DIST+' blocks away.');return}
+  if(a==='wave'||a==='next'){if(!mhOn()){say('No Manhunt is running');return}game.mh.next=0;say('Here they come!');return}
+  const g=game.mh;if(!mhOn()){say('No Manhunt is running. Turn on the Manhunt mod (Fun Mods) or type /manhunt restart');return}
+  say('Manhunt: wave '+g.wave+', bounty $'+g.bounty.toLocaleString()+', '+g.kills+' hunters down, time '+mhFmt(g.t)+', extraction at '+g.ext.x+', '+g.ext.z+(g.won?' (you escaped!)':''))}
+function mhSummonCmd(args,say){const t=args.filter(a=>!/^\d+$/.test(a)).join('_').toLowerCase().replace(/-/g,'_');const num=args.find(a=>/^\d+$/.test(a));
+  let type=null;if(/^(assassin|manhunt_assassin|hunter_assassin)s?$/.test(t))type='assassin';else if(/^(hunter_sniper|manhunt_sniper|mh_sniper)s?$/.test(t)||(/^snipers?$/.test(t)&&game.mods&&game.mods.manhunt))type='mh_sniper';
+  if(!type)return false;const n=clamp(parseInt(num)||1,1,20),p=player,d=eyeDir();const lv=game.mh?Math.max(1,game.mh.wave):1;
+  for(let i=0;i<n;i++){const far=type==='mh_sniper'?14:4;const x=p.x+d[0]*far+(Math.random()-0.5)*2,z=p.z+d[2]*far+(Math.random()-0.5)*2;const y=world.hasChunk(floor(x),floor(z))?findGround(x,z):p.y;mhSpawnHunter(type,[x,y,z],lv,false)}
+  say('Spawned '+n+' '+(type==='assassin'?'Assassin':'Hunter Sniper')+(n>1?'s':''));return true}
 /* ---- main loop ---- */
 let lastT=performance.now();
 function loop(now){
