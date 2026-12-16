@@ -250,15 +250,52 @@ function noise(delay, dur, peak, freq) {
   src.start(t); src.stop(t + dur);
 }
 
+// Farm and pet calls share IronCraft's CC0 recordings. A failed file keeps the little synth voice.
+const MAEVE_CALL = { meow: 'cat', woof: 'dog', quack: 'duck', ribbit: 'frog', oink: 'pig', moo: 'cow' };
+const maeveRec = { buf: {}, el: {}, last: {}, bad: {} };
+function playMaeveAnimal(kind) {
+  const key = MAEVE_CALL[kind];
+  const files = { cat: ['cat-1.mp3','cat-2.mp3'], dog: ['dog-1.mp3','dog-2.mp3'], duck: ['duck-1.mp3','duck-2.mp3'], frog: ['frog-1.mp3'], pig: ['pig-1.mp3','pig-2.mp3'], cow: ['cow-1.mp3'] }[key];
+  if (!files) return false;
+  const a = audio();
+  if (!a) return false;
+  if (!maeveRec.buf[key]) {
+    maeveRec.buf[key] = [];
+    files.forEach((fn, i) => {
+      fetch('assets/sounds/animals/' + fn).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => a.decodeAudioData(b)).then((buf) => { maeveRec.buf[key][i] = buf; }).catch(() => { maeveRec.bad[key + i] = 1; });
+    });
+  }
+  const ready = [];
+  (maeveRec.buf[key] || []).forEach((b, i) => { if (b) ready.push(i); });
+  const list = ready.length ? ready : files.map((_, n) => n);
+  let i = list[Math.floor(Math.random() * list.length)];
+  if (list.length > 1 && i === maeveRec.last[key]) i = list.find((x) => x !== i);
+  maeveRec.last[key] = i;
+  const buf = maeveRec.buf[key][i];
+  if (buf) {
+    try {
+      const src = a.createBufferSource(); src.buffer = buf; const g = a.createGain(); g.gain.value = 0.7;
+      src.connect(g); g.connect(a.destination); src.start(); return true;
+    } catch (e) {}
+  }
+  if (maeveRec.bad[key + i]) return false;
+  if (!maeveRec.el[key]) maeveRec.el[key] = [];
+  if (!maeveRec.el[key][i]) { const el = new Audio('assets/sounds/animals/' + files[i]); el.preload = 'auto'; maeveRec.el[key][i] = el; }
+  try {
+    const el = maeveRec.el[key][i]; el.pause(); el.currentTime = 0; el.volume = 0.7;
+    const p = el.play(); if (p && p.catch) p.catch(() => { maeveRec.bad[key + i] = 1; });
+    return true;
+  } catch (e) { return false; }
+}
 function say(kind) {
   if (kind === 'pop') tone({ type: 'triangle', dur: 0.16, peak: 0.07, freq: [[0, 620], [0.14, 240, 'exp']] });
-  else if (kind === 'meow') tone({ type: 'sine', dur: 0.42, peak: 0.07, freq: [[0, 780], [0.18, 520], [0.4, 340, 'exp']] });
-  else if (kind === 'woof') { noise(0, 0.12, 0.08, 280); tone({ type: 'sine', dur: 0.16, peak: 0.06, freq: [[0, 180], [0.14, 90, 'exp']] }); }
+  else if (kind === 'meow' && !playMaeveAnimal('meow')) tone({ type: 'sine', dur: 0.42, peak: 0.07, freq: [[0, 780], [0.18, 520], [0.4, 340, 'exp']] });
+  else if (kind === 'woof' && !playMaeveAnimal('woof')) { noise(0, 0.12, 0.08, 280); tone({ type: 'sine', dur: 0.16, peak: 0.06, freq: [[0, 180], [0.14, 90, 'exp']] }); }
   else if (kind === 'boop') tone({ type: 'sine', dur: 0.18, peak: 0.06, freq: [[0, 980], [0.16, 720, 'exp']] });
-  else if (kind === 'quack') { tone({ type: 'square', dur: 0.12, peak: 0.04, cut: 900, freq: [[0, 540], [0.1, 320]] }); tone({ type: 'square', dur: 0.14, delay: 0.12, peak: 0.04, cut: 900, freq: [[0, 480], [0.12, 280]] }); }
-  else if (kind === 'ribbit') { tone({ type: 'sine', dur: 0.14, peak: 0.07, freq: [[0, 160], [0.12, 110]] }); tone({ type: 'sine', dur: 0.2, delay: 0.16, peak: 0.06, freq: [[0, 140], [0.18, 90]] }); }
-  else if (kind === 'oink') tone({ type: 'triangle', dur: 0.28, peak: 0.06, cut: 1200, freq: [[0, 320], [0.08, 480], [0.26, 200, 'exp']] });
-  else if (kind === 'moo') tone({ type: 'sawtooth', dur: 0.7, peak: 0.045, cut: 700, freq: [[0, 150], [0.2, 190], [0.68, 110, 'exp']] });
+  else if (kind === 'quack' && !playMaeveAnimal('quack')) { tone({ type: 'square', dur: 0.12, peak: 0.04, cut: 900, freq: [[0, 540], [0.1, 320]] }); tone({ type: 'square', dur: 0.14, delay: 0.12, peak: 0.04, cut: 900, freq: [[0, 480], [0.12, 280]] }); }
+  else if (kind === 'ribbit' && !playMaeveAnimal('ribbit')) { tone({ type: 'sine', dur: 0.14, peak: 0.07, freq: [[0, 160], [0.12, 110]] }); tone({ type: 'sine', dur: 0.2, delay: 0.16, peak: 0.06, freq: [[0, 140], [0.18, 90]] }); }
+  else if (kind === 'oink' && !playMaeveAnimal('oink')) tone({ type: 'triangle', dur: 0.28, peak: 0.06, cut: 1200, freq: [[0, 320], [0.08, 480], [0.26, 200, 'exp']] });
+  else if (kind === 'moo' && !playMaeveAnimal('moo')) tone({ type: 'sawtooth', dur: 0.7, peak: 0.045, cut: 700, freq: [[0, 150], [0.2, 190], [0.68, 110, 'exp']] });
   else if (kind === 'neigh') playHorseVoice();
   else if (kind === 'chime') {
     [523, 659, 784, 1046].forEach((f, i) => tone({ type: 'sine', delay: i * 0.14, dur: 0.45, peak: 0.045, freq: [[0, f], [0.4, f]] }));
