@@ -5185,7 +5185,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     if(this.def.soldier){this.soldierTick(dt);return}
     if(this.def.spec&&this.def.spec.fly&&this.def.spec.kind!=='vehicle'&&!this.rider)this.customFly(dt);
     const p=this.nearestPlayer();const dx=p.x-this.x,dz=p.z-this.z,dy=(p.y+1)-(this.y+this.h*0.8);const dist=sqrt(dx*dx+dz*dz),dist3=sqrt(dx*dx+dy*dy+dz*dz);
-    if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt;if(this.atkCd>0)this.atkCd-=dt;if(this.panicT>0)this.panicT-=dt;if(this.loveT>0)this.loveT-=dt;
+    if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt;if(this.atkCd>0)this.atkCd-=dt;if(this.panicT>0)this.panicT-=dt;if(this.boltT>0)this.boltT-=dt;if(this.chargeT>0)this.chargeT-=dt;if(this.loveT>0)this.loveT-=dt;
     if(this.baby){this.growT-=dt;if(this.growT<=0)this.baby=false}
     if(this.type==='villager'){this.restockT-=dt;if(this.restockT<=0){this.restockT=600;let any=false;for(const t of this.trades){if(t.uses>0)any=true;t.uses=0;t.demand=floor((t.demand||0)/2)}if(any&&Math.hypot(this.x-p.x,this.z-p.z)<16)spawnParticles('happy',this.x,this.y+this.h,this.z,4)}
       if(game.gui&&game.gui.type==='trade'&&game.gui.villager===this){this.moveDir=null;this.wanderT=1;if(dist3>6)closeGui()}}
@@ -5236,7 +5236,9 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
       else if(this.prey){target=[this.prey.x,this.prey.z];speed*=1.25}
       else if(this.tamed&&!p.dead&&dist>3){target=[p.x,p.z];if(dist>6)speed*=1.3}
       else if(this.tamed&&dist<=3){target=null;this.moveDir=null;this.wanderT=0.5}}
-    if(this.panicT>0){const ang=isFinite(this.panicYaw)?this.panicYaw:0;target=[this.x-Math.sin(ang)*5,this.z-Math.cos(ang)*5];speed*=1.6}
+    if(this.chargeT>0&&!p.dead&&dist<48){this.angry=true;target=[p.x,p.z];speed=Math.max(speed,(d.speed||2.8)*4.6)} // a struck bear charges, still using the fence pathing below
+    if(this.boltT>0){const away=Math.hypot(this.x-p.x,this.z-p.z);if(away>=32){this.boltT=0;this.panicT=0}else{this.panicT=Math.max(this.panicT||0,0.35);this.panicYaw=Math.atan2(p.x-this.x,p.z-this.z)}}
+    if(this.panicT>0){const ang=isFinite(this.panicYaw)?this.panicYaw:0;const lead=this.boltT>0?14:5;target=[this.x-Math.sin(ang)*lead,this.z-Math.cos(ang)*lead];speed*=this.boltT>0?4.3:1.6}
     // wandering
     if(!target){this.wanderT-=dt;if(this.wanderT<=0){if(this.moveDir){this.moveDir=null;this.wanderT=1+Math.random()*4}else{const a=Math.random()*PI*2;this.moveDir=[-Math.sin(a),-Math.cos(a)];this.wanderT=1+Math.random()*3;this.yaw=a}}
       if(this.moveDir){ // avoid walking off cliffs / into water
@@ -5286,7 +5288,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
       else if(d.ranged==='spell'){if(this.atkCd<=0&&this.canSee(p)){this.atkCd=5;castSpell(this,p,diff)}}
       else if(d.ranged==='wind'){if(dist3<14*stealth&&this.atkCd<=0&&this.canSee(p)){this.atkCd=1.5+Math.random();shootWindCharge(this,p)}if(this.onGround&&Math.random()<dt*1.3){this.vy=7+Math.random()*4;const a=Math.random()*PI*2;this.vx+=Math.sin(a)*5;this.vz+=Math.cos(a)*5;playSoundAt('wind',this.x,this.y,this.z,0.4,1.4)}}
       else if(d.ranged){if(dist3<15*stealth&&this.atkCd<=0&&dist3>1.5&&this.canSee(p)){this.atkCd=diff===3?2:3;const ex=this.x,ey=this.y+this.h*0.85,ez=this.z;let ax=p.x-ex,ay=(p.y+1)-ey,az=p.z-ez;const l=sqrt(ax*ax+ay*ay+az*az);ay+=l*0.06;const sp=30;const n=sqrt(ax*ax+ay*ay+az*az);const spread=0.05*(4-diff);const ar=new Arrow(ex,ey,ez,ax/n*sp+(Math.random()-0.5)*spread*sp,ay/n*sp+(Math.random()-0.5)*spread*sp,az/n*sp+(Math.random()-0.5)*spread*sp,'mob',(d.arrowDmg?d.arrowDmg[diff-1]:[2.5,3.5,4.5][diff-1])+floor(Math.random()*2));if(d.slowArrow){ar.effect='slow';ar.effectT=30}entities.push(ar);playSoundAt('bow',ex,ey,ez)}}
-      else{const reach=this.w/2+p.w/2+1.25;const base=this.dmgOverride!==undefined?this.dmgOverride:d.dmg;if(base>0&&dist<reach&&abs(dy)<(d.tall?3.5:2)&&this.atkCd<=0&&!blockedLOS(this.x,this.y+this.h*0.8,this.z,p.x,p.y+1,p.z)){this.atkCd=1;const dm=[base*0.8,base,base*1.5][diff-1];
+      else{const reach=this.w/2+p.w/2+1.25;const base=this.dmgOverride!==undefined?this.dmgOverride:d.dmg;if(base>0&&dist<reach&&abs(dy)<(d.tall?3.5:2)&&this.atkCd<=0&&!blockedLOS(this.x,this.y+this.h*0.8,this.z,p.x,p.y+1,p.z)){this.atkCd=1;let dm=[base*0.8,base,base*1.5][diff-1];if(this.chargeT>0)dm*=2;
         if(damageEntity(p,dm,{x:this.x,y:this.y,z:this.z,type:'mob',mob:this})){if(d.hungerHit)p.effects.hunger=Math.max(p.effects.hunger||0,7*diff);if(d.witherHit)p.effects.wither=Math.max(p.effects.wither||0,10);if(d.fireHit&&!(p.effects.fire_resistance>0))p.fireT=Math.max(p.fireT||0,4);if(d.poison&&diff>1)p.effects.poison=Math.max(p.effects.poison||0,diff===3?15:7)}
         if((this.type==='spider'||this.type==='cave_spider')&&this.onGround)this.vy=5}}
     }
@@ -5309,8 +5311,10 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
       if(src&&src.type==='player'){for(const o of entities)if(o instanceof Mob&&o.type==='wolf'&&!o.tamed&&abs(o.x-this.x)<16&&abs(o.z-this.z)<16){o.angry=true;o.prey=null}playSoundAt('wolf_growl',this.x,this.y,this.z)}if(src&&src.mob)this.prey=src.mob;return}
     if(this.type==='enderman'){const shot=src&&(src.type==='arrow'||src.type==='bullet'||src.type==='trident'||src.type==='snowball'||src.type==='egg'||src.type==='potion'||src.type==='thrown');if(shot){this.angry=false;this.madAt=null;this.teleport(false);return}if(src&&src.type==='player'){this.angry=true;this.madAt=player;if(Math.random()<0.35)this.teleport(true);return}return}
     if((this.type==='zombified_piglin'||this.type==='piglin')&&src&&src.type==='player'){for(const o of entities)if(o instanceof Mob&&o.type===this.type&&abs(o.x-this.x)<16&&abs(o.z-this.z)<16)o.angry=true}
-    if(this.def.passive){this.panicT=3;this.panicYaw=src&&src.x!==undefined?Math.atan2(src.x-this.x,src.z-this.z):Math.random()*PI*2}this.angry=true;
-    if(src&&src.type==='player'&&this.def.passive){}
+    if(playerStruck(src)&&(this.def.prey||this.type==='deer'||this.type==='caribou'||this.type==='moose')){this.boltT=7;this.panicT=7;this.angry=false;this.panicYaw=src&&src.x!==undefined?Math.atan2(src.x-this.x,src.z-this.z):Math.atan2(player.x-this.x,player.z-this.z)}
+    else if(this.def.passive){this.panicT=Math.max(this.panicT||0,3);this.panicYaw=src&&src.x!==undefined?Math.atan2(src.x-this.x,src.z-this.z):Math.random()*PI*2}
+    else this.angry=true;
+    if(playerStruck(src)&&this.def.bearCharge){this.chargeT=12;this.angry=true;this.boltT=0;this.panicT=0;this.panicYaw=0}
   }
   onDeath(){const r=Math.random;if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this); // lavaBossV1if(this.def.vehicle&&!this.boomed&&!this.def.noBoom){this.boomed=true;explode(this.x,this.y+1,this.z,this.def.vehicle==='bomber'?4:2.5)}if(this.type==='slime'&&this.size>1){const n=2+floor(r()*3);for(let i=0;i<n;i++){const s=new Mob('slime',this.x+(r()-0.5)*this.w,this.y+0.2,this.z+(r()-0.5)*this.w);s.setSize(this.size-1);s.vx=(r()-0.5)*6;s.vz=(r()-0.5)*6;s.vy=4;s.angry=this.angry;entities.push(s)}}
     const drops=game.randomDrops?randomDrops():this.def.drops(r,this);if(!game.randomDrops&&typeof lootMobDrops==='function')lootMobDrops(this,drops);if(game.mods&&game.mods.guns&&!this.def.passive&&!this.def.animal&&Math.random()<0.6)drops.push([Math.random()<0.75?463:464,2+floor(Math.random()*4)]);const loot=this.lastHit>game.time-5?(this.lootLvl||0):0;for(const d of drops){if(d[0]&&d[1]>0)spawnItem(this.x,this.y+0.3,this.z,{id:d[0],count:d[1]+(loot?floor(r()*(loot+1)):0)},null,undefined,{local:!(MP.active&&MP.host)})}
@@ -5891,6 +5895,8 @@ function renderSoldier(m,EB,part,s,roll,ex,ey,ez,swing,hp,hy,l,W){
     if(kick>0){const f=0.55+0.45*kick,mz=GB.zn,fc=[1.9,1.55,0.7],lt=[1,1]; // muzzle flash: core, two crossed blades and a hot centre
       EB.box(gt,-1.4,3.5,mz-13*f,1.4,6.1,mz-0.5,W,fc,lt,true);EB.box(gt,-6*f,4.5,mz-7*f,6*f,4.9,mz-0.5,W,fc,lt,true);EB.box(gt,-0.25,0.5,mz-7*f,0.25,8.8,mz-0.5,W,fc,lt,true);EB.box(gt,-2,3.1,mz-3,2,6.5,mz+0.5,W,[2,2,1.6],lt,true)}}}
 
+function playerStruck(src){if(!src)return false;if(src.type==='player')return true;if(src.shooter==='player')return true;if(src.fromMob)return false;return src.type==='arrow'||src.type==='bullet'||src.type==='trident'}
+function huntScare(victim){const px=player.x,pz=player.z;for(const o of entities){if(!(o instanceof Mob)||o.dead||o.dying||o===victim||!o.def||!o.def.passive||o.def.bearCharge)continue;if(o.type==='wolf'||o.type==='grizzly_bear'||o.type==='wolverine'||o.type==='jaguar')continue;const dh=victim?Math.hypot(o.x-victim.x,o.z-victim.z):99,dp=Math.hypot(o.x-px,o.z-pz);if(dh>10&&dp>10)continue;if(o.boltT>0)continue;o.panicT=Math.max(o.panicT||0,4);o.panicYaw=Math.atan2(px-o.x,pz-o.z)}}
 function damageEntity(e,amount,src){if(e&&e.type==='magma_king'&&src&&(src.type==='fire'||src.type==='lava'||src.type==='fireball'))return false; // lavaBossV1: immune to fire and lava
   if(e&&e.type==='grok'&&e instanceof Mob&&!e.remote){amount=grokDmgIn(e,amount,src);if(!(amount>0))return false}if(e===player&&(godInv()||(player.godBolt&&src&&src.type==='lightning')))return false;if(e===player&&src&&src.type==='fall'&&goldWorn())return false;if(e===player&&MOD_RULES.noFall&&src&&src.type==='fall')return false;if(e===player&&src&&src.type&&customArmorPerks().has({fire:'fireproof',lava:'fireproof',fall:'feather'}[src.type]))return false;if(e===player&&src&&(src.type==='fire'||src.type==='lava'||src.type==='fireball')&&player.effects&&player.effects.fire_res>0)return false;if(e instanceof Mob&&e.type==='enderman'&&src&&(src.type==='arrow'||src.type==='bullet'||src.type==='trident'||src.type==='snowball'||src.type==='egg'||src.type==='potion'||src.type==='thrown')){e.angry=false;e.madAt=null}else if(e instanceof Mob&&e.def&&e.def.neutral&&src&&src.type==='player'&&!e.tamed){e.angry=true;if(e.type==='enderman')e.madAt=player}
   if(e.dead||e.dying)return false;src=src||{};if(e.invT>0&&amount<=e.lastDmg&&src.type!=='suffocate')return false;if(e===player&&game.hero)amount=heroDmgTaken(amount,src);if(e===player&&player.morph){amount=morphDmgTaken(amount,src);if(amount<=0)return false}
@@ -5909,7 +5915,7 @@ function damageEntity(e,amount,src){if(e&&e.type==='magma_king'&&src&&(src.type=
   if(e.invulnerable)return false;if(src.type==='arrow'&&e.arrowImmune&&e.arrowImmune()){playSoundAt('arrowhit',e.x,e.y,e.z);return false}
   e.lastDmg=amount;e.invT=0.5;e.hp-=amount;e.hurtT=0.5;if(src.type==='player'){e.lastHit=game.time;e.lootLvl=src.loot||0;if(e instanceof Mob&&!(e.type==='wolf'&&e.tamed)){game.petTarget=e;game.petTargetT=game.time}}
   if(src.x!==undefined){const dx=e.x-src.x,dz=e.z-src.z;const d=sqrt(dx*dx+dz*dz)||1;const kb=src.kb||4;e.vx+=dx/d*kb;e.vz+=dz/d*kb;e.vy+=kb*0.6;if(e.vy>6)e.vy=6}
-  if(e.def&&e.def.soldier&&e.soldierHurt)e.soldierHurt(src);if(e.onHurt)e.onHurt(src);playSoundAt(e.def?e.def.sound+'_hurt':'hurt',e.x,e.y,e.z);
+  if(e.def&&e.def.soldier&&e.soldierHurt)e.soldierHurt(src);if(e.onHurt)e.onHurt(src);if(e instanceof Mob&&playerStruck(src))huntScare(e);playSoundAt(e.def?e.def.sound+'_hurt':'hurt',e.x,e.y,e.z);
   if(e.hp<=0){e.dying=true;e.deathT=0;if(e.onDeath)e.onDeath();return true}return true;
 }
 /* ===================== PLAYER ===================== */
@@ -8916,12 +8922,13 @@ function noiseBuf(len){const c=AU.ctx;const b=c.createBuffer(1,c.sampleRate*len,
 function mobAmbient(m,dt,dist3){if(!m||!m.def||!m.def.sound||m.def.sound==='none')return;m.soundT-=dt;if(m.soundT>0)return;const calm=!!(m.def.animal||m.def.passive);m.soundT=calm?16+Math.random()*32:10+Math.random()*18;if(!(dist3<14)||m.type==='creeper')return;if(game.time-(game.lastAmbient||0)<=(calm?7:3.5))return;game.lastAmbient=game.time;playSoundAt(m.def.sound,m.x,m.y,m.z,m.baby?1.35:1,calm?0.36:0.62)}
 function playSoundAt(name,x,y,z,pitch,vol){const p=player;if(!p)return;const dx=p.x-x,dy=(p.y+1)-y,dz=p.z-z;const d=sqrt(dx*dx+dy*dy+dz*dz);if(d>26)return;let atten=Math.max(0,1-d/26);atten*=atten;if(d>1.5&&world&&world.getBlock){const steps=Math.min(6,Math.max(2,Math.round(d)));let blocked=0;for(let i=1;i<steps;i++){const t=i/steps;const id=world.getBlock(floor(x+dx*t),floor(y+dy*t),floor(z+dz*t));const b=BLOCKS[id];if(b&&b.opaque&&b.solid)blocked++}if(blocked)atten*=Math.pow(0.4,Math.min(4,blocked))}const v=(vol==null?1:vol)*atten;if(v<0.03)return;playSound(name,v,pitch)}
 // characteristic pitch for a short hurt cry and a falling death cry, so a hit is not the whole idle call
-const ANIMAL_TONE={pig:320,cow:140,sheep:270,chicken:760,horse:520,wolf:400,wolf_growl:90,wolf_whine:700,grizzly_bear:110,moose:85,caribou:260,arctic_fox:1100,snowy_owl:340,bald_eagle:1400,salmon:700,wolverine:190,mountain_goat:460,jaguar:150,anaconda:400,macaw:1400,howler_monkey:480,spider_monkey:1500,piranha:900,poison_dart_frog:620,capybara:900,toucan:420,camel:110,scorpion:1800,rattlesnake:500,vulture:520,fennec_fox:1900,roadrunner:680,shark:70,dolphin:1700,sea_turtle:200,whale:55,seagull:1100,jellyfish:360,wild_boar:160,monitor_lizard:350,coconut_crab:1400,hermit_crab:2000,pelican:230,parrotfish:1500,stingray:120,fruit_bat:2200,gummy:980};
+const ANIMAL_TONE={pig:320,cow:140,sheep:270,chicken:760,horse:520,wolf:400,wolf_growl:90,wolf_whine:700,grizzly_bear:110,moose:85,caribou:260,arctic_fox:1100,snowy_owl:340,bald_eagle:1400,salmon:700,wolverine:190,mountain_goat:460,jaguar:150,anaconda:400,macaw:1400,howler_monkey:480,spider_monkey:1500,piranha:900,poison_dart_frog:620,capybara:900,toucan:420,camel:110,scorpion:1800,rattlesnake:500,vulture:520,fennec_fox:1900,roadrunner:680,shark:70,dolphin:1700,sea_turtle:200,whale:55,seagull:1100,jellyfish:360,wild_boar:160,monitor_lizard:350,coconut_crab:1400,hermit_crab:2000,pelican:230,parrotfish:1500,stingray:120,fruit_bat:2200,gummy:980,deer:480};
 // one voice per animal. n is [delay, wave, startHz, endHz, dur, peak, lowpass]. p is a noise puff [delay, dur, freq, Q, peak]
 const ANIMAL_IDLE={
   grizzly_bear:{w:'sawtooth',a:95,b:68,dur:0.85,peak:0.34,cut:360,trem:5.5,bias:0.62,depth:0.18,air:0.12,airF:160,atk:0.05,hold:0.8,holdAt:0.4},
   moose:{w:'sawtooth',a:70,b:108,dur:1.15,peak:0.32,cut:320,air:0.08,airF:180,atk:0.1,m:92,mt:0.45,hold:0.85,holdAt:0.55},
   caribou:{w:'sawtooth',a:280,b:160,dur:0.3,peak:0.32,cut:1200,air:0.15,airF:450,atk:0.012,hold:0.65,holdAt:0.1},
+  deer:{w:'sawtooth',a:360,b:180,dur:0.42,peak:0.3,cut:1400,air:0.12,airF:500,atk:0.02,hold:0.6,holdAt:0.12},
   arctic_fox:{w:'sine',a:700,b:1500,dur:0.48,peak:0.22,cut:2600,atk:0.03,m:1100,mt:0.16,hold:0.7,holdAt:0.2},
   snowy_owl:{n:[[0,'sine',370,300,0.22,0.16,900],[0.38,'sine',340,260,0.26,0.14,800]]},
   bald_eagle:{w:'sawtooth',a:1700,b:520,dur:0.62,peak:0.24,cut:3000,air:0.2,airF:1600,atk:0.02,hold:0.75,holdAt:0.25},
@@ -9132,9 +9139,10 @@ function lifeRegItems(){
 function lifeRegMobs(){
   const meat=r=>[[612,1+floor(r()*3)],[625,1+floor(r()*2)]];
   const defs={
-    grizzly_bear:{hp:30,w:1.3,h:1.35,speed:2.8,dmg:7,neutral:true,follow:22,animal:true,noDespawn:true,akLife:true,drops:r=>[[612,2+floor(r()*3)],[625,2+floor(r()*2)]],xp:[3,5],sound:'grizzly_bear'},
-    moose:{hp:28,w:1.4,h:2.15,speed:2.6,dmg:8,neutral:true,follow:18,animal:true,tall:true,noDespawn:true,akLife:true,drops:meat,xp:[3,5],sound:'moose'},
-    caribou:{hp:16,w:1.0,h:1.55,speed:3.0,passive:true,animal:true,noDespawn:true,akLife:true,food:[270,271],drops:meat,xp:[1,3],sound:'caribou'},
+    grizzly_bear:{hp:30,w:1.3,h:1.35,speed:2.8,dmg:7,neutral:true,follow:22,animal:true,bearCharge:true,noDespawn:true,akLife:true,drops:r=>[[612,2+floor(r()*3)],[625,2+floor(r()*2)]],xp:[3,5],sound:'grizzly_bear'},
+    moose:{hp:28,w:1.4,h:2.15,speed:2.6,dmg:8,neutral:true,follow:18,animal:true,prey:true,tall:true,noDespawn:true,akLife:true,drops:meat,xp:[3,5],sound:'moose'},
+    caribou:{hp:16,w:1.0,h:1.55,speed:3.0,passive:true,animal:true,prey:true,noDespawn:true,akLife:true,food:[270,271],drops:meat,xp:[1,3],sound:'caribou'},
+    deer:{hp:14,w:0.85,h:1.45,speed:3.4,passive:true,animal:true,prey:true,noDespawn:true,akLife:true,food:[270,271],drops:meat,xp:[1,3],sound:'deer'},
     arctic_fox:{hp:10,w:0.55,h:0.6,speed:3.6,passive:true,animal:true,noDespawn:true,akLife:true,shy:true,drops:r=>[[625,1],[612,floor(r()*2)]],xp:[1,3],sound:'arctic_fox'},
     snowy_owl:{hp:8,w:0.5,h:0.55,speed:3.4,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*3)]],xp:[1,2],sound:'snowy_owl'},
     bald_eagle:{hp:12,w:0.6,h:0.7,speed:4.2,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,drops:r=>[[288,1+floor(r()*3)]],xp:[1,3],sound:'bald_eagle'},
@@ -9172,14 +9180,14 @@ function lifeRegMobs(){
     fruit_bat:{hp:6,w:0.55,h:0.45,speed:3.8,passive:true,animal:true,flying:true,noDespawn:true,akLife:true,flyBird:true,shy:true,drops:r=>[[288,1]],xp:[1,1],sound:'fruit_bat'},
     life_raft:{hp:40,w:1.8,h:0.45,speed:5.2,passive:true,noDespawn:true,akLife:true,lifeRaft:true,drops:r=>[[17,2]],xp:[0,0],sound:'wood'}
   };
-  const labels={grizzly_bear:'Grizzly Bear',moose:'Moose',caribou:'Caribou',arctic_fox:'Arctic Fox',snowy_owl:'Snowy Owl',bald_eagle:'Bald Eagle',salmon:'Salmon',wolverine:'Wolverine',mountain_goat:'Mountain Goat',
+  const labels={grizzly_bear:'Grizzly Bear',moose:'Moose',caribou:'Caribou',deer:'White-tailed Deer',arctic_fox:'Arctic Fox',snowy_owl:'Snowy Owl',bald_eagle:'Bald Eagle',salmon:'Salmon',wolverine:'Wolverine',mountain_goat:'Mountain Goat',
     jaguar:'Jaguar',anaconda:'Anaconda',macaw:'Macaw',howler_monkey:'Howler Monkey',spider_monkey:'Spider Monkey',piranha:'Piranha',poison_dart_frog:'Poison Dart Frog',capybara:'Capybara',toucan:'Toucan',
     camel:'Camel',scorpion:'Scorpion',rattlesnake:'Rattlesnake',vulture:'Vulture',fennec_fox:'Fennec Fox',roadrunner:'Roadrunner',
     shark:'Shark',dolphin:'Dolphin',sea_turtle:'Sea Turtle',whale:'Whale',seagull:'Seagull',jellyfish:'Jellyfish',
     wild_boar:'Wild Boar',monitor_lizard:'Monitor Lizard',coconut_crab:'Coconut Crab',hermit_crab:'Hermit Crab',
     pelican:'Pelican',parrotfish:'Parrotfish',stingray:'Stingray',fruit_bat:'Fruit Bat',life_raft:'Raft'};
   const colors={
-    grizzly_bear:[[120,72,36],[50,28,12]],moose:[[90,55,30],[30,18,10]],caribou:[[160,110,70],[70,45,25]],
+    grizzly_bear:[[120,72,36],[50,28,12]],moose:[[90,55,30],[30,18,10]],caribou:[[160,110,70],[70,45,25]],deer:[[150,96,52],[245,242,230]],
     arctic_fox:[[240,240,245],[180,180,190]],snowy_owl:[[245,245,250],[220,200,80]],bald_eagle:[[50,32,18],[240,240,245]],
     salmon:[[220,110,90],[230,230,235]],wolverine:[[40,28,20],[90,70,50]],mountain_goat:[[230,225,215],[200,200,200]],
     jaguar:[[200,150,40],[40,28,16]],anaconda:[[70,110,40],[30,50,20]],macaw:[[200,30,30],[30,80,200]],
@@ -9203,6 +9211,8 @@ function lifeRegMobs(){
     MOBDEF[k]=defs[k];MOB_TYPES.push(k);MOB_LABEL[k]=labels[k];MOB_BY_LABEL[labels[k].toLowerCase().replace(/\s+/g,'_')]=k;
     const c=colors[k];defItem(651+i,k+'_spawn_egg',{label:labels[k]+' Spawn Egg',icon:'egg',iconPal:['egg',{m:c[0],l:c[1]}],spawnMob:k,stack:64});i++}
   MOBDEF.life_raft=defs.life_raft;MOB_TYPES.push('life_raft');MOB_LABEL.life_raft='Raft';MOB_BY_LABEL.raft='life_raft';
+  MOBDEF.deer=defs.deer;MOB_TYPES.push('deer');MOB_LABEL.deer='White-tailed Deer';MOB_BY_LABEL.deer='deer';MOB_BY_LABEL['white-tailed_deer']='deer';
+  defItem(692,'deer_spawn_egg',{label:'White-tailed Deer Spawn Egg',icon:'egg',iconPal:['egg',{m:[150,96,52],l:[245,242,230]}],spawnMob:'deer',stack:64});
 }
 
 function alaskaColumn(W,x,z){
@@ -9577,8 +9587,8 @@ function akPopulate(c,rng){
   const bi=c.biomes[8*16+8],h=c.heights[8*16+8],wx=c.cx*16,wz=c.cz*16;
   if(h<SEA+1){if(rng()<0.55)spawnSalmon(wx+8,wz+8,2+floor(rng()*3));return}
   if(rng()>0.48){if(h>SEA+2&&rng()<0.2)spawnSalmon(wx+8,wz+8,1);return}
-  const types=(bi===BI.mountains||h>100)?['mountain_goat','mountain_goat','bald_eagle','snowy_owl','caribou']:
-    ['caribou','caribou','moose','arctic_fox','grizzly_bear','wolf','wolverine','snowy_owl','bald_eagle'];
+  const types=(bi===BI.mountains||h>100)?['mountain_goat','mountain_goat','bald_eagle','snowy_owl','caribou','deer']:
+    ['caribou','caribou','deer','deer','moose','arctic_fox','grizzly_bear','wolf','wolverine','snowy_owl','bald_eagle'];
   const type=types[floor(rng()*types.length)];
   if(type==='salmon')spawnSalmon(wx+8,wz+8,3);else spawnPack(type,wx+floor(rng()*16),wz+floor(rng()*16),type==='grizzly_bear'||type==='moose'||type==='wolverine'?1+floor(rng()*2):2+floor(rng()*3),type==='caribou'||type==='arctic_fox')}
 function amazonPopulate(c,rng){
@@ -9703,7 +9713,7 @@ function lifeFreshSpawn(s){
   }
 }
 function akFreshSpawn(s){
-  const kinds=['caribou','moose','arctic_fox','grizzly_bear','mountain_goat','snowy_owl','bald_eagle','wolverine'];
+  const kinds=['caribou','deer','moose','arctic_fox','grizzly_bear','mountain_goat','snowy_owl','bald_eagle','wolverine'];
   for(const type of kinds){let ok=0;for(let t=0;t<24&&ok===0;t++){const a=Math.random()*PI*2,r=6+Math.random()*28;ok=spawnPack(type,floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),type==='moose'||type==='grizzly_bear'?1:2,false)}}
   for(let t=0;t<12;t++){const a=Math.random()*PI*2,r=8+Math.random()*28;if(spawnSalmon(floor(s[0]+Math.cos(a)*r),floor(s[2]+Math.sin(a)*r),3)>0)break}
 }
@@ -9716,7 +9726,7 @@ function akAnimalPre(m,dt,p,dx,dz,dist,dist3){
     if(inW&&m.vy<0.5)m.vy+=16*dt;m.physics(dt,{step:0.4,friction:0.35,gravity:inW?6:32});m.fallDist=0;return true}
   if(m.def.swim){akFishTick(m,dt,p,dx,dz,dist3);mobAmbient(m,dt,dist3);return true}
   if(m.def.flyBird){akBirdTick(m,dt,p,dx,dz,dist);mobAmbient(m,dt,dist3);return true}
-  if((m.type==='grizzly_bear'&&dist<7&&!p.dead)||(m.type==='moose'&&dist<5.5&&!p.dead)||(m.type==='jaguar'&&dist<6&&!p.dead)||(m.type==='anaconda'&&dist<5&&!p.dead))m.angry=true;
+  if(!(m.boltT>0)&&((m.type==='grizzly_bear'&&dist<7&&!p.dead)||(m.type==='moose'&&dist<5.5&&!p.dead)||(m.type==='jaguar'&&dist<6&&!p.dead)||(m.type==='anaconda'&&dist<5&&!p.dead)))m.angry=true;
   if(m.def.shy&&dist<9&&!p.dead&&!p.sneaking){if(!(m.panicT>0)||!isFinite(m.panicYaw))m.panicYaw=Math.atan2(p.x-m.x,p.z-m.z);m.panicT=Math.max(m.panicT||0,1.6)} /* joinFloodGuard: a scared animal needs a direction to run, otherwise its position became NaN */
   if(m.def.lifePoison&&dist3<m.w+1.15&&!p.dead){
     m.stingT=(m.stingT||0)-dt;if(m.stingT<=0){lifeApplyPoison(p,m.def.lifePoison);if(m.def.dmg)damageEntity(p,m.def.dmg,{type:'mob',src:m});m.stingT=1.8;if(m.type==='poison_dart_frog')showMessage('The frog is poisonous! Back away.');else if(m.type==='jellyfish')showMessage('The jellyfish stings you.');else if(m.type==='scorpion'||m.type==='rattlesnake')showMessage('You have been bitten. Find somewhere safe.')}}
@@ -9794,6 +9804,7 @@ function lifeRegTex(){
   defTex('life_bear_face',p=>{p.noise(130,82,42,8);p.rect(3,4,3,3,245,245,240);p.rect(10,4,3,3,245,245,240);p.rect(4,5,1,2,22,16,12);p.rect(11,5,1,2,22,16,12);p.rect(5,10,6,5,180,130,80);p.rect(7,12,2,2,28,18,12);p.rect(6,10,4,1,160,110,70)});
   defTex('life_moose_face',p=>{p.noise(90,58,32,7);p.rect(3,5,3,2,240,240,235);p.rect(10,5,3,2,240,240,235);p.rect(4,5,1,2,20,14,10);p.rect(11,5,1,2,20,14,10);p.rect(5,9,6,6,60,38,22);p.rect(7,12,2,2,20,14,10)});
   defTex('life_caribou_face',p=>{p.noise(170,120,75,7);p.rect(3,5,3,2,245,245,240);p.rect(10,5,3,2,245,245,240);p.rect(4,5,1,2,24,16,10);p.rect(11,5,1,2,24,16,10);p.rect(5,10,6,5,200,160,120);p.rect(7,12,2,2,30,18,12)});
+  defTex('life_deer_face',p=>{p.noise(150,96,52,6);p.rect(3,5,3,2,250,248,240);p.rect(10,5,3,2,250,248,240);p.rect(4,5,1,2,28,18,10);p.rect(11,5,1,2,28,18,10);p.rect(5,10,6,4,90,55,32);p.rect(6,12,4,2,40,24,16)});
   defTex('life_fox_face',p=>{p.noise(236,236,240,6);p.rect(2,4,3,3,250,250,250);p.rect(11,4,3,3,250,250,250);p.rect(3,5,1,2,20,20,24);p.rect(12,5,1,2,20,20,24);p.rect(6,9,4,6,40,40,44);p.rect(7,12,2,2,10,10,12);p.rect(5,0,2,3,236,236,240);p.rect(9,0,2,3,236,236,240)});
   defTex('life_owl_face',p=>{p.noise(245,245,247,4);p.rect(2,3,5,5,250,250,250);p.rect(9,3,5,5,250,250,250);p.rect(3,4,3,3,230,200,60);p.rect(10,4,3,3,230,200,60);p.rect(4,5,1,2,20,16,8);p.rect(11,5,1,2,20,16,8);p.rect(6,11,4,3,220,180,50);p.rect(7,13,2,2,40,30,16)});
   defTex('life_eagle_face',p=>{p.noise(245,245,247,4);p.rect(3,4,3,3,20,16,12);p.rect(10,4,3,3,20,16,12);p.rect(4,5,1,1,245,245,245);p.rect(11,5,1,1,245,245,245);p.rect(6,9,4,5,230,180,40);p.rect(7,12,2,3,200,140,20)});
@@ -9829,7 +9840,7 @@ function lifeRegTex(){
   defTex('life_stingray_face',p=>{p.noise(70,80,90,6);p.rect(4,4,3,3,245,245,240);p.rect(9,4,3,3,245,245,240);p.rect(5,5,1,2,16,16,20);p.rect(10,5,1,2,16,16,20);p.rect(6,10,4,3,40,48,55)});
   defTex('life_bat_face',p=>{p.noise(40,28,22,5);p.rect(2,4,4,4,200,160,120);p.rect(10,4,4,4,200,160,120);p.rect(3,5,2,2,16,12,10);p.rect(11,5,2,2,16,12,10);p.rect(6,10,4,4,30,20,16);p.rect(7,12,2,2,16,10,8)});
   Object.assign(MOB_SKIN_NAMES,{
-    grizzly_bear:'life_fur_dark',moose:'life_fur_dark',caribou:'life_fur',arctic_fox:'life_fur',snowy_owl:'life_feather',bald_eagle:'life_feather',
+    grizzly_bear:'life_fur_dark',moose:'life_fur_dark',caribou:'life_fur',deer:'life_fur',arctic_fox:'life_fur',snowy_owl:'life_feather',bald_eagle:'life_feather',
     salmon:'life_scales',wolverine:'life_fur_dark',mountain_goat:'life_fur',jaguar:'life_jaguar',anaconda:'life_snake',macaw:'life_feather',
     howler_monkey:'life_fur_dark',spider_monkey:'life_fur_dark',piranha:'life_scales',poison_dart_frog:'life_fur',capybara:'life_fur',toucan:'life_feather',
     camel:'life_fur',scorpion:'life_fur_dark',rattlesnake:'life_snake',vulture:'life_feather',fennec_fox:'life_fur',roadrunner:'life_feather',
@@ -9866,6 +9877,16 @@ function renderAkMob(m,part,swing,hp,hy,W,N,face){
     part([-12,8,0,-5,14,4],0,30,-16,hp,hy,0,N,a);
     part([5,8,0,12,14,4],0,30,-16,hp,hy,0,N,a);
     part([-1.5,18,10,1.5,22,14],0,0,0,0,0,0,N,d);return}
+  if(t==='deer'){
+    const c=[0.58,0.38,0.2],d=[0.38,0.24,0.12],w=[0.93,0.91,0.86],tail=[0.96,0.96,0.94];
+    legs(3.2,7,1.1,12,d,0.7);
+    part([-4,11,-9,4,18,7],0,0,0,0,0,0,N,c);
+    part([-3.2,16,-7,3.2,20,-1],0,0,0,0,0,0,N,w);
+    part([-3,-3,-4,3,4,1],0,16,-8,hp,hy,0,face(TEX.life_deer_face),c);
+    part([-1,-1,-7,1,1.4,-4],0,16,-8,hp,hy,0,N,d);
+    part([-3.4,2,-1,-1.2,5,1],0,16,-8,hp,hy,0.45,N,c);
+    part([1.2,2,-1,3.4,5,1],0,16,-8,hp,hy,-0.45,N,c);
+    part([-1.1,12,6,1.1,17,9],0,0,0,0,wag*0.4,0,N,tail);return}
   if(t==='caribou'){
     const c=[0.55,0.38,0.22],d=[0.38,0.24,0.12],a=[0.82,0.78,0.70],w=[0.88,0.86,0.80];
     legs(3.8,8,1.3,13,d,0.55);
@@ -10375,7 +10396,7 @@ function populateChunk(c){if(!c||typeof Mob==='undefined')return;const k=c.cx+',
   if(world.modDim)return; // modDimsV1: their mobs come from the spawner loop
   if(typeof lifePopulate==='function'&&lifePlace()){const rng=mulberry32(hashInt(c.cx,c.cz,77,world.seed));lifePopulate(c,rng);return}
   const bi=c.biomes[8*16+8];if(!ANIMAL_BIOMES.has(bi))return;const rng=mulberry32(hashInt(c.cx,c.cz,77,world.seed));if(rng()>0.3)return;
-  const types=bi===6||bi===7?['sheep','sheep','pig','cow','chicken','wolf','wolf']:bi===3?['pig','cow','sheep','chicken','wolf']:bi===2?['pig','cow','sheep','chicken','horse','horse']:['pig','cow','sheep','chicken'];let type=types[floor(rng()*types.length)];if(CUSTOM_WILD.passive.length&&rng()<0.12)type=modWildPick(CUSTOM_WILD.passive,type,bi,rng);
+  const types=bi===6||bi===7?['sheep','sheep','pig','cow','chicken','deer','wolf','wolf']:bi===3||bi===4?['pig','cow','sheep','chicken','deer','wolf']:bi===2?['pig','cow','sheep','chicken','deer','horse','horse']:['pig','cow','sheep','chicken'];let type=types[floor(rng()*types.length)];if(CUSTOM_WILD.passive.length&&rng()<0.12)type=modWildPick(CUSTOM_WILD.passive,type,bi,rng);
   spawnPack(type,c.cx*16+floor(rng()*16),c.cz*16+floor(rng()*16),type==='chicken'||type==='wolf'?4:2+floor(rng()*3),type!=='wolf')}
 /* ---- mob spawning ---- */
 function isSlimeChunk(cx,cz){return (hashInt(cx,cz,987,world.seed)>>>0)%10===0}
@@ -10392,7 +10413,7 @@ function pickHostile(c,x,y,z){ // biome / depth aware hostile mob choice (roughl
   return 'witch'}
 // every spot in a column where a mob could stand: opaque floor, two air blocks above (bedrock never counts)
 function spawnSpotsIn(x,z){const out=[];for(let y=2;y<CH-2;y++)if(feetHeadFree(x,y,z,false))out.push(y);return out}
-const FRIENDLY_MOBS=new Set(['pig','cow','sheep','chicken','horse','villager','wolf','iron_golem','caribou','arctic_fox','snowy_owl','bald_eagle','salmon','mountain_goat','macaw','howler_monkey','spider_monkey','capybara','toucan','camel','vulture','fennec_fox','roadrunner','dolphin','sea_turtle','whale','seagull','hermit_crab','pelican','parrotfish','fruit_bat','life_raft','car','jet','bomber','tank','flak','boat_pt','destroyer','mortar','cannon','catapult','m2mount','heli','a10','sub','howitzer']);
+const FRIENDLY_MOBS=new Set(['pig','cow','sheep','chicken','horse','villager','wolf','iron_golem','deer','caribou','arctic_fox','snowy_owl','bald_eagle','salmon','mountain_goat','macaw','howler_monkey','spider_monkey','capybara','toucan','camel','vulture','fennec_fox','roadrunner','dolphin','sea_turtle','whale','seagull','hermit_crab','pelican','parrotfish','fruit_bat','life_raft','car','jet','bomber','tank','flak','boat_pt','destroyer','mortar','cannon','catapult','m2mount','heli','a10','sub','howitzer']);
 function hostileMobType(type,ent){
   if(!type)return false;if(type==='grok')return false;
   if(type==='dragon'||type==='wither')return true;
@@ -10457,7 +10478,7 @@ function trySpawnMobs(){
   }
   // passive animals: surface only, daylight, grass
   if(passive<14&&day>0.5&&Math.random()<0.25*(MOD_RULES.mobs===undefined?1:MOD_RULES.mobs)){const cx=(floor(p.x)>>4)+floor(Math.random()*11)-5,cz=(floor(p.z)>>4)+floor(Math.random()*11)-5;const c=world.getChunk(cx,cz);if(c&&c.generated){const x=cx*16+floor(Math.random()*16),z=cz*16+floor(Math.random()*16);const y=surfaceSpot(x,z);
-    if(y>0){const dx=x-p.x,dz=z-p.z;if(dx*dx+dz*dz>=24*24&&world.getSky(x,y,z)>=9){const bi=c.biomes[(x&15)*16+(z&15)];const type=(bi===6||bi===7||bi===3)&&Math.random()<0.2?'wolf':bi===2&&Math.random()<0.3?'horse':['pig','cow','sheep','chicken'][floor(Math.random()*4)];spawnPack(type,x,z,type==='wolf'?4:2+floor(Math.random()*3),false)}}}}
+    if(y>0){const dx=x-p.x,dz=z-p.z;if(dx*dx+dz*dz>=24*24&&world.getSky(x,y,z)>=9){const bi=c.biomes[(x&15)*16+(z&15)];const deerBi=bi===2||bi===3||bi===4||bi===6||bi===7;const type=(bi===6||bi===7||bi===3)&&Math.random()<0.2?'wolf':bi===2&&Math.random()<0.3?'horse':deerBi&&Math.random()<0.28?'deer':['pig','cow','sheep','chicken'][floor(Math.random()*4)];spawnPack(type,x,z,type==='wolf'?4:2+floor(Math.random()*3),false)}}}}
 }
 /* ---- random drops mode: each block type, mob type and chest slot maps to a surprise item, shuffled per world ---- */
 let RANDOM_POOL=null;
