@@ -2111,6 +2111,38 @@ ARMOR.god={helmet:5,chestplate:10,leggings:8,boots:5,dur:[0,0,0,0],color:[44,40,
   defItem(681,'god_trident',{label:'God Trident',icon:'trident',mat:'netherite',stack:1,tool:'trident',dmg:18,atkSpd:1.1,god:true,godTrident:true,iconPal:['trident',{l:GOD_BRIGHT,b:GOD_GOLD,h:GOD_DARK,g:GOD_DEEP}]});
   defItem(684,'god_bow',{label:'God Bow',icon:'bow',stack:1,tool:'bow',god:true,godBow:true,iconPal:[godTpl(TPL.bow,'s','s','D'),{s:GOD_GOLD,w:GOD_BRIGHT,D:GOD_DARK}]})}
 WPN_FP[681]=WPN_FP[468]; // the God Trident uses the trident's hand model and grip
+// ---- godPickaxeV1: God Pickaxe (id 691). Breaks any block instantly except bedrock. Each break takes a 5x5x5 cube (125 blocks) that starts at the broken block and goes forward, away from you; sneak to mine just one block.
+// Auto-smelts iron and gold ore into ingots. Never breaks and has the God glint (god:true). While it clears the cube, the drops of every block are collected and spawned as a few merged stacks, so 125 blocks do not make 125 dropped items.
+defItem(691,'god_pickaxe',{label:'God Pickaxe',icon:'pickaxe',mat:'netherite',stack:1,tool:'pickaxe',tier:4,speed:100,dmg:8,atkSpd:1.2,god:true,godPick:true,iconPal:[godTpl(TPL.pickaxe,'b','l','L'),{b:GOD_DARK,l:GOD_GOLD,L:GOD_BRIGHT,h:[70,56,40],g:GOD_DEEP}]});
+var godPickBag=null; // {items:Map, xp} while the God Pickaxe is clearing its cube
+function godPickOn(){const st=heldStack();return !!(st&&ITEMS[st.id]&&ITEMS[st.id].godPick)}
+function godPickNever(id){return id===7||!!(BLOCKS[id]&&BLOCKS[id].hard<0)} // bedrock, and the unbreakable portals / end portal frame
+function godPickSmelt(id,drops){if(id!==12&&id!==13)return drops;return drops.map(d=>d[0]===261||d[0]===12?[262,d[1]]:d[0]===259||d[0]===13?[260,d[1]]:d)} // gold ore -> gold ingot, iron ore -> iron ingot
+function godPickAdd(st){const B=godPickBag;if(st.dur||st.ench||st.items){B.special.push(st);return}const max=(ITEMS[st.id]&&ITEMS[st.id].stack)||64;let cur=B.items.get(st.id);if(!cur){cur=[];B.items.set(st.id,cur)}
+  let left=st.count;for(const c of cur){if(left<=0)break;const room=max-c.count;if(room>0){const k=Math.min(room,left);c.count+=k;left-=k}}
+  while(left>0){const k=Math.min(max,left);cur.push({id:st.id,count:k});left-=k}}
+function godPickFlush(x,y,z){const B=godPickBag;godPickBag=null;if(!B)return;const out=B.special.slice();for(const arr of B.items.values())out.push(...arr);
+  for(const st of out)spawnItem(x+0.5,y+0.5,z+0.5,st,[(Math.random()-0.5)*1.5,1.5+Math.random(),(Math.random()-0.5)*1.5],0.8);
+  if(B.xp>0)spawnXP(x+0.5,y+0.5,z+0.5,B.xp)}
+function godPickCube(x,y,z,face,noDrop){ // the 5x5 cube across the face you hit, then 5 blocks deep going forward into the block
+  const f=FACE_DIR[face]||[0,1,0],n=[-f[0],-f[1],-f[2]];
+  const ax=n[0]?[0,1,0]:[1,0,0],ay=n[1]?[0,0,1]:[0,1,0]; // two directions across the face
+  let broke=0;if(godPickBag)godPickBag.quiet=true;
+  for(let d=0;d<5;d++)for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){
+    if(d===0&&a===0&&b===0)continue; // the block you hit is already broken
+    const nx=x+n[0]*d+ax[0]*a+ay[0]*b,ny=y+n[1]*d+ax[1]*a+ay[1]*b,nz=z+n[2]*d+ax[2]*a+ay[2]*b;
+    if(ny<0||ny>=CH)continue;const id=world.getBlock(nx,ny,nz);if(!id||godPickNever(id))continue;
+    if(breakBlock(nx,ny,nz,true,noDrop))broke++}
+  return broke}
+function godPickBreak(x,y,z,face,noDrop){ // player break with the God Pickaxe in hand
+  const id=world.getBlock(x,y,z);
+  if(godPickNever(id)){if(id===7)showMessage('The God Pickaxe cannot break bedrock');return false}
+  const cube=!player.sneaking;
+  if(cube)godPickBag={items:new Map(),xp:0,special:[]};
+  let ok=false;
+  try{ok=breakBlock(x,y,z,true,noDrop);if(ok&&cube)godPickCube(x,y,z,face,noDrop)}
+  finally{if(cube)godPickFlush(x,y,z)}
+  return ok}
 // God Trident melee lightning (godModV1), wrapped around the melee-hit hook so this file merges cleanly with main's Channeling change
 {const godMeleeBase=enchOnMeleeHit;enchOnMeleeHit=function(st,e,hit){if(st&&ITEMS[st.id]&&ITEMS[st.id].godTrident&&e)godStrike(e.x,e.z);return godMeleeBase(st,e,hit)}}
 // ---- godHeartsElytraV1: God armour power choice (50 Hearts or Invincible) and the Gold Elytra (id 689) ----
@@ -3259,7 +3291,7 @@ class ItemEntity extends Entity{
       const P=[tf(-sz/2,sz/2,0),tf(sz/2,sz/2,0),tf(sz/2,-sz/2,0),tf(-sz/2,-sz/2,0)];EBI.quad(P,uv,[l[0],l[1],1],[1,1,1]);EBI.quad([P[3],P[2],P[1],P[0]],[uv[3],uv[2],uv[1],uv[0]],[l[0],l[1],1],[1,1,1])}}
   }
 }
-function spawnItem(x,y,z,stack,vel,delay,opt){if(!stack||stack.count<=0)return;const e=new ItemEntity(x,y,z,{id:stack.id,count:stack.count,dur:stack.dur,ench:stack.ench,items:stack.items},delay);if(vel){e.vx=vel[0];e.vy=vel[1];e.vz=vel[2]}else{e.vx=(Math.random()-0.5)*2;e.vy=2+Math.random()*2;e.vz=(Math.random()-0.5)*2}entities.push(e);
+function spawnItem(x,y,z,stack,vel,delay,opt){if(!stack||stack.count<=0)return;if(godPickBag){godPickAdd(stack);return} /* godPickaxeV1: collect the cube's drops, spawned as merged stacks afterwards */const e=new ItemEntity(x,y,z,{id:stack.id,count:stack.count,dur:stack.dur,ench:stack.ench,items:stack.items},delay);if(vel){e.vx=vel[0];e.vy=vel[1];e.vz=vel[2]}else{e.vx=(Math.random()-0.5)*2;e.vy=2+Math.random()*2;e.vz=(Math.random()-0.5)*2}entities.push(e);
   // multiplayer: everyone sees the same dropped items (mob loot stays local because mobs are)
   if(opt&&opt.nid)e.nid=opt.nid;else if(MP.active&&!(opt&&opt.local)&&!(ITEMS[e.stack.id]&&ITEMS[e.stack.id].custom)){e.nid=MP.myId+':'+(++MP.nidN);mpSend({t:'i',nid:e.nid,x:e.x,y:e.y,z:e.z,vx:e.vx,vy:e.vy,vz:e.vz,s:e.stack,d:e.pickupDelay,dim:world.dimKey})}
   return e}
@@ -3272,7 +3304,7 @@ class XPOrb extends Entity{constructor(x,y,z,v){super(x,y,z);this.w=0.3;this.h=0
   render(EB){const l=lightAt(this.x,this.y,this.z);const t=game.time*4+this.id;const c=[0.5+0.5*Math.sin(t),1,0.2];const s=0.12+0.03*Math.sin(t*2);
     const v=R.view;const rx=v[0],ry=v[4],rz=v[8],ux=v[1],uy=v[5],uz=v[9];const x=this.x,y=this.y+0.15,z=this.z;
     const P=[[x-rx*s-ux*s,y-ry*s-uy*s,z-rz*s-uz*s],[x+rx*s-ux*s,y+ry*s-uy*s,z+rz*s-uz*s],[x+rx*s+ux*s,y+ry*s+uy*s,z+rz*s+uz*s],[x-rx*s+ux*s,y-ry*s+uy*s,z-rz*s+uz*s]];EB.quad(P,tileUVs(TEX.white,0,0,1,1),[Math.max(l[0],0.6),1,1],c)}}
-function spawnXP(x,y,z,amount){while(amount>0){let v=amount>=37?37:amount>=17?17:amount>=7?7:amount>=3?3:1;amount-=v;entities.push(new XPOrb(x,y,z,v))}}
+function spawnXP(x,y,z,amount){if(godPickBag){godPickBag.xp+=amount;return}while(amount>0){let v=amount>=37?37:amount>=17?17:amount>=7?7:amount>=3?3:1;amount-=v;entities.push(new XPOrb(x,y,z,v))}}
 /* ===================== ARROW ===================== */
 class Arrow extends Entity{constructor(x,y,z,vx,vy,vz,owner,dmg){super(x,y,z);this.w=0.2;this.h=0.2;this.vx=vx;this.vy=vy;this.vz=vz;this.owner=owner;this.dmg=dmg;this.stuck=false;this.stuckT=0;this.crit=dmg>7}
   update(dt){this.age+=dt;if(this.bullet&&(this.stuck||this.age>3)){this.dead=true;return}
@@ -5897,10 +5929,10 @@ function updatePlayer(dt){
   if(mouseL&&!guiOpen&&!p.targetEntity&&p.target&&p.target.block&&p.breakCooldown<=0&&!(p.riding&&p.riding.def&&(p.riding.def.vehicle==='tank'||p.riding.def.vehicle==='flak'||p.riding.def.ship))){
     const t=p.target;const id=t.id;const def=BLOCKS[id];
     if(!p.breakTarget||p.breakTarget[0]!==t.bx||p.breakTarget[1]!==t.by||p.breakTarget[2]!==t.bz){p.breakTarget=[t.bx,t.by,t.bz];p.breakProgress=0}
-    if(creative){const tl=timberCheck(t.bx,t.by,t.bz,id,heldStack());breakBlock(t.bx,t.by,t.bz,true,true);if(tl)timberStart(t.bx,t.by,t.bz,id,tl,heldStack());p.breakCooldown=0.25;p.swing=0}
-    else{const hs=heldStack();const dpt=breakDamagePerTick(def,hs?Object.assign({},ITEMS[hs.id],{ench:hs.ench}):null,p.onGround,headWater&&!enchLevel(p.armor[0],'aqua_affinity'));p.breakProgress+=dpt*20*dt;
+    if(creative){const tl=timberCheck(t.bx,t.by,t.bz,id,heldStack());if(godPickOn())godPickBreak(t.bx,t.by,t.bz,t.face,true)/*godPickaxeV1*/;else breakBlock(t.bx,t.by,t.bz,true,true);if(tl)timberStart(t.bx,t.by,t.bz,id,tl,heldStack());p.breakCooldown=0.25;p.swing=0}
+    else{const hs=heldStack();let dpt=breakDamagePerTick(def,hs?Object.assign({},ITEMS[hs.id],{ench:hs.ench}):null,p.onGround,headWater&&!enchLevel(p.armor[0],'aqua_affinity'));if(hs&&ITEMS[hs.id]&&ITEMS[hs.id].godPick&&!godPickNever(id))dpt=1;p.breakProgress+=dpt*20*dt; // godPickaxeV1: instant
       if(p.swing>=1)p.swing=0;p.hitSoundT=(p.hitSoundT||0)+dt;if(p.hitSoundT>0.25){p.hitSoundT=0;playSound('hit_'+def.sound,0.3);spawnParticles('hit',t.x,t.y,t.z,1,id)}
-      if(p.breakProgress>=1){const tl=timberCheck(t.bx,t.by,t.bz,id,heldStack());breakBlock(t.bx,t.by,t.bz,true);p.breakProgress=0;p.breakCooldown=0.3;p.exh+=0.005;const st=heldStack();if(st&&ITEMS[st.id].tool&&ITEMS[st.id].tool!=='sword'&&ITEMS[st.id].dur)damageItem(st,1);if(st&&ITEMS[st.id].fuse)fusionOnBreak(st,t.bx,t.by,t.bz);if(tl&&heldStack()===st)timberStart(t.bx,t.by,t.bz,id,tl,st)}}
+      if(p.breakProgress>=1){const tl=timberCheck(t.bx,t.by,t.bz,id,heldStack());if(godPickOn())godPickBreak(t.bx,t.by,t.bz,t.face,false);else breakBlock(t.bx,t.by,t.bz,true);p.breakProgress=0;p.breakCooldown=0.3;p.exh+=0.005;const st=heldStack();if(st&&ITEMS[st.id].tool&&ITEMS[st.id].tool!=='sword'&&ITEMS[st.id].dur)damageItem(st,1);if(st&&ITEMS[st.id].fuse)fusionOnBreak(st,t.bx,t.by,t.bz);if(tl&&heldStack()===st)timberStart(t.bx,t.by,t.bz,id,tl,st)}}
   } else {p.breakProgress=0;p.breakTarget=null;if(mouseL&&!guiOpen&&p.swing>=1)p.swing=0}
   // ---- using (hold) ----
   if(mouseR&&!guiOpen){const st=heldStack();const hd=st?ITEMS[st.id]:null;
@@ -6032,6 +6064,7 @@ function blockDrops(id,meta,toolItem,st){const def=BLOCKS[id];const tool=toolIte
   if(st&&enchLevel(st,'silk_touch')&&SILK_OK.has(id))return [[id,1]];
   let drops=def.drop?def.drop(rng,tool,meta).filter(d=>d[0]&&d[1]>0):[[id,1]];
   const f=st?enchLevel(st,'fortune'):0;if(f&&FORTUNE_ORES.has(id)){let m=floor(rng()*(f+2))-1;if(m<1)m=1;drops=drops.map(d=>[d[0],d[1]*m])}
+  if(toolItem&&toolItem.godPick)drops=godPickSmelt(id,drops); // godPickaxeV1
   return drops}
 function breakBlock(x,y,z,byPlayer,noDrop){
   if(typeof grokProtected==='function'&&grokProtected(x,y,z)){if(byPlayer)showMessage('The Grok Vault is locked. Only the Grok Key Card opens it');return false} // grokShowdownV1
@@ -6039,7 +6072,7 @@ function breakBlock(x,y,z,byPlayer,noDrop){
   const ob=!!(world.oneBlock&&game.mods&&game.mods.oneblock&&x===0&&y===OB_Y&&z===0); // oneBlockV1: this is THE block
   if(ob&&id===39){const be=world.getBlockEntity(x,y,z);if(be&&be.items){for(const s of be.items)if(s&&s.count>0)spawnItem(x+0.5,y+1.2,z+0.5,{id:s.id,count:s.count,dur:s.dur,ench:s.ench,items:s.items},[0,2,0],0.2);be.items=be.items.map(()=>null)}}
   const st=byPlayer?heldStack():null;const tool=st?ITEMS[st.id]:null;
-  spawnParticles('block',x+0.5,y+0.5,z+0.5,8,id);playSoundAt('break_'+def.sound,x,y,z);
+  if(godPickBag&&godPickBag.quiet)spawnParticles('block',x+0.5,y+0.5,z+0.5,2,id);else{spawnParticles('block',x+0.5,y+0.5,z+0.5,8,id);playSoundAt('break_'+def.sound,x,y,z)} // godPickaxeV1
   if(id===107){const be=world.getBlockEntity(x,y,z);const items=be&&be.items&&be.items.some(Boolean)?be.items:null;world.setBlock(x,y,z,0,0,{noDrop:true});
     if(!(byPlayer&&player.mode==='creative')||items)spawnItem(x+0.5,y+0.3,z+0.5,{id:107,count:1,items:items||undefined});return true}
   world.setBlock(x,y,z,0,0);
@@ -8013,6 +8046,7 @@ RECIPES.pop();
 {const N=98,D=26,G=24,R=(p,x,out)=>RECIPES.push({p,k:{N,D,G,X:x},out:[out,1],shaped:true,mod:'god'}); // netherite block, diamond block, gold block ring the centre piece
   R(['NGN','DXD','NGN'],467,680);R(['NGN','GXG','DND'],468,681);R(['NDN','GXG','.N.'],I.netherite_sword,682);R(['NND','NXG','DG.'],I.netherite_axe,683);R(['NGD','NXG','NGD'],301,684);
   R(['NNN','DXD','G.G'],I.netherite_helmet,685);RECIPES.push({p:['NGN','GEG','NGN'],k:{N,G,E:395},out:[689,1],shaped:true,mod:'god'}); // Gold Elytra (godHeartsElytraV1): netherite blocks, gold blocks and an Elytra
+  RECIPES.push({p:['NGN','DXD','.X.'],k:{N,D,G,X:I.netherite_pickaxe},out:[691,1],shaped:true,mod:'god'}); // God Pickaxe (godPickaxeV1): pickaxe shape, netherite pickaxe in the middle of the handle
   R(['NDN','GXG','NDN'],I.netherite_chestplate,686);R(['NNN','GXG','D.D'],I.netherite_leggings,687);R(['NDN','GXG','N.N'],I.netherite_boots,688)}
 function keyMatch(k,id){if(k===undefined)return id===0;if(Array.isArray(k))return k.includes(id);return k===id}
 function matchRecipe(grid,w,h){
