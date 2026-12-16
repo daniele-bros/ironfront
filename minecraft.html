@@ -6077,6 +6077,7 @@ function blockDrops(id,meta,toolItem,st){const def=BLOCKS[id];const tool=toolIte
   if(toolItem&&toolItem.godPick)drops=godPickSmelt(id,drops); // godPickaxeV1
   return drops}
 function breakBlock(x,y,z,byPlayer,noDrop){
+  if(isAncientFrame(x,y,z)){if(byPlayer){showMessage('The ancient netherite will not break');spawnParticles('smoke',x+0.5,y+0.5,z+0.5,6)}return false} // ancientRuinsV1
   if(typeof grokProtected==='function'&&grokProtected(x,y,z)){if(byPlayer)showMessage('The Grok Vault is locked. Only the Grok Key Card opens it');return false} // grokShowdownV1
   const id=world.getBlock(x,y,z);if(id===0)return false;const def=BLOCKS[id];const meta=world.getMeta(x,y,z);
   const ob=!!(world.oneBlock&&game.mods&&game.mods.oneblock&&x===0&&y===OB_Y&&z===0); // oneBlockV1: this is THE block
@@ -6355,6 +6356,7 @@ function tickPlates(dt){if(!world||(MP.active&&!MP.host))return;const P=game.pla
   for(const [k,st] of P){if(pressed.has(k)){st.t=0;continue}st.t+=dt;if(st.t<0.6)continue;const [x,y,z]=k.split(',').map(Number);for(const d of st.doors)setDoorOpen(d[0],d[1],d[2],false);const rid=world.getBlock(x,y,z);if(rid===146||rid===90){world.setMeta(x,y,z,0);mpSyncBlock(x,y,z)}P.delete(k)}}
 function useItem(){
   const p=player;if(p.dead||game.gui||game.paused||p.koT>0)return;const st=heldStack();const hd=st?ITEMS[st.id]:null;const t=p.target;const creative=p.mode==='creative';
+  if(ancientRuinsUseHook(st,hd,t))return; // ancientRuinsV1: the ancient netherite portal fizzles instead of lighting
   if(hd&&hd.id===532){if(!p.gliding){showMessage('Light it while gliding with the Glider on');return}p.rocketT=1.5;consumeHeld();playSound('wind',0.6,1.6);spawnParticles('fire',p.x,p.y+0.8,p.z,6);p.swing=0;return}
   if(game.hero&&heroUseHook(st,hd,t))return;
   if(typeof siegeUseHook==='function'&&siegeUseHook(st,hd,t))return;
@@ -6636,6 +6638,7 @@ function tryLightPortal(x,y,z,F=31,P=82){
     for(let i=0;i<w&&ok;i++){const bx=lx+dx*i,bz=lz+dz*i;if(world.getBlock(bx,by-1,bz)!==F||world.getBlock(bx,by+h,bz)!==F)ok=false}
     for(let j=0;j<h&&ok;j++){if(world.getBlock(lx-dx,by+j,lz-dz)!==F||world.getBlock(lx+dx*w,by+j,lz+dz*w)!==F)ok=false}
     if(!ok)continue;
+    if(F===ANCIENT_FRAME){let anc=false;for(let i=-1;i<=w&&!anc;i++)for(const yy of [by-1,by+h])if(isAncientFrame(lx+dx*i,yy,lz+dz*i))anc=true;for(let j=0;j<h&&!anc;j++)for(const ii of [-1,w])if(isAncientFrame(lx+dx*ii,by+j,lz+dz*ii))anc=true;if(anc){ancientPortalFizzle(x,y,z);return false}} // ancientRuinsV1: the ancient netherite frame never lights
     for(let i=0;i<w;i++)for(let j=0;j<h;j++)world.setBlock(lx+dx*i,by+j,lz+dz*i,P,axis,{silent:true});
     return true;
   }
@@ -6665,6 +6668,7 @@ const LOOT={
   monument:[[379,1,1,6],[24,1,1,10],[311,1,4,12],[313,1,3,8],[263,1,2,6],[314,1,4,10],[262,1,4,10],[310,2,5,15],[266,1,2,6]],
   jungle:[[379,1,1,6],[263,1,3,3],[266,1,3,2],[262,2,7,15],[260,1,5,10],[283,4,6,20],[282,3,7,16],[315,1,1,3],[308,1,1,2],[257,2,5,10],[289,1,3,6],[270,2,5,8]],
   skyloot:[[565,2,6,30],[288,2,6,20],[I.diamond||263,1,2,6],[I.elytra||263,1,1,1],[249,4,12,20]],crystalloot:[[566,3,8,30],[252,2,6,20],[263,1,3,10],[33,1,2,5]],candyloot:[[567,4,12,40],[307,2,8,20],[309,2,6,15],[255,4,12,15]], // modDimsV1
+  ancient_ruins:[[262,1,3,30],[260,2,5,25],[379,1,1,8],[24,1,1,4],[95,1,1,3],[490,2,5,15],[141,2,6,10]], // ancientRuinsV1: modest ruin loot (gold, iron, sometimes an enchanted book or ancient debris)
   volcano:[[490,2,6,30],[480,1,3,15],[391,1,3,10],[31,2,6,12],[263,1,2,8],[379,1,1,6],[376,1,1,4],[659,1,1,2],[I.obsidian_sword,1,1,1]], // lavaWorldV1: volcano shrine chests (a gem is a small chance)
   outpost:[[379,1,1,6],[301,1,1,10],[284,4,12,12],[271,3,5,10],[302,3,5,10],[303,2,5,10],[46,2,6,8],[260,1,3,6],[266,1,3,6],[257,2,6,8],[I.iron_sword,1,1,3],[I.iron_helmet,1,1,3],[308,1,1,2]],
   endcity:[[379,1,1,12],[264,1,1,8],[376,1,2,4],[375,1,2,5],[266,1,3,10],[262,2,7,10],[263,1,4,10],[312,1,3,6],[315,1,1,3],[308,1,1,3],[105,4,12,8],[I.diamond_sword,1,1,4],[I.diamond_pickaxe,1,1,4],[I.diamond_chestplate,1,1,3],[I.diamond_boots,1,1,3],[396,1,2,3]],
@@ -7365,6 +7369,7 @@ Object.assign(World.prototype,{
     if(rng()<0.35){const x=wx+2+floor(rng()*12),z=wz+2+floor(rng()*12);const inf=this.lavaInfo(x,z);if(!inf.volcano&&!inf.river&&inf.height>L+1&&inf.height+9<GH)this.placeCharredTree(x,inf.height+1,z,rng)}
     // a volcano shrine now and then: one per 10x10-chunk region (the same region rule /tp uses to find it)
     {const r2=this.regionOrigin(cx,cz,10,141);if(r2)this.placeVolcanoShrine(wx+8,wz+8,r2)}
+    ancientRuinsHook(this,cx,cz); // ancientRuinsV1: Ancient Ruins (one per 12x12-chunk region), built by placeAncientRuins
     const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0&&!BLOCKS[bl[i]].leaves&&bl[i]!==129)continue;bl[i]=id;c.meta[i]=meta}}
     if(this.savedMods){const sm=this.savedMods[cx+','+cz];if(sm){for(const [i,v] of sm){bl[i]=v&255;c.meta[i]=v>>8;c.mods.set(i,v)}}const sb=this.savedBents&&this.savedBents[cx+','+cz];if(sb)for(const [i,be] of sb)c.bents.set(+i,be)}
     this.applyPendingLoot(c);this.registerSpawners(c);this.lightChunk(c);this.relightDirty();return c},
@@ -12072,6 +12077,7 @@ function warAttackHook(){const r=player.riding;return !!(r&&r.def&&r.def.ship)} 
 const TP_STRUCT={
   village:{size:20,salt:101,ok:m=>[BI.plains,BI.forest,BI.taiga,BI.snowy_taiga,BI.desert].includes(m.biome)&&m.height>SEA+2},
   temple:{size:18,salt:102,ok:m=>m.biome===BI.desert,alias:['desert_temple','pyramid']},
+  ancient_ruins:{size:12,salt:173,lava:true,locate:(cx,cz)=>!!ancientRuinsRegion(world,cx,cz),alias:['ruins','ancient_ruin','ancientruins','netherite_portal','ancient_portal'],note:'The unlightable netherite portal stands in the middle of the ruins'}, // ancientRuinsV1
   volcano_shrine:{size:10,salt:141,lava:true,ok:()=>true,alias:['volcanoshrine','lava_shrine','fire_shrine','shrine','volcano_temple','lava_temple'],note:'Magma brutes and ember imps guard the altar; chests hold magma shards and, rarely, an Obsidian Gem'},
   igloo:{size:14,salt:103,ok:m=>m.biome===BI.snowy_taiga},
   cabin:{size:20,salt:119,ok:m=>(m.biome===BI.snowy_taiga||m.biome===BI.taiga)&&m.height>SEA+2&&m.height<100,spot:()=>world.cabinSpot(),alias:['spruce_cabin','abandoned_cabin','log_cabin'],note:'The world has one abandoned spruce cabin; the door faces south'},
@@ -13888,6 +13894,7 @@ function spawnTpTick(dt){const T=game.spawnTp;if(!T)return;const p=player;if(!wo
   const a=Math.ceil(T.t);T.t-=dt;if(T.t<=0){game.spawnTp=null;game.spawnTpCd=performance.now()/1000+SPAWN_TP_CD;game.spawnTpGo=true;try{runCommand('tp '+T.kind)}finally{game.spawnTpGo=false}return}
   if(Math.ceil(T.t)!==a)showMessage(Math.ceil(T.t)+'...')}
 function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,'');const parts=raw.split(/\s+/);const cmd=(parts[0]||'').toLowerCase();const args=parts.slice(1);const say=showMessage;
+  if(cmd==='locate'&&ancientRuinsLocate(args,say))return; // ancientRuinsV1: /locate ruins
   if(publicCheatBlocked(cmd,args)){say('Cheats are off on public servers: no /'+cmd+(cmd==='spawn'&&args.length?' '+args.join(' '):'')+' here'+(/^(build|place|structure)$/.test(cmd)?' (use /spawn <structure> instead: one every 30 s)':'')+'. You can still /spawn, /spawn <mob or structure>, /tp spawn, /tp home and /seed. Host a private room or play solo to use cheats.');playSound('hurt',0.4,0.7);return}
   if(cmd==='grok'){grokCmd(args);return} // grokShowdownV1
   switch(cmd){
@@ -13990,6 +13997,64 @@ function showGraphicsHelp(detail){
     '<p style="margin:0;color:#d9c7a2">Ironcraft already switches to a simpler graphics mode when WebGL2 is unavailable. This screen shows only when even that mode cannot start.</p>'+
     (detail?'<p style="margin:14px 0 0;color:#a89880;font:13px/1.4 ui-monospace,monospace;white-space:pre-wrap">'+esc(detail)+'</p>':'')+'</div>';
 }
+/* ---- ancientRuinsV1: Ancient Ruins in the Lava World, with an unlightable netherite-block portal in the middle ---- */
+const ANCIENT_FRAME=98,AR_META=14,AR_SIZE=12,AR_SALT=173; // one ruins per 12x12-chunk region (192x192 blocks), same deterministic region rule as the volcano shrine
+function ancientRuinsRegion(W,cx,cz){ // this chunk is a ruins origin? (skip it if a volcano shrine sits within 26 blocks, so the two never overlap)
+  if(!W.lava)return null;const r=W.regionOrigin(cx,cz,AR_SIZE,AR_SALT);if(!r)return null;
+  const x=cx*16+8,z=cz*16+8;let best=1e9;const pcx=cx,pcz=cz;
+  for(let dx=-12;dx<=12;dx++)for(let dz=-12;dz<=12;dz++){if(!W.regionOrigin(pcx+dx,pcz+dz,10,141))continue;best=Math.min(best,Math.hypot(dx*16,dz*16))}
+  return best<26?null:r}
+function ancientRuinsHook(W,cx,cz){const r=ancientRuinsRegion(W,cx,cz);if(r)W.placeAncientRuins(cx*16+8,cz*16+8,r)}
+Object.assign(World.prototype,{
+  placeAncientRuins(x,z,rng){ // crumbling blackstone ruins on a solid pad, netherite-look portal frame in the middle
+    const R=7;let top=-1;for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++)top=Math.max(top,this.lavaInfo(x+dx,z+dz).height);
+    const y=Math.min(Math.max(top,LAVA_SEA+2),GH-14); // pad sits at the highest ground under the ruins, and always above the lava sea
+    const BS=140,PB=141,GB=142,BA=125,NB=88,MG=126,F=ANCIENT_FRAME;
+    // solid pad and foundation down to the ground (or into the lava), so lava never gets in
+    for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++){const edge=Math.max(abs(dx),abs(dz))===R;
+      const bottom=Math.max(1,Math.min(this.lavaInfo(x+dx,z+dz).height,LAVA_SEA)-3,y-16);
+      for(let yy=bottom;yy<y;yy++)this.setGen(x+dx,yy,z+dz,yy<y-2?BA:BS,0,false);
+      const fl=edge?(rng()<0.5?BS:BA):rng()<0.1?GB:rng()<0.55?PB:BS;this.setGen(x+dx,y,z+dz,fl,0,false);
+      for(let yy=y+1;yy<=y+11;yy++)this.setGen(x+dx,yy,z+dz,0,0,false)} // clear the air above (hills, trees, lava)
+    // hillside skirt: any ground around the pad that rises above the ruins floor is cut back to floor level, so a hill never buries the ruins
+    for(let dx=-R-5;dx<=R+5;dx++)for(let dz=-R-5;dz<=R+5;dz++){if(Math.max(abs(dx),abs(dz))<=R)continue;
+      for(let yy=y+1;yy<=Math.min(CH-1,y+30);yy++){if(this.getGen(x+dx,yy,z+dz)!==0)this.setGen(x+dx,yy,z+dz,0,0,false)}}
+    // low crumbling outer wall with gaps
+    for(let dx=-R+1;dx<=R-1;dx++)for(let dz=-R+1;dz<=R-1;dz++){if(Math.max(abs(dx),abs(dz))!==R-1)continue;if(abs(dx)<=1&&dz===R-1)continue; // south entrance
+      const h=rng()<0.18?0:1+floor(rng()*2);for(let k=1;k<=h;k++)if(rng()>0.12)this.setGen(x+dx,y+k,z+dz,rng()<0.3?NB:rng()<0.5?PB:BS,0,false)}
+    // four corner pillars, broken at different heights, magma-glow caps on the tall ones
+    for(const [px,pz] of [[-5,-5],[5,-5],[-5,5],[5,5]]){const h=3+floor(rng()*4);for(let k=1;k<=h;k++)this.setGen(x+px,y+k,z+pz,rng()<0.25?NB:BS,0,false);if(h>=5||rng()<0.5)this.setGen(x+px,y+h+1,z+pz,MG,0,false)}
+    // a few fallen blocks lying around
+    for(let i=0;i<4;i++){const fx=x-4+floor(rng()*9),fz=z+(rng()<0.5?-4:4);if(abs(fx-x)<=2&&fz<z)continue;this.setGen(fx,y+1,fz,PB,0,false)}
+    // the ancient portal: a full 4 wide x 5 tall frame of ancient netherite on a small raised dais, facing south
+    for(let dx=-2;dx<=3;dx++)for(let dz=-1;dz<=1;dz++)this.setGen(x+dx,y+1,z+dz,PB,0,false);
+    for(let i=-1;i<=2;i++){this.setGen(x+i,y+2,z,F,AR_META,false);this.setGen(x+i,y+6,z,F,AR_META,false)}
+    for(let j=3;j<=5;j++){this.setGen(x-1,y+j,z,F,AR_META,false);this.setGen(x+2,y+j,z,F,AR_META,false)}
+    this.setGen(x-2,y+2,z,GB,0,false);this.setGen(x+3,y+2,z,GB,0,false); // gilded corners by the dais
+    // loot chest behind the portal
+    this.setChest(x,y+1,z-3,0,'ancient_ruins',rng,4+floor(rng()*3));
+  }});
+function isAncientFrame(x,y,z){return world.getBlock(x,y,z)===ANCIENT_FRAME&&world.getMeta(x,y,z)===AR_META} // ancientRuinsV1: a netherite block tagged with meta 14
+function ancientFrameNear(x,y,z,r){for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++)for(let dz=-r;dz<=r;dz++)if(isAncientFrame(x+dx,y+dy,z+dz))return true;return false}
+// explosions, pistons and /setblock all go through setBlock: refuse to replace or rewrite a tagged frame block
+{const _sb=World.prototype.setBlock;World.prototype.setBlock=function(x,y,z,id,meta=0,opt={}){if(!(id===ANCIENT_FRAME&&meta===AR_META)&&this.getBlock(x,y,z)===ANCIENT_FRAME&&this.getMeta(x,y,z)===AR_META)return false;return _sb.call(this,x,y,z,id,meta,opt)}} // ancientRuinsV1
+function ancientInsideFrame(x,y,z){ // is (x,y,z) in the opening of an ancient frame?
+  for(const [dx,dz] of [[1,0],[0,1]]){let a=0,b=0;while(a<3&&!isAncientFrame(x-dx*(a+1),y,z-dz*(a+1)))a++;while(b<3&&!isAncientFrame(x+dx*(b+1),y,z+dz*(b+1)))b++;
+    if(world.getBlock(x-dx*(a+1),y,z-dz*(a+1))===ANCIENT_FRAME&&world.getMeta(x-dx*(a+1),y,z-dz*(a+1))===AR_META&&world.getBlock(x+dx*(b+1),y,z+dz*(b+1))===ANCIENT_FRAME&&world.getMeta(x+dx*(b+1),y,z+dz*(b+1))===AR_META&&a+b<=2)return true}
+  return false}
+function ancientPortalFizzle(x,y,z){spawnParticles('smoke',x+0.5,y+0.5,z+0.5,24);playSoundAt('fizz',x,y,z,1,0.7);
+  const now=performance.now();if(!ancientPortalFizzle.t||now-ancientPortalFizzle.t>2500){ancientPortalFizzle.t=now;showMessage('The ancient portal refuses to light... something keeps it sealed.')}}
+function ancientRuinsUseHook(st,hd,t){ // right-click with flint and steel or a lava bucket on the ancient frame, or inside its opening: fizzle, never light
+  if(!t||!t.block)return false;const igniter=hd&&(hd.id===299||hd.id===298||hd.igniter);if(!igniter)return false;
+  const n=FACE_DIR[t.face]||[0,0,0];const fx=t.bx+n[0],fy=t.by+n[1],fz=t.bz+n[2];
+  if(!isAncientFrame(t.bx,t.by,t.bz)&&!(ancientFrameNear(fx,fy,fz,3)&&ancientInsideFrame(fx,fy,fz)))return false;
+  ancientPortalFizzle(isAncientFrame(t.bx,t.by,t.bz)?t.bx:fx,isAncientFrame(t.bx,t.by,t.bz)?t.by:fy,isAncientFrame(t.bx,t.by,t.bz)?t.bz:fz);player.swing=0.4;return true}
+function ancientRuinsLocate(args,say){const n=(args[0]||'').toLowerCase().replace(/[\s-]+/g,'_');if(!/^(ruins|ancient_ruins|ancient_ruin|ancientruins|netherite_portal)$/.test(n)){say('Usage: /locate ruins');return true}
+  if(onPublicServer()){say('/locate is off on public servers');return true}
+  goDim('lava');const hit=findStructureNear(TP_STRUCT.ancient_ruins,player.x,player.z,250);
+  if(!hit){say('No Ancient Ruins found nearby');return true}
+  say('Ancient Ruins at X '+hit.x+', Z '+hit.z+' ('+Math.round(hit.d)+' blocks away). /tp ruins takes you there.');return true}
+
 function boot(){
   try{initGL()}catch(e){console.error(e&&e.stack||e);const msg=e&&e.message||'';showGraphicsHelp(/^(no-context|no-vao|The game canvas is missing)$/.test(msg)?'':msg);return}
   buildHUD();buildGuis();setupMenus();if(typeof lifeBindMenus==='function')lifeBindMenus();setupInput();setupMobileControls();
