@@ -3,7 +3,7 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const site = 'https://irongames.win';
-const updated = '2026-09-12';
+const updated = '2026-12-17';
 
 const gameInfo = {
   General: { play: '/', label: 'Choose a game', note: 'All three Iron Games run in a modern browser on computers, tablets and phones with no download or purchase.' },
