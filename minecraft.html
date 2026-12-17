@@ -736,7 +736,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
     <span><b>E</b> Inventory</span><span><b>Q</b> Drop item</span>
     <span><b>Middle click</b> Pick block (Creative)</span><span><b>F3</b> Debug info</span>
     <span><b>Esc</b> Pause / close menu</span><span><b>Double Space</b> Fly (Creative)</span>
-    <span><b>/locate citadel</b> Points to the Iron Citadel, a rare ruined steel fortress. Off when No Cheating is on.</span><span><b>Citadel mobs</b> A Sentry rail, a Drone zap, and the Colossus slam and cannon each glow for about a second, then drop a full health bar. Step aside. Crawlers only bite and slow you.</span>
+    <span><b>/locate citadel</b> Points to the Iron Citadel, a rare ruined steel fortress. Off when No Cheating is on.</span><span><b>Bunker lever</b> On the courtyard floor. Right-click or Use opens the blast door. The stairs go down to bedrock.</span><span><b>Citadel mobs</b> A Sentry rail, a Drone zap, and the Colossus slam and cannon each glow for about a second, then drop a full health bar. Step aside. Crawlers only bite and slow you.</span>
     <span><b>Shift+Click</b> Quick move items</span><span><b>Right click slot</b> Split stack</span>
   </div>
   <button class="btn" id="btnControlsBack" style="margin-top:14px">Done</button>
@@ -3647,7 +3647,7 @@ function nukeExplode(x,y,z,remote){if(typeof siloEnsure==='function')siloEnsure(
 function tickNuke(dt){const N=game.nuke;if(!N||!world)return;N.t+=dt;const R=N.R,cx=floor(N.x),cy=floor(N.y),cz=floor(N.z);
   if(N.r<R){const r0=N.r,r1=Math.min(R,r0+Math.min(dt*20,0.8));N.r=r1;const lo=-Math.ceil(r1),hi=Math.ceil(r1);
     for(let dy=Math.max(lo,1-cy);dy<=hi;dy++){const wy=dy*dy*1.5;for(let dx=lo;dx<=hi;dx++)for(let dz=lo;dz<=hi;dz++){const dd=sqrt(dx*dx+wy+dz*dz);if(dd>r1||dd<=r0)continue;
-      const bx=cx+dx,by=cy+dy,bz=cz+dz;const id=world.getBlock(bx,by,bz);if(id===0)continue;const def=BLOCKS[id];if(!def||def.hard<0)continue;
+      const bx=cx+dx,by=cy+dy,bz=cz+dz;const id=world.getBlock(bx,by,bz);if(id===0)continue;const def=BLOCKS[id];if(!def||def.hard<0||(typeof citadelHatchAt==='function'&&citadelHatchAt(bx,by,bz)))continue;
       if(dd>R*0.8&&nukeHash(bx,by,bz)>(R-dd)/(R*0.2)+0.1)continue; // ragged rim
       if(id===151){world.setBlock(bx,by,bz,0,0,{silent:true,noDrop:true,remote:true,noLight:true});const t=new NukeEntity(bx+0.5,by,bz+0.5);t.fuse=3+nukeHash(bz,bx,by)*2;entities.push(t);continue}
       world.setBlock(bx,by,bz,0,0,{silent:true,noDrop:true,remote:true,noLight:true})}}
@@ -3670,7 +3670,7 @@ function explode(x,y,z,power,source){
   playSoundAt('explode',x,y,z);const destroyed=new Set();const rng=Math.random;const noBlocks=!!(source&&source.noBlocks);
   if(!noBlocks)for(let i=0;i<16;i++)for(let j=0;j<16;j++)for(let k=0;k<16;k++){if(i!==0&&i!==15&&j!==0&&j!==15&&k!==0&&k!==15)continue;
     let dx=i/15*2-1,dy=j/15*2-1,dz=k/15*2-1;const len=sqrt(dx*dx+dy*dy+dz*dz);dx/=len;dy/=len;dz/=len;let s=power*(0.7+rng()*0.6);let px=x,py=y,pz=z;
-    while(s>0){const bx=floor(px),by=floor(py),bz=floor(pz);const id=world.getBlock(bx,by,bz);if(id!==0){const d=BLOCKS[id];const res=d.resist>1?d.resist:(d.hard<0?3600000:Math.min(d.hard*4,6));s-=(res/5+0.3)*0.3;if(s>0)destroyed.add(bx+','+by+','+bz)}px+=dx*0.3;py+=dy*0.3;pz+=dz*0.3;s-=0.225}}
+    while(s>0){const bx=floor(px),by=floor(py),bz=floor(pz);const id=world.getBlock(bx,by,bz);if(id!==0&&!(typeof citadelHatchAt==='function'&&citadelHatchAt(bx,by,bz))){const d=BLOCKS[id];const res=d.resist>1?d.resist:(d.hard<0?3600000:Math.min(d.hard*4,6));s-=(res/5+0.3)*0.3;if(s>0)destroyed.add(bx+','+by+','+bz)}px+=dx*0.3;py+=dy*0.3;pz+=dz*0.3;s-=0.225}}
   for(const k of destroyed){const p=k.split(',').map(Number);const id=world.getBlock(p[0],p[1],p[2]);if(id===0)continue;
     if(id===28){world.setBlock(p[0],p[1],p[2],0,0,{silent:true});const t=new TNTEntity(p[0]+0.5,p[1],p[2]+0.5);t.fuse=0.5+Math.random()*0.5;entities.push(t);continue}
     if(id===151){world.setBlock(p[0],p[1],p[2],0,0,{silent:true});const t=new NukeEntity(p[0]+0.5,p[1],p[2]+0.5);t.fuse=3+Math.random();entities.push(t);continue}
@@ -6245,6 +6245,7 @@ function blockDrops(id,meta,toolItem,st){const def=BLOCKS[id];const tool=toolIte
   if(toolItem&&toolItem.godPick)drops=godPickSmelt(id,drops); // godPickaxeV1
   return drops}
 function breakBlock(x,y,z,byPlayer,noDrop){
+  if(typeof citadelHatchAt==='function'&&citadelHatchAt(x,y,z)){if(byPlayer){showMessage('The bunker hatch will not break. Pull the lever.');spawnParticles('smoke',x+0.5,y+0.5,z+0.5,6)}return false}
   if(isAncientFrame(x,y,z)){if(byPlayer){showMessage('The ancient netherite will not break');spawnParticles('smoke',x+0.5,y+0.5,z+0.5,6)}return false} // ancientRuinsV1
   if(typeof grokProtected==='function'&&grokProtected(x,y,z)){if(byPlayer)showMessage('The Grok Vault is locked. Only the Grok Key Card opens it');return false} // grokShowdownV1
   const id=world.getBlock(x,y,z);if(id===0)return false;const def=BLOCKS[id];const meta=world.getMeta(x,y,z);
@@ -6543,7 +6544,7 @@ function useItem(){
   if(t&&t.block&&!p.sneaking){const id=t.id;const d=BLOCKS[id];
     if(id===112){openVault(t.bx,t.by,t.bz);p.swing=0;return}if(id===113){showMessage('This vault has already been emptied');return}
     if(d.gui){openGui(d.gui,t.bx,t.by,t.bz,d.station);return}
-    if(id===153||id===154){const m=world.getMeta(t.bx,t.by,t.bz);const on=id===153?true:!(m&8);world.setMeta(t.bx,t.by,t.bz,on?m|8:m&~8);mpSyncBlock(t.bx,t.by,t.bz);playSoundAt('click',t.bx,t.by,t.bz,on?1.3:0.9);switchSet(t.bx,t.by,t.bz,on,id===153?1.0:0);if(typeof rsNote==='function')rsNote(t.bx,t.by,t.bz);p.swing=0;return}
+    if(id===153||id===154){const m=world.getMeta(t.bx,t.by,t.bz);const on=id===153?true:!(m&8);world.setMeta(t.bx,t.by,t.bz,on?m|8:m&~8);mpSyncBlock(t.bx,t.by,t.bz);playSoundAt('click',t.bx,t.by,t.bz,on?1.3:0.9);switchSet(t.bx,t.by,t.bz,on,id===153?1.0:0);if(id===154&&typeof citadelLever==='function')citadelLever(t.bx,t.by,t.bz,on);if(typeof rsNote==='function')rsNote(t.bx,t.by,t.bz);p.swing=0;return}
     if(BLOCKS[id]&&BLOCKS[id].door){if(BLOCKS[id].iron){showMessage('An iron door only opens from a pressure plate');playSoundAt('stone',t.bx,t.by,t.bz,0.6,0.5);p.swing=0;return}setDoorOpen(t.bx,t.by,t.bz,!(world.getMeta(t.bx,t.by,t.bz)&4));return}
     if(BLOCKS[id]&&BLOCKS[id].model==='gate'){const m=world.getMeta(t.bx,t.by,t.bz);world.setMeta(t.bx,t.by,t.bz,m^4);playSoundAt('door',t.bx,t.by,t.bz,0.7,m&4?0.9:1.15);p.swing=0.35;return}
     if(id===62){trySleep(t.bx,t.by,t.bz);return}
@@ -10929,7 +10930,7 @@ function startWorld(meta,save){game.godOwner=null;fuseReset();fuseLoad(save&&sav
   {const dk=dimOnlyOf();if(!save&&dk){world=dimOnlyWorld(dk);game.dims.over=null}} // dimOnlyModsV1: a new dimension-only world IS that dimension
   const p=player;if(p._godHp){p._godHp=false;p.maxHp=20}p.godPower=null;game._godAsked=false;game._godAskedWorn=false;p.mode=meta.mode;if(game.mods.nocheat){p.mode='survival'}p.inv.fill(null);p.armor.fill(null);p.off[0]=null;p.sel=0;p.hp=20;p.absorb=0;p.absorbT=0;p.coldT=0;p.frozen=false;p.koT=0;$('koov').style.opacity=0;p.effLvl={};p.swimming=false;p.hunger=20;p.sat=5;p.exh=0;p.xp=0;p.level=0;p.dead=false;p.flying=false;p.effects={};p.spawn=null;p.fireT=0;p.air=300;p.vx=p.vy=p.vz=0;p.riding=null;if(typeof lifeResetStats==='function')lifeResetStats();
   game.grok=(save&&save.grok)||null;game.mh=(save&&save.mh)||null; /* manhuntModV1 */if(game.grok&&game.grok.phase==='fight'){game.grok.phase='talk';game.grok.talkT=-60} /* grokShowdownV1 */
-  if(save){if(game.ax&&save.apoc)game.ax.wave=save.apoc.wave||0;world.time=save.time;world.day=save.day||0;game.worldSpawn=save.spawn;world.savedMods={};for(const k in save.mods)world.savedMods[k]=save.mods[k];world.savedBents=save.bents||{};world.populated=new Set(save.pop||[]);
+  if(save){if(game.ax&&save.apoc)game.ax.wave=save.apoc.wave||0;world.time=save.time;world.day=save.day||0;game.worldSpawn=save.spawn;world.savedMods={};for(const k in save.mods)world.savedMods[k]=save.mods[k];world.savedBents=save.bents||{};world.populated=new Set(save.pop||[]);if(save.bunkers&&world.dimKey==='over')world.bunkers=save.bunkers;
     legacyFixStacks(save,0);delete save[LEGACY_DIM];if(Array.isArray(save.items))save.items=save.items.filter(Boolean);const sp=save.player;if(sp.hp<=0)game.respawnOnLoad=true;Object.assign(p,{x:sp.x,y:sp.y,z:sp.z,yaw:sp.yaw,pitch:sp.pitch,hp:sp.hp,hunger:sp.hunger,sat:sp.sat,xp:sp.xp,level:sp.level,sel:sp.sel,spawn:sp.spawn,flying:game.mods.nocheat?false:(sp.flying||false),thirst:sp.thirst,temp:sp.temp,stam:sp.stam});if(sp.morph&&game.mods.morph&&!game.mods.nocheat)game._morphLoad=sp.morph;if(game.mods.nocheat)p.mode='survival';if(p.thirst===undefined&&typeof lifeResetStats==='function')lifeResetStats();p.off[0]=sp.offhand||null;for(let i=0;i<36;i++)p.inv[i]=sp.inv[i]||null;for(let i=0;i<4;i++)p.armor[i]=sp.armor[i]||null;fuseSanitize();godLoadPower(sp);
     game.pendingMobs=save.mobs||[];game.pendingItems=save.items||[];nukeTimersLoad(save.nukeT);game.warWins=save.warWins|0;game.godOwner=(MP.active&&MP.host&&save.godOwner&&save.godOwner.id)?{id:String(save.godOwner.id).slice(0,64),name:String(save.godOwner.name||'Player').slice(0,16)}:null;game._warLoaded=true;wmpLoad(save.war);game.spawns=save.spawns||{};if(save.ctf){game.ctf=ctfNorm(save.ctf);if(game.ctf)game.ctf.you='blue'}game.hero=save.hero?heroLoad(save.hero):null;if(game.hero)game.heroAsked=true;
     if(save.nether){const nw=new World(meta.seed+1,true);nw.savedMods=save.nether.mods||{};nw.savedBents=save.nether.bents||{};nw.populated=new Set(save.nether.pop||[]);game.dims.nether={world:nw,ents:(save.nether.mobs||[]).filter(m=>m.type==='wither'||MOBDEF[m.type]).map(m=>{if(m.type==='wither'){const w=new Wither(m.x,m.y,m.z);w.hp=m.hp;w.state='hunt';return w}const e=new Mob(m.type,m.x,m.y,m.z);e.hp=m.hp;return e}),furn:new Map()}}
@@ -10973,7 +10974,7 @@ function saveWorld(){if(!world||game.state!=='playing'||game.noSave)return;const
   const overSaveWorld=world.dimKey==='over'?world:(game.dims.over?game.dims.over.world:null);
   if(overSaveWorld){for(const c of overSaveWorld.chunks.values()){const k=c.cx+','+c.cz;if(!overSaveWorld.savedMods)overSaveWorld.savedMods={};if(!overSaveWorld.savedBents)overSaveWorld.savedBents={};if(c.mods.size)overSaveWorld.savedMods[k]=Array.from(c.mods);if(c.bents.size)overSaveWorld.savedBents[k]=Array.from(c.bents)}Object.assign(mods,overSaveWorld.savedMods||{});Object.assign(bents,overSaveWorld.savedBents||{})}
   const mobs=[],items=[];const overEnts=world.dimKey==='over'?entities:(game.dims.over?game.dims.over.ents:[]);for(const e of overEnts){if(e.dead)continue;if(e instanceof Wither&&!e.dying)mobs.push({type:'wither',x:e.x,y:e.y,z:e.z,hp:e.hp});else if(e instanceof Mob&&!e.dying&&e.type!=='grok'&&!e.grokDrone)mobs.push({type:e.type,x:e.x,y:e.y,z:e.z,hp:e.hp,baby:e.baby,growT:e.growT,sheared:e.sheared,woolId:e.woolId,prof:e.prof,tradeSeed:e.tradeSeed,vlevel:e.vlevel,vxp:e.vxp,uses:e.trades?e.trades.map(t=>t.uses):undefined,tamed:e.tamed||undefined,sitting:e.sitting||undefined,color:e.color,hspeed:e.hspeed,hjump:e.hjump,saddled:e.saddled||undefined,maxHp:e.type==='horse'?e.maxHp:undefined,size:e.size,demand:e.trades?e.trades.map(t=>t.demand||0):undefined,restocks:e.restocks,tm:e.def.soldier?e.team:undefined,nt:e.def.soldier?e.nation:undefined,kd:e.def.soldier?e.kind:undefined,gn:e.def.soldier?e.gunId:undefined,el:e.elite||undefined,od:e.def.soldier?e.order:undefined,op:e.def.soldier&&e.orderPos?e.orderPos:undefined});else if(e instanceof ItemEntity)items.push({x:e.x,y:e.y,z:e.z,id:e.stack.id,count:e.stack.count,dur:e.stack.dur,ench:e.stack.ench,items:e.stack.items})}
-  const save={v:1,ch:CH,grok:game.grok||undefined,mh:game.mh||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,morph:p.morph||null,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[])};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
+  const save={v:1,ch:CH,grok:game.grok||undefined,mh:game.mh||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,morph:p.morph||null,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[]),bunkers:overSaveWorld&&overSaveWorld.bunkers&&overSaveWorld.bunkers.length?overSaveWorld.bunkers:undefined};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
   const wid=game.worldId;const nt=nukeTimersSave();if(nt)save.nukeT=nt;if(game.warWins)save.warWins=game.warWins;if(game.godOwner&&MP.active&&MP.host)save.godOwner=game.godOwner;if(game.war)save.war=wmpSave();if(game.ctf&&world&&world.war2)save.ctf=ctfSave();if(game.hero)save.hero=heroSave();if(game.spawns&&Object.keys(game.spawns).length)save.spawns=game.spawns;{const fz=fuseSave();if(fz)save.fusions=fz}const packed=packSave(save);SaveDB.put('ic_world_'+wid,packed).then(ok=>{if(ok)return;let done=false;try{localStorage.setItem('ic_world_'+wid,JSON.stringify(save));done=true}catch(e){}if(!done&&game.time-saveFailT>60){saveFailT=game.time;showMessage('Save failed: the browser gave no room to save. Free space by removing old worlds from the world list.')}});
   try{const list=worldList();const m=list.find(w=>w.id===wid);if(m){m.played=Date.now();localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}
   if(ridePos){p.y=ridePos[1]}game.lastSave=game.time;
@@ -14467,14 +14468,8 @@ World.prototype.placeIronCitadel=function(x,z,rng,yAt){
     for(let i=0;i<14;i++){if(wall){if(dz===-6&&Math.abs(dx)<2&&i<4)continue;if(rng()<0.1&&i>8)continue;this.setGen(x+dx,y+1+i,z+dz,i%6===0?CITADEL_STEEL:CITADEL_BRICK,0,false)}else if(i===6)this.setGen(x+dx,y+1+i,z+dz,CITADEL_STONE,0,false)}
   }
   for(let i=0;i<6;i++)this.setGen(x-6+i,y+1+i,z-8,59,i%4,false); // stairs up into the keep
-  for(let dy=-12;dy<=0;dy++)for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++){
-    const shell=Math.abs(dx)===4||Math.abs(dz)===4||dy===-12;
-    this.setGen(x+dx,y+dy,z-12+dz,shell?CITADEL_BRICK:0,0,false);
-  }
-  for(let i=1;i<=10;i++){this.setGen(x,y-i,z-7,0,0,false);this.setGen(x,y-i,z-8,0,0,false);this.setGen(x+1,y-i,z-8,0,0,false)} // door into the vault
-  for(let i=1;i<=10;i++)this.setGen(x+1,y-i,z-7,CITADEL_STONE,0,false);
-  this.setChest(x,y-11,z-14,2,'citadel',rng,7);
-  for(const [lx,lz] of [[-2,-12],[2,-14],[0,-10],[-10,-12],[8,8],[-8,4]])this.setGen(x+lx,y+(lz<-8?-10:2),z+lz,32,0,false);
+  for(const [lx,lz] of [[-10,-12],[8,8],[-8,4]])this.setGen(x+lx,y+2,z+lz,32,0,false);
+  this.citadelBunker(x,z,y,rng,spawnMobs);
   // wrecked tank in the courtyard, with a few plates missing
   for(let dx=-4;dx<=4;dx++)for(let dz=-2;dz<=3;dz++)if(rng()>0.15)this.setGen(x+8+dx,y+1,z+10+dz,CITADEL_STEEL,0,false);
   for(let dx=-3;dx<=3;dx++)for(let dz=-1;dz<=2;dz++)if(rng()>0.25)this.setGen(x+8+dx,y+2,z+10+dz,CITADEL_BRICK,0,false);
@@ -14486,14 +14481,59 @@ World.prototype.placeIronCitadel=function(x,z,rng,yAt){
   put('iron_sentry',x-26+0.5,y+31,z-26+0.5);put('iron_sentry',x+26+0.5,y+17,z+26+0.5);
   for(const [px,pz] of [[-6,-14],[6,-14],[0,-16],[4,-10],[-4,-12],[2,-18]])put('iron_crawler',x+px+0.5,y+1.1,z+pz+0.5);
   for(const [px,pz] of [[-8,8],[10,6],[0,14]])put('iron_drone',x+px+0.5,y+5,z+pz+0.5);
-  put('iron_colossus',x+0.5,y-11,z-12+0.5);
 };
+World.prototype.citadelBunker=function(x,z,y,rng,spawnMobs){
+  const S=CITADEL_STEEL,K=CITADEL_BRICK,set=(a,b,c,id,m)=>this.setGen(a,b,c,id,m||0,false);
+  const cells=[];
+  for(let dx=-1;dx<=1;dx++)for(let dy=1;dy<=3;dy++){set(x+dx,y+dy,z,S,0);cells.push([x+dx,y+dy,z])} // closed steel blast door
+  for(const dx of [-2,2])for(let dy=1;dy<=4;dy++)set(x+dx,y+dy,z,K);
+  for(let dx=-1;dx<=1;dx++)set(x+dx,y+4,z,K);
+  set(x+2,y+1,z+1,S);set(x+2,y+2,z+1,154,0); // lever, off, on its own post
+  (this.bunkers||(this.bunkers=[])).push({lx:x+2,ly:y+2,lz:z+1,cells});
+  for(let yy=1;yy<y;yy++)for(let dx=-3;dx<=3;dx++)for(let dz=-6;dz<=-1;dz++){
+    const wall=Math.abs(dx)===3||dz===-6;
+    set(x+dx,yy,z+dz,yy===1||wall?(yy%6===0?S:K):0,0);
+  }
+  for(let dx=-2;dx<=2;dx++)for(let dz=-5;dz<=-1;dz++)for(let ay=2;ay<=7;ay++)set(x+dx,ay,z+dz,0);
+  let yy=y-1,zz=z-2,dir=-1,rooms=0,guard=0;
+  while(yy>2&&guard++<500){
+    set(x,yy,zz,K); // the tread. The block above stays clear for your head.
+    const above=this.getBlock(x,yy+1,zz);if(above!==K&&above!==S)set(x,yy+1,zz,0,0);
+    const next=zz+dir;
+    if(next<z-5||next>z-1){
+      for(let dx=-1;dx<=1;dx++)set(x+dx,yy,zz,K);
+      set(x+1,yy+1,zz,32,0);
+      if(rooms<3&&yy>12){
+        for(let dx=3;dx<=5;dx++)for(let dy=0;dy<=3;dy++)for(let dz=-1;dz<=1;dz++){
+          const rim=dx===5||Math.abs(dz)===1||dy===0||dy===3;
+          set(x+dx,yy+dy,zz+dz,rim?K:0);
+        }
+        set(x+3,yy+1,zz,0);set(x+3,yy+2,zz,0);
+        if(spawnMobs){const m=new Mob(rooms===1?'iron_drone':'iron_crawler',x+4.5,yy+1.1,zz+0.5);m.citadel=true;entities.push(m);if(rooms!==1){const c=new Mob('iron_crawler',x+4.5,yy+1.1,zz-0.4);c.citadel=true;entities.push(c)}}
+        rooms++;
+      }
+      dir=-dir;
+    }else zz=next;
+    yy--;
+  }
+  for(let ay=2;ay<=y;ay++)set(x-2,ay,z-3,38,1); // ladder the whole shaft, placed last so landings cannot cover it
+  for(let dx=-2;dx<=2;dx++)for(let dz=-5;dz<=-1;dz++)set(x+dx,1,z+dz,S);
+  set(x-1,2,z-4,32,0);set(x+1,3,z-2,32,0);
+  this.setChest(x+2,2,z-2,2,'citadel',rng,7);
+  if(spawnMobs){const m=new Mob('iron_colossus',x-1.2,2,z-3.2);m.citadel=true;entities.push(m)}
+};
+function citadelHatchAt(x,y,z){const list=world&&world.bunkers;if(!list)return false;
+  for(const b of list)for(const c of b.cells)if(c[0]===x&&c[1]===y&&c[2]===z)return world.getBlock(x,y,z)===CITADEL_STEEL;return false}
+function citadelLever(x,y,z,on){const b=(world.bunkers||[]).find(b=>b.lx===x&&b.ly===y&&b.lz===z);if(!b)return;let n=0;
+  for(const [a,c,d] of b.cells){const id=world.getBlock(a,c,d);if(on&&id===CITADEL_STEEL){world.setBlock(a,c,d,0,0);n++}else if(!on&&!id){world.setBlock(a,c,d,CITADEL_STEEL,0);n++}}
+  if(n){playSoundAt('door',x,y,z,1,on?0.55:0.85);showMessage(on?'The bunker hatch grinds open.':'The bunker hatch slams shut.');spawnParticles('smoke',x+0.5,y+0.5,z+0.5,12)}
+}
 function citadelLocate(args,say){const a=(args[0]||'').toLowerCase().replace(/[\s_-]+/g,'');if(a!=='citadel'&&a!=='ironcitadel')return false;
   if(!world||world.dimKey!=='over'){say('The Iron Citadel is in the overworld');return true}
   const s=findStructureNear(TP_STRUCT.iron_citadel,player.x,player.z,48);if(!s){say('No Iron Citadel close enough yet. Walk farther from where you started, then try /locate citadel again.');return true}
   const dx=s.x-player.x,dz=s.z-player.z,dist=Math.round(Math.hypot(dx,dz));
   const dirs=['east','south-east','south','south-west','west','north-west','north','north-east'];
-  say('Iron Citadel, '+dist+' blocks '+dirs[(Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8]+' (x '+s.x+', z '+s.z+'). The vault is under the keep.');return true}
+  say('Iron Citadel, '+dist+' blocks '+dirs[(Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8]+' (x '+s.x+', z '+s.z+'). Pull the courtyard lever. The vault is at the bottom, on bedrock.');return true}
 function citadelWalk(m,tx,ty,tz,spd){const way=groundWay(m,tx,ty,tz);if(way==='stuck'){m.vx*=0.2;m.vz*=0.2;return}
   let dx=tx-m.x,dz=tz-m.z;if(way){dx=way[0];dz=way[1]}else{const L=Math.hypot(dx,dz)||1;dx/=L;dz/=L}
   m.vx+=(dx*spd-m.vx)*Math.min(1,0.5);m.vz+=(dz*spd-m.vz)*Math.min(1,0.5);m.yaw=Math.atan2(-dx,-dz)}
