@@ -736,6 +736,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
     <span><b>E</b> Inventory</span><span><b>Q</b> Drop item</span>
     <span><b>Middle click</b> Pick block (Creative)</span><span><b>F3</b> Debug info</span>
     <span><b>Esc</b> Pause / close menu</span><span><b>Double Space</b> Fly (Creative)</span>
+    <span><b>/locate citadel</b> Points to the Iron Citadel, a rare ruined steel fortress. Off when No Cheating is on.</span><span><b>Citadel mobs</b> Iron Sentry, Rust Crawler, Shock Drone, and the Iron Colossus in the vault</span>
     <span><b>Shift+Click</b> Quick move items</span><span><b>Right click slot</b> Split stack</span>
   </div>
   <button class="btn" id="btnControlsBack" style="margin-top:14px">Done</button>
@@ -5191,6 +5192,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     if(this.def.static){this.updateShulker(dt);return}
     if(this.type==='grok'){grokMobTick(this,dt);return} // grokShowdownV1
     if(this.type==='magma_king'){lavaBossMobTick(this,dt);return} // lavaBossV1
+    if(this.def.citadel){citadelMobTick(this,dt);return}
     if(this.type==='assassin'){mhAssassinTick(this,dt);return}if(this.type==='mh_sniper'){mhSniperTick(this,dt);return}if(this.type==='swat_officer'||this.type==='swat_breacher'){mhSwatTick(this,dt);return} // manhuntModV1 manhuntCampaignV1
     if(this.def.nemesis)nemesisTick(this,dt);
     if(this.def.soldier){this.soldierTick(dt);return}
@@ -5327,7 +5329,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     else this.angry=true;
     if(playerStruck(src)&&this.def.bearCharge){this.chargeT=12;this.angry=true;this.boltT=0;this.panicT=0;this.panicYaw=0}
   }
-  onDeath(){const r=Math.random;if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this); /* lavaBossV1 */if(this.mhHunter)mhHunterDied(this); /* manhuntModV1 */
+  onDeath(){const r=Math.random;if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this);if(this.type==='iron_colossus')citadelBossDown(this); /* lavaBossV1 */if(this.mhHunter)mhHunterDied(this); /* manhuntModV1 */
     if(this.def.vehicle&&!this.boomed&&!this.def.noBoom){this.boomed=true;explode(this.x,this.y+1,this.z,this.def.vehicle==='bomber'?4:2.5)}if(this.type==='slime'&&this.size>1){const n=2+floor(r()*3);for(let i=0;i<n;i++){const s=new Mob('slime',this.x+(r()-0.5)*this.w,this.y+0.2,this.z+(r()-0.5)*this.w);s.setSize(this.size-1);s.vx=(r()-0.5)*6;s.vz=(r()-0.5)*6;s.vy=4;s.angry=this.angry;entities.push(s)}}
     const drops=game.randomDrops?randomDrops():this.def.drops(r,this);if(!game.randomDrops&&typeof lootMobDrops==='function')lootMobDrops(this,drops);if(game.mods&&game.mods.guns&&!this.def.passive&&!this.def.animal&&Math.random()<0.6)drops.push([Math.random()<0.75?463:464,2+floor(Math.random()*4)]);const loot=this.lastHit>game.time-5?(this.lootLvl||0):0;for(const d of drops){if(d[0]&&d[1]>0)spawnItem(this.x,this.y+0.3,this.z,{id:d[0],count:d[1]+(loot?floor(r()*(loot+1)):0)},null,undefined,{local:!(MP.active&&MP.host)})}
     if(this.lastHit>game.time-5)spawnXP(this.x,this.y+0.3,this.z,this.def.xp[0]+floor(Math.random()*(this.def.xp[1]-this.def.xp[0]+1)));playSoundAt(this.def.sound+'_death',this.x,this.y,this.z)}
@@ -5475,6 +5477,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
       case 'grok':{grokRender(this,part,swing,W,N);break}
       case 'assassin':{mhAssassinRender(this,part,swing,W,N);break} case 'mh_sniper':{mhSniperRender(this,part,swing,W,N);break} case 'swat_officer':case 'swat_breacher':{mhSwatRender(this,part,swing,W,N);break} // manhuntModV1 manhuntCampaignV1
       case 'magma_king':{lavaBossRender(this,part,swing,W,N);break} case 'magma_cube':{magmaCubeRender(this,part,W,N);break} // lavaBossV1
+      case 'iron_sentry':case 'iron_crawler':case 'iron_drone':case 'iron_colossus':{citadelMobRender(this,part,swing,W);break}
       case 'silverfish':{const c=[0.55,0.56,0.6];for(let i=0;i<5;i++){const w=[1.5,2,2,1.5,1][i],h=[2,3,3,2,1.5][i],z0=-6+i*2.6,sw=Math.sin(this.walkT*3+i*0.9)*(0.4+this.walkAmp*1.2);part([-w+sw,0,z0,w+sw,h,z0+2.6],0,0,0,0,0,0,i===0?N:N,c)}break}
       case 'spider':case 'cave_spider':case 'crystal_crawler':case 'obsidian_mite':{const c=this.type==='obsidian_mite'?[0.12,0.08,0.17]:this.type==='crystal_crawler'?[0.72,0.36,0.86]:this.type==='cave_spider'?[0.1,0.22,0.38]:[0.22,0.2,0.2];part([-3,5,-3,3,11,3],0,0,0,0,0,0,N,c);part([-5,4,3,5,12,15],0,0,0,0,0,0,N,c);part([-4,-4,-8,4,4,0],0,8,-3,hp,hy,0,face(this.type==='cave_spider'?TEX.cave_spider_face:TEX.spider_face),c);
         for(let i=0;i<4;i++){const z=-3+i*2.5;const sw=Math.sin(this.walkT*1.5+i)*this.walkAmp*0.5;const ang=(i-1.5)*0.35;
@@ -6843,6 +6846,7 @@ const LOOT={
   stronghold:[[379,1,1,10],[378,1,3,10],[377,2,7,10],[260,1,5,10],[262,1,3,6],[263,1,3,4],[308,1,1,3],[272,1,3,10],[273,1,3,8],[264,2,5,6],[I.iron_sword,1,1,3],[312,1,2,4]],
   shipwreck:[[260,1,5,20],[262,1,5,12],[266,1,3,10],[263,1,1,4],[289,1,4,15],[272,1,4,15],[303,1,4,10],[302,1,4,10],[24,1,1,3],[I.iron_sword,1,1,5],[I.iron_helmet,1,1,4]],
   blacksmith:[[260,3,8,25],[I.iron_pickaxe,1,1,10],[I.iron_sword,1,1,10],[I.iron_axe,1,1,6],[I.iron_helmet,1,1,5],[I.iron_chestplate,1,1,4],[I.iron_leggings,1,1,4],[I.iron_boots,1,1,5],[273,1,4,12],[272,1,4,12],[262,1,4,10],[31,1,4,8],[257,2,6,8],[263,1,3,3]], // villageBlacksmithV1: classic blacksmith chest (iron, gear, food, gold, obsidian, rare diamonds)
+  citadel:[[I.iron_helmet,1,1,8],[I.iron_chestplate,1,1,6],[I.iron_leggings,1,1,6],[I.iron_boots,1,1,6],[I.iron_sword,1,1,8],[I.iron_pickaxe,1,1,5],[260,4,12,20],[263,1,4,6],[257,4,10,8],[308,1,2,4]],
   village:[[315,1,1,3],[272,1,4,20],[273,1,5,15],[271,1,7,10],[270,1,4,10],[260,1,3,5],[266,1,4,3],[257,1,4,10],[303,1,5,10],[302,1,5,10],[6,1,2,5],[289,1,3,5]],
   ancient_city:[[379,1,1,22],[263,1,4,10],[308,1,2,7],[312,1,3,8],[266,2,6,8],[260,2,5,8],[264,2,6,6],[315,1,1,3],[I.diamond_leggings,1,1,2],[I.diamond_boots,1,1,2],[469,1,1,1]],
   vault:[[379,1,1,8],[263,1,4,10],[266,2,8,12],[260,2,6,10],[262,2,5,8],[308,1,2,6],[312,1,3,5],[315,1,1,3],[I.diamond_pickaxe,1,1,3],[I.diamond_sword,1,1,3],[I.diamond_chestplate,1,1,2],[284,8,20,10],[267,4,12,8]],
@@ -6928,6 +6932,7 @@ Object.assign(World.prototype,{
     // ruins, igloos, portals, mansions, monuments, shipwrecks, huts, outposts, strongholds, trial
     // chambers, ancient cities and volcano shrines are not placed, so skipping them cannot throw.
     if((r=this.regionOrigin(cx,cz,9,106))&&r()<0.55)this.placeMineshaft(wx+8,wz+8,r);
+    if((r=this.regionOrigin(cx,cz,16,211))&&this.citadelSite(wx+8,wz+8,r))this.placeIronCitadel(wx+8,wz+8,r);
     if(typeof lifePlace==='function'&&lifePlace()==='alaska'){const cs=this.cabinSpot();if(cs&&(cs.x>>4)===cx&&(cs.z>>4)===cz)this.placeCabin(cs.x,cs.z,mulberry32(hashInt(cs.x,cs.z,119,this.seed)))}
   },
   placeNetherStructures(c,rng){void c;void rng},
@@ -8778,7 +8783,7 @@ function renderHearts(el,p){const S=2;const big=!!p._godHp&&(p.maxHp||20)>=GOD_H
 function hpHearts(mx){const h=mx/2;return h%1?h.toFixed(1):String(h)}
 function renderMountHearts(el,m){const S=2;let cv=el.firstChild;if(!cv||cv.tagName!=='CANVAS'){el.innerHTML='';cv=document.createElement('canvas');cv.width=10*8*S+S;cv.height=9*S*2+S;cv.style.cssText='width:'+cv.width+'px;height:'+cv.height+'px;image-rendering:pixelated;position:absolute;right:0;bottom:0';el.appendChild(cv)}
   const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);const hp=Math.ceil(m.hp),mx=Math.min(40,Math.ceil(m.maxHp||20));drawHeartRow(cv,Math.min(hp,20),Math.min(mx,20),'mount',9*S+S,false);if(mx>20)drawHeartRow(cv,Math.max(0,hp-20),mx-20,'mount',0,false)}
-function updateHUD(){if(typeof enchModeTick==='function')enchModeTick();syncMobileControls();const p=player;const creative=p.mode==='creative';{const dr=entities.find(e=>(e instanceof Dragon||e instanceof Wither||(e instanceof Mob&&e.def.nemesis&&e.boss)||(e instanceof Mob&&e.type==='grok'&&Math.hypot(e.x-player.x,e.z-player.z)<64)||(e instanceof Mob&&e.type==='magma_king'&&Math.hypot(e.x-player.x,e.z-player.z)<64))&&!e.dead&&!e.dying);$('bossbar').style.display=dr?'block':'none';if(dr){$('bossfill').style.width=Math.max(0,dr.hp/dr.maxHp*100)+'%';$('bossname').textContent=dr.type==='magma_king'?'Magma King'+(dr.hp<=dr.maxHp*0.5?'  -  ENRAGED':''):dr.type==='grok'?(game.grok&&game.grok.phase==='fight'?(dr.p2?'GROK  -  OVERDRIVE':'GROK'):'Grok (talk to him: press T)'):dr instanceof Wither?'Wither':dr instanceof Dragon?'Ender Dragon':(HEROES[dr.heroKey]||{}).n||'Boss'}}$('status').style.display=creative?'none':'grid';if(creative)return;
+function updateHUD(){if(typeof enchModeTick==='function')enchModeTick();syncMobileControls();const p=player;const creative=p.mode==='creative';{const dr=entities.find(e=>(e instanceof Dragon||e instanceof Wither||(e instanceof Mob&&e.def.nemesis&&e.boss)||(e instanceof Mob&&e.type==='grok'&&Math.hypot(e.x-player.x,e.z-player.z)<64)||(e instanceof Mob&&e.type==='magma_king'&&Math.hypot(e.x-player.x,e.z-player.z)<64)||(e instanceof Mob&&e.type==='iron_colossus'&&Math.hypot(e.x-player.x,e.z-player.z)<64))&&!e.dead&&!e.dying);$('bossbar').style.display=dr?'block':'none';if(dr){$('bossfill').style.width=Math.max(0,dr.hp/dr.maxHp*100)+'%';$('bossname').textContent=dr.type==='iron_colossus'?'Iron Colossus':dr.type==='magma_king'?'Magma King'+(dr.hp<=dr.maxHp*0.5?'  -  ENRAGED':''):dr.type==='grok'?(game.grok&&game.grok.phase==='fight'?(dr.p2?'GROK  -  OVERDRIVE':'GROK'):'Grok (talk to him: press T)'):dr instanceof Wither?'Wither':dr instanceof Dragon?'Ender Dragon':(HEROES[dr.heroKey]||{}).n||'Boss'}}$('status').style.display=creative?'none':'grid';if(creative)return;
   const meter=(el,label,val,max,color)=>{const pct=Math.max(0,Math.min(100,val/max*100));el.innerHTML='<div class="meter"><span>'+label+'</span><i><b style="width:'+pct+'%;background:'+color+'"></b></i><em>'+Math.ceil(val)+'</em></div>'};
   const heartsOn=game.mods.hearts||opts.hearts||p._godHp;if(heartsOn)renderHearts($('hearts'),p);else{const mx=p.maxHp||20;meter($('hearts'),'HEALTH'+(mx>20?' '+hpHearts(mx)+' hearts':'')+((p.absorb||0)>0?' +'+Math.ceil(p.absorb):''),p.hp,mx,'linear-gradient(90deg,#9d2f2f,#ef6653)');if(mx>20){const em=$('hearts').querySelector('em');if(em)em.textContent=Math.ceil(p.hp)+'/'+mx}}
   if(heartsOn&&p.riding&&p.riding instanceof Mob&&p.riding.hp!==undefined)renderMountHearts($('food'),p.riding);else meter($('food'),'ENERGY',p.hunger,20,'linear-gradient(90deg,#a76f27,#efbd51)');const ap=armorPoints();if(ap>0)meter($('armor'),'ARMOR',ap,20,'linear-gradient(90deg,#456473,#98b7c4)');else $('armor').innerHTML='';
@@ -12419,6 +12424,7 @@ const TP_STRUCT={
   village:{size:20,salt:101,ok:m=>[BI.plains,BI.forest,BI.taiga,BI.snowy_taiga,BI.desert].includes(m.biome)&&m.height>SEA+2},
   temple:{size:18,salt:102,ok:m=>m.biome===BI.desert,alias:['desert_temple','pyramid']},
   ancient_ruins:{size:12,salt:173,lava:true,locate:(cx,cz)=>!!ancientRuinsRegion(world,cx,cz),alias:['ruins','ancient_ruin','ancientruins','netherite_portal','ancient_portal'],note:'The unlightable netherite portal stands in the middle of the ruins'}, // ancientRuinsV1
+  iron_citadel:{size:16,salt:211,locate:(cx,cz,r)=>world.citadelSite(cx*16+8,cz*16+8,r),alias:['citadel','ironcitadel','iron_fort'],note:'A ruined steel war fortress. The vault is under the keep.'},
   volcano_shrine:{size:10,salt:141,lava:true,ok:()=>true,alias:['volcanoshrine','lava_shrine','fire_shrine','shrine','volcano_temple','lava_temple'],note:'Magma brutes and ember imps guard the altar; chests hold magma shards and, rarely, an Obsidian Gem'},
   igloo:{size:14,salt:103,ok:m=>m.biome===BI.snowy_taiga},
   cabin:{size:20,salt:119,ok:m=>(m.biome===BI.snowy_taiga||m.biome===BI.taiga)&&m.height>SEA+2&&m.height<100,spot:()=>world.cabinSpot(),alias:['spruce_cabin','abandoned_cabin','log_cabin'],note:'The world has one abandoned spruce cabin; the door faces south'},
@@ -14099,6 +14105,7 @@ const SPAWN_STRUCT={ // name -> [label, build(x,y,z,rng)] with (x,y,z) the aimed
   missile_base:['Missile Base',(x,y,z,r)=>buildMissileBase(x,y,z)],
   temple:['Desert Temple',(x,y,z,r)=>world.placeDesertTemple(x,z,r)],
   volcano_shrine:['Volcano Shrine',(x,y,z,r)=>world.placeVolcanoShrine(x,z,r,y)],
+  iron_citadel:['Iron Citadel',(x,y,z,r)=>world.placeIronCitadel(x,z,r,y)],
   igloo:['Igloo',(x,y,z,r)=>world.placeIgloo(x,z,r)],
   cabin:['Abandoned Spruce Cabin',(x,y,z,r)=>world.placeCabin(x,z,r)],
   hut:['Swamp Hut',(x,y,z,r)=>world.placeSwampHut(x,z,r)],
@@ -14121,7 +14128,7 @@ const SPAWN_STRUCT={ // name -> [label, build(x,y,z,rng)] with (x,y,z) the aimed
   stable:['Stable',(x,y,z,r)=>buildStable(x,y,z)],
   farm:['Farm',(x,y,z,r)=>buildFarm(x,y,z)]};
 const SPAWN_STRUCT_ALIAS={desert_temple:'temple',pyramid:'temple',volcanoshrine:'volcano_shrine',lava_shrine:'volcano_shrine',fire_shrine:'volcano_shrine',swamp_hut:'hut',witch_hut:'hut',witch:'hut',ruined_portal:'portal',woodland_mansion:'mansion',pillager_outpost:'outpost',raider_outpost:'outpost',tower:'outpost',ocean_monument:'monument',ship:'shipwreck',wreck:'shipwreck',jungletemple:'jungle_temple',end_portal:'stronghold',mine:'mineshaft',nether_fortress:'fortress',city:'ancient_city',chamber:'trial_chamber',trial:'trial_chamber',endcity:'end_city',end_ship:'end_city',spawner:'dungeon',monster_room:'dungeon',house:'base_house',home:'base_house',base:'base_house',bace:'base_house',bace_house:'base_house',base_home:'base_house',bunker:'base_bunker',bace_bunker:'base_bunker',base_bunkr:'base_bunker',barn:'stable',stables:'stable',horse_stable:'stable',horse_barn:'stable',crops:'farm',field:'farm',crop_farm:'farm',animal_farm:'farm',ranch:'farm',spruce_cabin:'cabin',abandoned_cabin:'cabin',log_cabin:'cabin'};
-Object.assign(SPAWN_STRUCT_ALIAS,{air_base:'airfield',airbase:'airfield',runway:'airfield',airport:'airfield',army_base:'military_base',military:'military_base',barracks:'military_base',pillbox:'bunker',silo_base:'missile_base',nuke_base:'missile_base',missile:'missile_base',silo:'missile_base'});
+Object.assign(SPAWN_STRUCT_ALIAS,{air_base:'airfield',airbase:'airfield',runway:'airfield',airport:'airfield',army_base:'military_base',military:'military_base',barracks:'military_base',pillbox:'bunker',silo_base:'missile_base',nuke_base:'missile_base',missile:'missile_base',silo:'missile_base',citadel:'iron_citadel',ironcitadel:'iron_citadel'});
 function midAt(x,z,y){const m=Object.assign({},world.lava?world.lavaInfo(x,z):world.columnInfo(x,z));m.height=y;return m}
 // structures that only appeared in world generation or game modes, now spawnable too
 SPAWN_STRUCT.fossil=['Fossil',(x,y,z,r)=>world.placeFossil(x,y+1,z,r)];
@@ -14237,6 +14244,7 @@ function spawnTpTick(dt){const T=game.spawnTp;if(!T)return;const p=player;if(!wo
 function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,'');const parts=raw.split(/\s+/);const cmd=(parts[0]||'').toLowerCase();const args=parts.slice(1);const say=showMessage;
   if(noCheatOn()){noCheatSay(say);return}
   if(cmd==='locate'&&mhLocate(args,say))return; // manhuntCampaignV1: /locate storage
+  if(cmd==='locate'&&citadelLocate(args,say))return;
   if(cmd==='locate'&&ancientRuinsLocate(args,say))return; // ancientRuinsV1: /locate ruins
   if(publicCheatBlocked(cmd,args)){say('Cheats are off on public servers: no /'+cmd+(cmd==='spawn'&&args.length?' '+args.join(' '):'')+' here'+(/^(build|place|structure)$/.test(cmd)?' (use /spawn <structure> instead: one every 30 s)':'')+'. You can still /spawn, /spawn <mob or structure>, /tp spawn, /tp home and /seed. Host a private room or play solo to use cheats.');playSound('hurt',0.4,0.7);return}
   if(cmd==='grok'){grokCmd(args);return} // grokShowdownV1
@@ -14301,6 +14309,7 @@ const LAVA_BOSS_HP=500,MAGMA_HEART=748,LB_ARENA_R=11,LB_RING_R=15,LB_WAKE=26;
 // trophy icon: a dark magma heart with glowing cracks
 TPL.magmaheart=["................","................","..oooo....oooo..",".oddyyo..oyyddo.",".odyyyyyoyyyyyo.",".oyyyyyyyyyyyyo.",".oyyyyoyyoyyyyo.","..oyyyyyyyyyyo..","..odyyyyyyyydo..","...odyyyyyydo...","....odyyyyydo...",".....odyydo.....","......oddo......",".......oo.......","................","................"];
 defItem(MAGMA_HEART,'magma_heart',{label:'Magma Heart',icon:'magmaheart',stack:16,iconPal:['magmaheart',{o:[30,12,8],d:[92,30,16],y:[255,120,24]}]});
+defItem(770,'colossus_core',{label:'Colossus Core',icon:'iron_ingot',stack:1});
 MOBDEF.magma_king={hp:LAVA_BOSS_HP,w:1.9,h:3.6,speed:2.7,dmg:6,noDespawn:true,noBurn:true,fireproof:true,follow:64,drops:()=>[[262,12+floor(Math.random()*7)],[375,2+floor(Math.random()*3)]],xp:[100,120],sound:'golem'};
 MOBDEF.magma_cube={hp:12,w:0.8,h:0.8,speed:2.6,dmg:3,noBurn:true,fireproof:true,fireHit:true,drops:r=>[[490,r()<0.5?1:0]],xp:[2,3],sound:'slime',follow:32};
 MOB_LABEL.magma_king='Magma King';MOB_LABEL.magma_cube='Magma Cube';MOB_TYPES.push('magma_king','magma_cube');
@@ -14408,6 +14417,115 @@ function lavaBossRender(m,part,swing,W,N){const crust=[0.50,0.31,0.23],dark=[0.3
 }
 function magmaCubeRender(m,part,W,N){const sq=m.onGround?1:1.15;part([-6,0,-6,6,12*sq,6],0,0,0,0,0,0,N,[0.42,0.22,0.14]);part([-6.2,4,-6.2,6.2,6,6.2],0,0,0,0,0,0,W,[2.2,0.9,0.15]);
   part([-4,7,-6.3,-1.5,9,-6.1],0,0,0,0,0,0,W,[2.4,1.9,0.5]);part([1.5,7,-6.3,4,9,-6.1],0,0,0,0,0,0,W,[2.4,1.9,0.5])}
+/* ---- Iron Citadel: an original ruined steel fortress, not a copy of any other game's dungeon ---- */
+const CITADEL_HALF=30,CITADEL_STEEL=25,CITADEL_STONE=116,CITADEL_BRICK=117,CITADEL_BARS=170;
+function citadelWall(world,x,y,z,tall,rng){
+  for(let i=0;i<tall;i++){
+    if(rng()<0.18) continue; // a brick fell out of the old wall
+    world.setGen(x,y+i,z,i%4===0?CITADEL_STEEL:CITADEL_STONE,0,false);
+  }
+}
+World.prototype.citadelSite=function(x,z,rng){
+  if(this.nether||this.end||this.lava||this.modDim)return false;
+  if(Math.hypot(x,z)<260)return false;
+  if(rng&&rng()<0.12)return false;
+  const hs=[];
+  for(const [dx,dz] of [[0,0],[22,0],[-22,0],[0,22],[0,-22]]){
+    const info=this.columnInfo(x+dx,z+dz);
+    if(!info||info.height<=SEA+3)return false;
+    if(info.biome===BI.ocean||info.biome===BI.deep_ocean||info.biome===BI.beach)return false;
+    hs.push(info.height);
+  }
+  return Math.max.apply(null,hs)-Math.min.apply(null,hs)<=8;
+};
+World.prototype.placeIronCitadel=function(x,z,rng,yAt){
+  const key='ic:'+(x>>4)+','+(z>>4);const spawnMobs=typeof Mob!=='undefined'&&(!this.populated.has(key)||this.forceMobs);this.populated.add(key);
+  const ownBatch=!this.liveBatch;if(ownBatch)this.batchBegin(false);
+  const y=yAt!==undefined?yAt:this.surfaceY(x,z);const H=CITADEL_HALF;
+  (this.keepClear||(this.keepClear=[])).push([x-H,z-H,x+H,z+H,y+1]);
+  for(let dx=-H;dx<=H;dx++)for(let dz=-H;dz<=H;dz++){
+    const g=this.surfaceY(x+dx,z+dz);
+    for(let yy=Math.min(g,y-1);yy<=y;yy++)this.setGen(x+dx,yy,z+dz,CITADEL_STONE,0,false);
+    for(let yy=y+1;yy<=y+8;yy++)this.setGen(x+dx,yy,z+dz,0,0,false);
+  }
+  for(let dx=-H;dx<=H;dx++)for(let dz=-H;dz<=H;dz++){
+    const edge=Math.abs(dx)===H||Math.abs(dz)===H;if(!edge)continue;
+    if(dz===H&&Math.abs(dx)<3)continue; // south gate
+    citadelWall(this,x+dx,y+1,z+dz,9+(rng()<0.25?4:0),rng);
+  }
+  const towers=[[-26,-26,32],[-26,26,24],[26,-26,28],[26,26,18]];
+  for(const [tx,tz,th] of towers){
+    for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){
+      const rim=Math.abs(dx)===3||Math.abs(dz)===3;
+      for(let i=0;i<th;i++){if(rim&&rng()<0.08&&i>6)continue;this.setGen(x+tx+dx,y+1+i,z+tz+dz,rim?(i%5===0?CITADEL_STEEL:CITADEL_BRICK):0,0,false)}
+      if(!rim)this.setGen(x+tx+dx,y+th-1,z+tz+dz,CITADEL_STONE,0,false);
+    }
+    this.setGen(x+tx,y+th,z+tz,CITADEL_STEEL,0,false);
+  }
+  for(let dx=-12;dx<=12;dx++)for(let dz=-20;dz<=-6;dz++){
+    const wall=Math.abs(dx)===12||dz===-20||dz===-6;
+    for(let i=0;i<14;i++){if(wall){if(dz===-6&&Math.abs(dx)<2&&i<4)continue;if(rng()<0.1&&i>8)continue;this.setGen(x+dx,y+1+i,z+dz,i%6===0?CITADEL_STEEL:CITADEL_BRICK,0,false)}else if(i===6)this.setGen(x+dx,y+1+i,z+dz,CITADEL_STONE,0,false)}
+  }
+  for(let i=0;i<6;i++)this.setGen(x-6+i,y+1+i,z-8,59,i%4,false); // stairs up into the keep
+  for(let dy=-12;dy<=0;dy++)for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++){
+    const shell=Math.abs(dx)===4||Math.abs(dz)===4||dy===-12;
+    this.setGen(x+dx,y+dy,z-12+dz,shell?CITADEL_BRICK:0,0,false);
+  }
+  for(let i=1;i<=10;i++){this.setGen(x,y-i,z-7,0,0,false);this.setGen(x,y-i,z-8,0,0,false);this.setGen(x+1,y-i,z-8,0,0,false)} // door into the vault
+  for(let i=1;i<=10;i++)this.setGen(x+1,y-i,z-7,CITADEL_STONE,0,false);
+  this.setChest(x,y-11,z-14,2,'citadel',rng,7);
+  for(const [lx,lz] of [[-2,-12],[2,-14],[0,-10],[-10,-12],[8,8],[-8,4]])this.setGen(x+lx,y+(lz<-8?-10:2),z+lz,32,0,false);
+  // wrecked tank in the courtyard, with a few plates missing
+  for(let dx=-4;dx<=4;dx++)for(let dz=-2;dz<=3;dz++)if(rng()>0.15)this.setGen(x+8+dx,y+1,z+10+dz,CITADEL_STEEL,0,false);
+  for(let dx=-3;dx<=3;dx++)for(let dz=-1;dz<=2;dz++)if(rng()>0.25)this.setGen(x+8+dx,y+2,z+10+dz,CITADEL_BRICK,0,false);
+  this.setGen(x+8,y+3,z+12,CITADEL_STEEL,0,false);this.setGen(x+11,y+3,z+13,CITADEL_BARS,0,false);
+  for(const [px,pz] of [[0,H],[H,0],[-H,0]]){this.setGen(x+px,y+6,z+pz,CITADEL_STEEL,0,false);this.setGen(x+px,y+7,z+pz,CITADEL_BARS,0,false)}
+  if(ownBatch)this.batchEnd();
+  if(!spawnMobs)return;
+  const put=(type,px,py,pz)=>{const m=new Mob(type,px,py,pz);m.citadel=true;entities.push(m);return m};
+  put('iron_sentry',x-26+0.5,y+31,z-26+0.5);put('iron_sentry',x+26+0.5,y+17,z+26+0.5);
+  for(const [px,pz] of [[-6,-14],[6,-14],[0,-16],[4,-10],[-4,-12],[2,-18]])put('iron_crawler',x+px+0.5,y+1.1,z+pz+0.5);
+  for(const [px,pz] of [[-8,8],[10,6],[0,14]])put('iron_drone',x+px+0.5,y+5,z+pz+0.5);
+  put('iron_colossus',x+0.5,y-11,z-12+0.5);
+};
+function citadelLocate(args,say){const a=(args[0]||'').toLowerCase().replace(/[\s_-]+/g,'');if(a!=='citadel'&&a!=='ironcitadel')return false;
+  if(!world||world.dimKey!=='over'){say('The Iron Citadel is in the overworld');return true}
+  const s=findStructureNear(TP_STRUCT.iron_citadel,player.x,player.z,48);if(!s){say('No Iron Citadel close enough yet. Walk farther from where you started, then try /locate citadel again.');return true}
+  const dx=s.x-player.x,dz=s.z-player.z,dist=Math.round(Math.hypot(dx,dz));
+  const dirs=['east','south-east','south','south-west','west','north-west','north','north-east'];
+  say('Iron Citadel, '+dist+' blocks '+dirs[(Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8]+' (x '+s.x+', z '+s.z+'). The vault is under the keep.');return true}
+function citadelWalk(m,tx,ty,tz,spd){const way=groundWay(m,tx,ty,tz);if(way==='stuck'){m.vx*=0.2;m.vz*=0.2;return}
+  let dx=tx-m.x,dz=tz-m.z;if(way){dx=way[0];dz=way[1]}else{const L=Math.hypot(dx,dz)||1;dx/=L;dz/=L}
+  m.vx+=(dx*spd-m.vx)*Math.min(1,0.5);m.vz+=(dz*spd-m.vz)*Math.min(1,0.5);m.yaw=Math.atan2(-dx,-dz)}
+function citadelMobTick(m,dt){const p=player;if(m.hurtT>0)m.hurtT-=dt;if(m.invT>0)m.invT-=dt;if(m.atkCd>0)m.atkCd-=dt;
+  const dx=p.x-m.x,dz=p.z-m.z,dist=Math.hypot(dx,dz),dist3=Math.hypot(dx,p.y-m.y,dz);const calm=game.difficulty===0||p.dead;
+  if(m.type==='iron_sentry'){m.vx=m.vy=m.vz=0;m.yaw=Math.atan2(-dx,-dz);if(!calm&&dist3<26&&m.atkCd<=0&&m.canSee(p)){m.atkCd=3.2;m.wind=0.45;const ex=m.x,ey=m.y+m.h*0.8,ez=m.z;const ay=(p.y+1)-(ey),ax=p.x-ex,az=p.z-ez,n=Math.hypot(ax,ay,az)||1;const ar=new Arrow(ex,ey,ez,ax/n*11,ay/n*11,az/n*11,'mob',4);entities.push(ar);playSoundAt('bow',ex,ey,ez,0.5,0.55)}return}
+  if(m.type==='iron_drone'){m.yaw=Math.atan2(-dx,-dz);const hover=m.y0||(m.y0=m.y);m.vy+=(hover+Math.sin(game.time*2)*0.4-m.y)*2*dt;m.vx*=0.9;m.vz*=0.9;
+    if(!calm&&dist<18&&m.atkCd<=0){m.wind=(m.wind||0)+dt;if(m.wind>0.85){m.wind=0;m.atkCd=2.4;const aimx=m.aimx,aimz=m.aimz;if(Math.hypot(p.x-aimx,p.z-aimz)<1.6){damageEntity(p,5,{x:m.x,y:m.y,z:m.z,type:'mob',mob:m});playSoundAt('click',m.x,m.y,m.z,0.8,1.6)}else playSoundAt('click',m.x,m.y,m.z,0.3,0.7)}else if(m.wind<0.05){m.aimx=p.x;m.aimz=p.z}}else m.wind=0;
+    m.physics(dt,{friction:0.2,gravity:0,drag:1});return}
+  if(m.type==='iron_crawler'){if(!calm&&dist3<22)citadelWalk(m,p.x,p.y,p.z,5.4);else citadelWalk(m,m.x+Math.sin(game.time),m.y,m.z+Math.cos(game.time),1.2);
+    if(!calm&&dist<1.5&&m.atkCd<=0){m.atkCd=0.9;if(damageEntity(p,3,{x:m.x,y:m.y,z:m.z,type:'mob',mob:m})){p.effects.slow=Math.max(p.effects.slow||0,2.4);playSoundAt('golem',m.x,m.y,m.z,0.35,1.8)}}
+    m.physics(dt,{step:0.6,friction:0.55,gravity:32});return}
+  m.yaw=Math.atan2(-dx,-dz);
+  if(!calm&&dist3<24)citadelWalk(m,p.x,p.y,p.z,2.1);
+  if(!calm&&dist<14){m.slam=(m.slam||0);m.cannon=(m.cannon||0);
+    if(m.atkCd<=0&&!m.slamT&&!m.cannonT){if(dist<6){m.slamT=1.3;showMessage('The Iron Colossus rears up.')}else m.cannonT=1.05}
+    if(m.slamT>0){m.slamT-=dt;if(m.slamT<=0){m.atkCd=4.5;if(dist<5.5){damageEntity(p,12,{x:m.x,y:m.y,z:m.z,type:'mob',mob:m,kb:8});p.vy=Math.max(p.vy,6)}playSoundAt('explode',m.x,m.y,m.z,0.7,0.5);spawnParticles('smoke',m.x,m.y+0.3,m.z,16)}}
+    if(m.cannonT>0){m.cannonT-=dt;if(m.cannonT<=0){m.atkCd=3.2;const ey=m.y+2.2,ax=p.x-m.x,ay=(p.y+1)-ey,az=p.z-m.z,n=Math.hypot(ax,ay,az)||1;const ar=new Arrow(m.x,ey,m.z,ax/n*9,ay/n*9,az/n*9,'mob',8);entities.push(ar);playSoundAt('bow',m.x,ey,m.z,0.9,0.4)}}}
+  m.physics(dt,{step:1,friction:0.6,gravity:32,airStep:true});m.fallDist=0}
+function citadelBossDown(m){spawnItem(m.x,m.y+1.2,m.z,{id:770,count:1},[0,3,0],0);spawnItem(m.x+0.6,m.y+1,m.z,{id:263,count:3},[1,3,0],0);playSound('levelup');showMessage('The Iron Colossus falls. It drops a Colossus Core.');spawnParticles('smoke',m.x,m.y+2,m.z,30)}
+function citadelMobRender(m,part,swing,W){const steel=[0.72,0.75,0.8],dark=[0.22,0.24,0.28],rust=[0.55,0.32,0.16],glow=[0.4,0.9,1];
+  if(m.type==='iron_sentry'){part([-4,8,-3,4,20,3],0,0,0,0,0,0,W,steel);part([-3,20,-3,3,28,3],0,0,0,0,0,0,W,dark);part([-1,23,-3.2,1,25,-3],0,0,0,0,0,0,W,glow);part([6,12,-2,14,14,2],0,10,0,m.wind? -0.8:0,0,0,W,steel);part([-5,0,-2,-2,8,2],0,0,0,swing,0,0,W,dark);part([2,0,-2,5,8,2],0,0,0,-swing,0,0,W,dark);return}
+  if(m.type==='iron_crawler'){part([-5,3,-8,5,8,6],0,0,0,0,0,0,W,rust);part([-3,5,-13,3,11,-6],0,0,0,0,0,0,W,dark);part([-1.4,7.2,-14,1.4,9.4,-12.2],0,0,0,0,0,0,W,glow);part([-3,4,4,3,6,11],0,0,0,0,0,0,W,rust);for(const s of [-1,1]){part([s*2,0,-5,s*5,4,-1],0,2,0,swing*s,0,0,W,dark);part([s*2,0,2,s*5,4,6],0,2,0,-swing*s,0,0,W,dark)}return}
+  if(m.type==='iron_drone'){part([-4,2,-4,4,8,4],0,0,0,0,0,0,W,steel);part([-1,4,-5,1,6,-4],0,0,0,0,0,0,W,m.wind?glow:dark);part([-8,4,-1,-4,6,1],0,0,0,0,0,Math.sin(game.time*8)*0.4,W,dark);part([4,4,-1,8,6,1],0,0,0,0,0,-Math.sin(game.time*8)*0.4,W,dark);return}
+  const wind=m.slamT>0?1-m.slamT/1.3:0;part([-8,10,-6,8,26,6],0,0,0,0,0,0,W,steel);part([-3,26,-4,3,34,4],0,0,0,0,0,0,W,dark);part([-2,29,-4.2,2,31,-4],0,0,0,0,0,0,W,glow);part([-14,12,-3,-8,16,8],0,12,0,wind*1.2,0,0,W,dark);part([8,12,-3,16,15,10],0,12,0,-wind,0,0,W,steel);part([-4,0,-3,-1,10,3],0,0,0,swing,0,0,W,dark);part([1,0,-3,4,10,3],0,0,0,-swing,0,0,W,dark)}
+MOBDEF.iron_sentry={hp:36,w:0.7,h:1.9,speed:0,dmg:0,scale:1.35,noDespawn:true,noBurn:true,fireproof:true,follow:28,drops:()=>[[260,1]],xp:[6,8],sound:'golem',citadel:true};
+MOBDEF.iron_crawler={hp:14,w:0.9,h:0.7,speed:5.4,dmg:3,scale:1.45,noDespawn:true,noBurn:true,follow:22,drops:()=>[[260,1]],xp:[3,5],sound:'golem',citadel:true};
+MOBDEF.iron_drone={hp:18,w:0.7,h:0.7,speed:4,dmg:5,scale:1.6,noDespawn:true,noBurn:true,fireproof:true,follow:24,drops:()=>[[260,1]],xp:[4,6],sound:'click',citadel:true};
+MOBDEF.iron_colossus={hp:240,w:2.2,h:3.6,speed:2.1,dmg:10,scale:2.1,noDespawn:true,noBurn:true,fireproof:true,follow:40,boss:true,drops:()=>[[260,6],[263,2]],xp:[40,60],sound:'golem',citadel:true};
+MOB_TYPES.push('iron_sentry','iron_crawler','iron_drone','iron_colossus');
+MOB_LABEL.iron_sentry='Iron Sentry';MOB_LABEL.iron_crawler='Rust Crawler';MOB_LABEL.iron_drone='Shock Drone';MOB_LABEL.iron_colossus='Iron Colossus';
+MOB_BY_LABEL.iron_sentry='iron_sentry';MOB_BY_LABEL.rust_crawler='iron_crawler';MOB_BY_LABEL.shock_drone='iron_drone';MOB_BY_LABEL.iron_colossus='iron_colossus';
 /* ---- manhuntModV1 + manhuntCampaignV1: the MANHUNT fun mod. There is a bounty on your head. You start with fully OP gear,
    two guns with infinite bullets (the Viper SMG and the Heavy Sniper), a Combat Knife, a Manhunt Compass and a Hunter
    Computer. The MANHUNT CAMPAIGN has 3 levels. Each level hides an extraction beacon 6000-8000 blocks away:
