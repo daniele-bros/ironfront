@@ -6837,6 +6837,7 @@ const LOOT={
   endcity:[[379,1,1,12],[264,1,1,8],[376,1,2,4],[375,1,2,5],[266,1,3,10],[262,2,7,10],[263,1,4,10],[312,1,3,6],[315,1,1,3],[308,1,1,3],[105,4,12,8],[I.diamond_sword,1,1,4],[I.diamond_pickaxe,1,1,4],[I.diamond_chestplate,1,1,3],[I.diamond_boots,1,1,3],[396,1,2,3]],
   stronghold:[[379,1,1,10],[378,1,3,10],[377,2,7,10],[260,1,5,10],[262,1,3,6],[263,1,3,4],[308,1,1,3],[272,1,3,10],[273,1,3,8],[264,2,5,6],[I.iron_sword,1,1,3],[312,1,2,4]],
   shipwreck:[[260,1,5,20],[262,1,5,12],[266,1,3,10],[263,1,1,4],[289,1,4,15],[272,1,4,15],[303,1,4,10],[302,1,4,10],[24,1,1,3],[I.iron_sword,1,1,5],[I.iron_helmet,1,1,4]],
+  blacksmith:[[260,3,8,25],[I.iron_pickaxe,1,1,10],[I.iron_sword,1,1,10],[I.iron_axe,1,1,6],[I.iron_helmet,1,1,5],[I.iron_chestplate,1,1,4],[I.iron_leggings,1,1,4],[I.iron_boots,1,1,5],[273,1,4,12],[272,1,4,12],[262,1,4,10],[31,1,4,8],[257,2,6,8],[263,1,3,3]], // villageBlacksmithV1: classic blacksmith chest (iron, gear, food, gold, obsidian, rare diamonds)
   village:[[315,1,1,3],[272,1,4,20],[273,1,5,15],[271,1,7,10],[270,1,4,10],[260,1,3,5],[266,1,4,3],[257,1,4,10],[303,1,5,10],[302,1,5,10],[6,1,2,5],[289,1,3,5]],
   ancient_city:[[379,1,1,22],[263,1,4,10],[308,1,2,7],[312,1,3,8],[266,2,6,8],[260,2,5,8],[264,2,6,6],[315,1,1,3],[I.diamond_leggings,1,1,2],[I.diamond_boots,1,1,2],[469,1,1,1]],
   vault:[[379,1,1,8],[263,1,4,10],[266,2,8,12],[260,2,6,10],[262,2,5,8],[308,1,2,6],[312,1,3,5],[315,1,1,3],[I.diamond_pickaxe,1,1,3],[I.diamond_sword,1,1,3],[I.diamond_chestplate,1,1,2],[284,8,20,10],[267,4,12,8]],
@@ -7145,6 +7146,8 @@ Object.assign(World.prototype,{
     for(let i=0;i<3;i++){const a=rng()*PI*2,d=5+rng()*14;const lx=floor(x+Math.cos(a)*d),lz=floor(z+Math.sin(a)*d);const h=this.surfaceY(lx,lz);if(h<=SEA+1||this.getGen(lx,h+1,lz)!==0)continue;this.fill(lx,h+1,lz,lx,h+3,lz,61);this.setGen(lx,h+4,lz,32,0,false)}
     // pillager outpost watching the village from 40-65 blocks away (only villages get outposts)
     if(rng()<0.8){for(let t=0;t<6;t++){const a=rng()*PI*2,d=42+rng()*23;const ox=floor(x+Math.cos(a)*d),oz=floor(z+Math.sin(a)*d);const info=this.columnInfo(ox,oz);if(info.height<=SEA+1||info.biome===BI.ocean||info.biome===BI.deep_ocean)continue;this.placeOutpost(ox,oz,info,rng);break}}
+  // villageBlacksmithV1: every village gets one blacksmith, built last so houses, paths, farms and lamp posts keep their old spots and nothing overwrites it
+    this.placeVillageBlacksmith(x,z,houses,spawnVillagers);
   },
   placeHouse(x,yIn,z,w,l,facing,M,rng,kind){
     const hw=floor(w/2),hl=floor(l/2);const h=3;
@@ -7174,6 +7177,79 @@ Object.assign(World.prototype,{
     if(kind<0.3){this.setChest(x-hw+1,y+1,z-hl+1,0,'village',rng,3+floor(rng()*3));this.setGen(x+hw-1,y+1,z-hl+1,37,0,false);for(let dz=-hl+1;dz<=hl-1;dz++)if(this.getGen(x+hw-1,y+1,z+dz)===0&&rng()<0.5)this.setGen(x+hw-1,y+1,z+dz,29,0,false);this.setGen(x-hw+1,y+1,z+hl-1,34,0,false)}
     else{const bfac=facing;const b1=[x-fd[2]*1,z+fd[0]*1];const bd=FACE_DIR[FACING_TO_FACE[(facing+2)&3]];const b2=[b1[0]+bd[0],b1[1]+bd[2]];if(this.getGen(b1[0],y+1,b1[1])===0&&this.getGen(b2[0],y+1,b2[1])===0){this.setGen(b1[0],y+1,b1[1],62,(facing+2)&3,false);this.setGen(b2[0],y+1,b2[1],62,((facing+2)&3)|4,false)}
       if(rng()<0.6)this.setGen(x+fd[2]*(hw-1),y+1,z-fd[0]*(hl-1),34,0,false);if(rng()<0.4)this.setChest(x-fd[2]*(hw-1),y+1,z+fd[0]*(hl-1),0,'village',rng,2+floor(rng()*3))}
+    return y;
+  },
+  /* ---- villageBlacksmithV1: the village blacksmith ----
+     Local layout (u = sideways -4..4, v = depth -3..5, front = +v, facing the village well):
+       room  u -4..4, v -3..1 : cobblestone floor + walls, log corners, oak plank inside floor, glass windows, oak door at u 0, v 1
+       porch u -4..4, v 2..5 : cobblestone floor, oak fence posts holding up the roof, open at the front
+       forge on the porch    : lava sunk into the floor at u -2, v 3 inside a cobblestone + iron bar rim,
+                               two furnaces at u 2..3, v 4 and an anvil at u 3, v 2
+       roof                  : oak planks bordered with cobblestone, one step up over the room */
+  placeVillageBlacksmith(x,z,houses,spawnVillagers){
+    const rng=mulberry32(hashInt(x,z,1207,this.seed)); // own random stream: farms and lamp posts keep their old spots
+    const W=4,VMIN=-3,VMAX=5;let spot=null;
+    const fits=(bx,bz,pad)=>!houses.some(o=>abs(o[0]-bx)<(o[2]+2*W+1)/2+pad&&abs(o[1]-bz)<(o[3]+VMAX-VMIN+1)/2+pad)&&abs(bx-x)>7&&abs(bz-z)>7;
+    for(const pad of [3,1]){for(let t=0;t<80&&!spot;t++){const a=rng()*PI*2,d=11+rng()*15;const bx=floor(x+Math.cos(a)*d),bz=floor(z+Math.sin(a)*d);const info=this.columnInfo(bx,bz);
+        if(info.height<=SEA+1||info.biome===BI.ocean||info.biome===BI.deep_ocean)continue;if(!fits(bx,bz,pad))continue;spot=[bx,bz]}
+      if(spot)break}
+    if(!spot){for(let d=12;d<=40&&!spot;d+=2)for(let k=0;k<16&&!spot;k++){const a=k*PI/8;const bx=floor(x+Math.cos(a)*d),bz=floor(z+Math.sin(a)*d);if(this.columnInfo(bx,bz).height<=SEA+1)continue;if(fits(bx,bz,0))spot=[bx,bz]}}
+    if(!spot)spot=[x+16,z];
+    const [bx,bz]=spot;houses.push([bx,bz,2*W+1,VMAX-VMIN+1]);
+    const facing=abs(x-bx)>abs(z-bz)?(x>bx?3:1):(z>bz?0:2);
+    const y=this.buildBlacksmith(bx,bz,facing);
+    if(spawnVillagers&&typeof Mob!=='undefined'){const fd=FACE_DIR[FACING_TO_FACE[facing]];const m=new Mob('villager',bx+fd[0]*3+0.5,y+1,bz+fd[2]*3+0.5);m.prof='weaponsmith';m.trades=villagerTrades('weaponsmith',mulberry32(hashInt(bx,bz,1208,this.seed)));entities.push(m)}
+    this.lastBlacksmith={x:bx,z:bz,y,facing};
+  },
+  buildBlacksmith(x,z,facing){
+    const fd=FACE_DIR[FACING_TO_FACE[facing]],rx=fd[2],rz=-fd[0];
+    const W=(u,v)=>[x+rx*u+fd[0]*v,z+rz*u+fd[2]*v];
+    const S=(u,v,dy,id,meta)=>{const [wx,wz]=W(u,v);this.setGen(wx,dy,wz,id,meta||0,false)};
+    const G=(u,v,dy)=>{const [wx,wz]=W(u,v);return this.getGen(wx,dy,wz)};
+    // floor level: the ground in front of the porch
+    const [fx,fz]=W(0,6);const y=this.surfaceY(fx,fz);const h=3;
+    const prep=(u,v,floorId)=>{const [sx,sz]=W(u,v);const gh=this.surfaceY(sx,sz);const top=Math.min(CH-2,Math.max(y+h+5,gh+2));
+      for(let yy=y+1;yy<=top;yy++)this.setGen(sx,yy,sz,0,0,false);
+      const ch=this.getChunk(sx>>4,sz>>4);
+      if(ch&&ch.generated){let yy=y-1,n=0,hit=false;while(yy>1&&n<24&&!hit){const id=this.getGen(sx,yy,sz),b=id&&BLOCKS[id];const solid=b&&b.solid&&!b.leaves&&!b.plant&&!b.door;this.setGen(sx,yy,sz,4,0,false);n++;yy--;if(solid)hit=true}}
+      else{const bot=Math.max(1,Math.min(gh,y)-1);for(let yy=bot;yy<y;yy++)this.setGen(sx,yy,sz,4,0,false);if(gh>=y&&y>1)this.setGen(sx,y-1,sz,4,0,false)}
+      if(floorId!=null)this.setGen(sx,y,sz,floorId,0,false)};
+    for(let u=-4;u<=4;u++)for(let v=-3;v<=5;v++)prep(u,v,(v<=1&&abs(u)<4&&v>-3)?5:4);
+    // clear trees and plants around it
+    for(let u=-6;u<=6;u++)for(let v=-5;v<=7;v++){if(abs(u)<=4&&v>=-3&&v<=5)continue;const [sx,sz]=W(u,v);for(let dy=0;dy<=h+8;dy++){const b=this.getGen(sx,y+dy,sz);if(b&&(BLOCKS[b].log||BLOCKS[b].leaves||BLOCKS[b].plant))this.setGen(sx,y+dy,sz,0,0,false)}}
+    // room walls: cobblestone with oak log corners
+    for(let u=-4;u<=4;u++)for(let v=-3;v<=1;v++){const edgeU=abs(u)===4,edgeV=(v===-3||v===1);if(!edgeU&&!edgeV)continue;const corner=edgeU&&edgeV;
+      for(let dy=1;dy<=h;dy++)S(u,v,y+dy,corner?15:4)}
+    // windows
+    for(const v of [-2,0]){S(-4,v,y+2,17);S(4,v,y+2,17)}S(-2,-3,y+2,17);S(2,-3,y+2,17);
+    // door in the front wall, facing the porch
+    S(0,1,y+1,54,facing);S(0,1,y+2,54,facing|8);
+    // porch: oak fence posts at the corners and beside the front opening, fence rails along the sides
+    for(const [u,v] of [[-4,5],[4,5],[-4,3],[4,3],[-2,5],[2,5]])for(let dy=1;dy<=h;dy++)S(u,v,y+dy,61);
+    for(const u of [-4,4])S(u,4,y+1,61);
+    // forge: lava sunk one block into the porch floor, ringed by cobblestone below and iron bars above
+    S(-2,3,y,9);S(-2,3,y-1,4);
+    for(const [u,v] of [[-3,3],[-1,3],[-2,2],[-2,4],[-3,2],[-1,2],[-3,4],[-1,4]]){S(u,v,y,4);S(u,v,y-1,4);S(u,v,y+1,170)}
+    S(2,4,y+1,37,(facing+2)&3);S(3,4,y+1,37,(facing+2)&3);S(3,2,y+1,97,0);
+    // short cobblestone path from the porch toward the well (before the roof, because prep clears everything above the floor)
+    for(let s=6;s<=7;s++)for(const u of [-1,0,1])prep(u,s,11);
+    // roof: oak planks with a cobblestone border over the porch, one step higher over the room, cobblestone rim
+    for(let u=-4;u<=4;u++)for(let v=2;v<=5;v++)S(u,v,y+h+1,5);
+    for(let u=-5;u<=5;u++){S(u,6,y+h+1,4);S(u,-4,y+h+2,4)}
+    for(let v=-4;v<=6;v++){S(-5,v,y+h+(v<=1?2:1),4);S(5,v,y+h+(v<=1?2:1),4)}
+    for(let u=-4;u<=4;u++)for(let v=-3;v<=1;v++)S(u,v,y+h+2,5);
+    for(let u=-4;u<=4;u++)S(u,2,y+h+2,4); // step between the porch roof and the room roof
+    // inside: blacksmith loot chest, a crafting table and torches
+    {const back=(facing+2)&3;const [cx,cz]=W(-3,-2);this.setChest(cx,y+1,cz,(facing+1)&3,'blacksmith',mulberry32(hashInt(cx,cz,1209,this.seed)),4+floor(mulberry32(hashInt(cx,cz,1210,this.seed))()*3));
+      const cch=this.getChunk(cx>>4,cz>>4);let cbe=cch&&cch.generated?cch.bents.get(cidx(cx&15,y+1,cz&15)):null;
+      if(!cbe&&!(cch&&cch.generated)){const pl=this.pendingLoot.get(chunkKey(cx>>4,cz>>4));const ent=pl&&pl.find(e=>e[0]===(cx&15)&&e[1]===y+1&&e[2]===(cz&15));if(ent){const holder={items:ent[3]};cbe={get items(){return holder.items},set items(v){holder.items=v;ent[3]=v}}}} // chest in a chunk that is not generated yet
+      if(cbe){cbe.label='Blacksmith Loot Chest'; // villageBlacksmithV1
+        if(!game.randomDrops){ // only blacksmith loot, no everyday top-up; the rare diamond is its own 10% roll
+          const lr=mulberry32(hashInt(cx,cz,1211,this.seed)),items=rollLoot(LOOT.blacksmith,lr,6+floor(lr()*4));if(lr()<0.10){let sl=floor(lr()*27);while(items[sl])sl=(sl+1)%27;items[sl]={id:263,count:1+floor(lr()*2)}}
+          cbe.items=items}}
+      S(3,-2,y+1,34);
+      S(0,-1,y+4,53); // glowstone lamp hanging from the ceiling so the loot room is bright
+      S(-3,3,y+3,32,5);S(3,3,y+3,32,5)}
     return y;
   },
   /* ---- desert temple ---- */
