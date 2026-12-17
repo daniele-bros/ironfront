@@ -7023,9 +7023,19 @@ Object.assign(World.prototype,{
         if(dz===hl&&dx===0&&dy<2)id=0; // doorway south
         if(!corner&&dy===2&&((dx===0&&dz===-hl)||(dz===0)))id=17; // windows
         this.setGen(x+dx,y+dy,z+dz,id,0,false)}}
-    for(let k=0;k<=hl+1;k++){const yy=y+4+ (hl+1-k);for(let dx=-hw-1;dx<=hw+1;dx++){this.setGen(x+dx,yy,z-k,181,0,false);if(k>0)this.setGen(x+dx,yy,z+k,181,0,false)}
-      for(let dz=-k+1;dz<=k-1;dz++){if(k===0)continue;this.setGen(x-hw,yy-0,z+dz,51,0,false);this.setGen(x+hw,yy,z+dz,51,0,false)}}
-    for(let dx=-hw-1;dx<=hw+1;dx++)this.setGen(x+dx,y+4,z,46,4,false);
+    // roofFixV1: pitched roof, ridge along X. Stair meta = side the tall half faces: 0 south, 2 north, so each slope's tall half faces the ridge.
+    // k = distance from the ridge (z); the ridge row k=0 is a solid spruce plank cap.
+    for(let k=0;k<=hl+1;k++){const yy=y+4+(hl+1-k);
+      for(let dx=-hw-1;dx<=hw+1;dx++){
+        if(k===0){this.setGen(x+dx,yy,z,51,0,false);continue}
+        this.setGen(x+dx,yy,z-k,181,0,false);   // north slope: tall half toward the ridge (south)
+        this.setGen(x+dx,yy,z+k,181,2,false);   // south slope: tall half toward the ridge (north)
+        if(k===hl+1){this.setGen(x+dx,yy-1,z-k,181,0|4,false);this.setGen(x+dx,yy-1,z+k,181,2|4,false)}} // upside-down eave trim
+      // roofFixV1: gable ends (east/west walls): under each roof stair, fill from the wall top up to the stair, using that stair's own height
+      for(const dz of [-(k-1),k-1]){if(k===0)break;const kk=abs(dz),ry=y+4+(hl+1-kk);for(let gy=y+4;gy<ry;gy++){this.setGen(x-hw,gy,z+dz,dz===0?46:51,0,false);this.setGen(x+hw,gy,z+dz,dz===0?46:51,0,false)}}
+      if(k===1)for(let gy=y+4;gy<y+4+(hl+1);gy++){this.setGen(x-hw,gy,z,46,0,false);this.setGen(x+hw,gy,z,46,0,false)} // log post under the ridge
+    }
+    for(let dx=-hw+1;dx<=hw-1;dx++)this.setGen(x+dx,y+4+hl+1-1,z,46,4,false); // ridge beam just under the plank cap, inside
     this.setGen(x-hw+1,y,z-hl+1,37,3,false);this.setChest(x+hw-1,y,z-hl+1,1,'rs_lookout',rng,4+floor(rng()*3));
     this.setGen(x+hw-1,y,z+hl-1,34,0,false);this.setGen(x-hw+1,y+3,z,158,0,false);
     this.setGen(x+1,y,z+1,158,0,false);},
@@ -7272,7 +7282,7 @@ Object.assign(World.prototype,{
     this.setGen(x,y+1,z+4,54,2,false);this.setGen(x,y+2,z+4,54,2|8,false);this.fill(x,y+1,z+5,x,y+2,z+6,0);this.setGen(x,y,z+5,80,0,false);
     this.setGen(x-2,y+1,z-1,62,0,false);this.setGen(x-2,y+1,z,62,4,false);this.setGen(x+2,y+1,z-1,37,0,false);this.setGen(x+2,y+1,z+1,34,0,false);this.setGen(x,y+2,z-3,32,1,false);this.setChest(x-2,y+1,z+2,0,'igloo',rng,2+floor(rng()*3));
   },
-  /* ---- abandoned spruce cabin: log posts, cobble foundation, pitched roof with a few weathered holes, a wide porch ---- */
+  /* ---- abandoned spruce cabin: log posts, cobble foundation, pitched roof, a wide porch ---- */
   placeCabin(x,z,rng){
     const SL=46,SP=51,ST=181,SS=182,SF=183,COB=4,CS=59,SB=52,MS=30,GL=17,BARS=170;
     const DOOR=54,BED=62,CRAFT=34,FURN=37,CHEST=39,BOOK=29,LAN=158,TORCH=32,CAMP=156,POT=179;
@@ -7388,10 +7398,11 @@ Object.assign(World.prototype,{
           if(dz>=-4&&dz<=2)set(x,ry-1,z+dz,SL,2); // log ridge beam inside
         }else{
           const west=x-ad,east=x+ad;
-          set(west,ry,z+dz,ST,1);
-          set(east,ry,z+dz,ST,3);
-          if(ad===5){set(west,ry-1,z+dz,ST,1|4);set(east,ry-1,z+dz,ST,3|4)} // eave soffit / trim
-          else if(ad<4){set(west,ry-1,z+dz,ST,1|4);set(east,ry-1,z+dz,ST,3|4)}
+          // roofFixV1: tall half of each stair faces the ridge (east slope faces west = 1, west slope faces east = 3); they were swapped, so both slopes faced outward
+          set(west,ry,z+dz,ST,3);
+          set(east,ry,z+dz,ST,1);
+          if(ad===5){set(west,ry-1,z+dz,ST,3|4);set(east,ry-1,z+dz,ST,1|4)} // eave soffit / trim
+          else if(ad<4){set(west,ry-1,z+dz,ST,3|4);set(east,ry-1,z+dz,ST,1|4)}
         }
       }
     }
@@ -7410,18 +7421,7 @@ Object.assign(World.prototype,{
     fill(x-5,y+4,z+3,x+5,y+4,z+5,SP);
     gable(7,5);
 
-    // a few deliberate weathered roof holes (light shafts) over the main room, not the porch
-    const holes=[[3,-2],[3,-1],[-3,0],[-2,-3]];
-    for(const [dx,dz] of holes){
-      const ad=abs(dx),ry=roofY(ad);
-      air(x+dx,ry,z+dz);
-      if(ad<5)air(x+dx,ry-1,z+dz); // punch the soffit too
-      // ragged edge: a neighbour becomes a slab, as if a stair slipped
-      if(abs(dx)===3&&W.getBlock(x+dx+(dx>0?1:-1),ry,z+dz)===ST)set(x+dx+(dx>0?1:-1),ry,z+dz,SS,0);
-      if(snowy)set(x+dx,y,z+dz,SNOW,0);
-      set(x+dx,ry-1,z+dz,VINE,0);
-      if(W.getBlock(x+dx,ry-2,z+dz)===0)set(x+dx,ry-2,z+dz,VINE,0);
-    }
+    // roofFixV1: the weathered roof holes are gone; the roof is solid
     if(snowy){
       for(let dz=roofZ0;dz<=roofZ1;dz++){
         if(rng()>0.5)continue;
