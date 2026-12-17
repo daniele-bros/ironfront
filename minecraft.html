@@ -5970,7 +5970,7 @@ function rayBox(ox,oy,oz,dx,dy,dz,x0,y0,z0,x1,y1,z1){let tmin=-1e9,tmax=1e9,face
 function raycastEntities(ox,oy,oz,dx,dy,dz,maxDist){let best=null;for(const e of entities){if(!(e instanceof Mob||e.hittable)||e.dead||e.dying||e===player.riding)continue;const w=e.w/2;const h=e.def&&e.def.ship?shipRayHit(e,ox,oy,oz,dx,dy,dz):rayBox(ox,oy,oz,dx,dy,dz,e.x-w,e.y,e.z-w,e.x+w,e.y+e.h,e.z+w);if(h&&h.t<=maxDist&&(!best||h.t<best.t))best={t:h.t,e}}return best}
 function eyeDir(){const cp=Math.cos(player.pitch);return [-Math.sin(player.yaw)*cp,Math.sin(player.pitch),-Math.cos(player.yaw)*cp]}
 /* ---- update ---- */
-function updatePlayer(dt){
+function updatePlayer(dt){if(player&&player.lungeCd>0)player.lungeCd-=dt; /* spearLungeV1 */
   const p=player;if(p.dead)return;
   if(p.invT>0)p.invT-=dt;if(p.hurtT>0)p.hurtT-=dt;if(p.atkCd>0)p.atkCd-=dt;if(p.breakCooldown>0)p.breakCooldown-=dt;if(p.swing<1)p.swing=Math.min(1,p.swing+dt*3.2);
   const creative=p.mode==='creative';
@@ -6426,7 +6426,19 @@ class NukeMissile extends Entity{constructor(x,y,z,tx,tz,remote){super(x,y,z);th
       EB.box(tf,-0.24,-0.24,1.0,0.24,0.24,1.35,T,RD,l,true);EB.box(tf,-0.16,-0.16,1.35,0.16,0.16,1.65,T,RD,l,true);EB.box(tf,-0.07,-0.07,1.65,0.07,0.07,1.9,T,RD,l,true);EB.box(tf,-0.24,-0.24,-1.5,0.24,0.24,-1.3,T,DK,l,true)}
     EB.box(tfs[0],-0.8,-0.03,-1.5,0.8,0.03,-0.8,T,RD,l,true);EB.box(tfs[0],-0.03,-0.8,-1.5,0.03,0.8,-0.8,T,RD,l,true);
     const fl=0.7+Math.random()*0.5;EB.box(tfs[0],-0.16,-0.16,-1.5-1.1*fl,0.16,0.16,-1.5,T,[1,0.7,0.2],[1,1],true);EB.box(tfs[1],-0.16,-0.16,-1.5-0.8*fl,0.16,0.16,-1.5,T,[1,0.95,0.7],[1,1],true)}}
-function attack(){const p=player;if(p.dead||game.gui||game.paused||p.koT>0)return;p.swing=0;if(typeof ctfAttackHook==='function'&&ctfAttackHook())return;if(typeof siegeAttackHook==='function'&&siegeAttackHook())return;if(typeof howAttackHook==='function'&&howAttackHook())return;if(typeof subAttackHook==='function'&&subAttackHook())return;if(typeof warAttackHook==='function'&&warAttackHook())return;if(typeof flakAttackHook==='function'&&flakAttackHook())return;if(typeof a10AttackHook==='function'&&a10AttackHook())return;if(typeof mortarAttackHook==='function'&&mortarAttackHook())return;if(typeof tankAttackHook==='function'&&tankAttackHook())return;if(typeof siloAttack==='function'&&siloAttack())return;if(typeof nukeTimerHook==='function'&&nukeTimerHook())return;
+/* spearLungeV1: Lunge enchantment (spears only, Lunge I-V). Jabbing (left click) with a Lunge spear dashes you
+   forward along your look direction, farther at higher levels, with a small hop so you clear flat ground. ~0.7 s cooldown. */
+const LUNGE_CD=0.7;
+function spearLunge(){const p=player;if(!p||p.riding)return;const st=heldStack();const it=st?ITEMS[st.id]:null;if(!it||it.tool!=='spear')return;
+  const lvl=Math.min(5,enchLevel(st,'lunge'));if(!lvl)return;if(p.lungeCd>0)return;
+  if(!p.targetEntity&&p.target&&p.target.block)return; // mining a block with the spear is not a jab
+  p.lungeCd=LUNGE_CD;const d=eyeDir();const hl=Math.hypot(d[0],d[2]);
+  const fx=hl>0.05?d[0]/hl:-Math.sin(p.yaw),fz=hl>0.05?d[2]/hl:-Math.cos(p.yaw);
+  const boost=5+lvl*4.5; // Lunge I: 9.5 ... Lunge V: 27.5 blocks/s
+  p.vx=fx*boost;p.vz=fz*boost;p.vy=Math.max(p.vy,4.2+lvl*0.8+(d[1]>0?d[1]*(1.5+lvl*0.6):0));p.onGround=false;p.fallDist=0;
+  playSound('bow',0.7,1.3+lvl*0.08);for(let i=1;i<=3+lvl;i++)spawnParticles('crit',p.x+fx*(0.6+i*0.45),p.y+0.55+(i%2)*0.3,p.z+fz*(0.6+i*0.45),2); // whoosh trail just ahead, in view
+  if(p.mode!=='creative'&&it.dur)damageItem(st,1)}
+function attack(){const p=player;if(p.dead||game.gui||game.paused||p.koT>0)return;p.swing=0;if(typeof spearLunge==='function')spearLunge(); /* spearLungeV1 */if(typeof ctfAttackHook==='function'&&ctfAttackHook())return;if(typeof siegeAttackHook==='function'&&siegeAttackHook())return;if(typeof howAttackHook==='function'&&howAttackHook())return;if(typeof subAttackHook==='function'&&subAttackHook())return;if(typeof warAttackHook==='function'&&warAttackHook())return;if(typeof flakAttackHook==='function'&&flakAttackHook())return;if(typeof a10AttackHook==='function'&&a10AttackHook())return;if(typeof mortarAttackHook==='function'&&mortarAttackHook())return;if(typeof tankAttackHook==='function'&&tankAttackHook())return;if(typeof siloAttack==='function'&&siloAttack())return;if(typeof nukeTimerHook==='function'&&nukeTimerHook())return;
   const e=p.targetEntity;if(!e)return;const st=heldStack();const it=st?ITEMS[st.id]:null;let dmg=(it&&it.dmg?it.dmg:1)+(p.effects.strength>0?3*effLvl('strength'):0);if(game.hero)dmg=heroMeleeDmg(dmg);if(p.morph)dmg=morphMeleeDmg(dmg,it);const spd=it&&it.atkSpd?it.atkSpd:4;
   const t=Math.min(1,(game.time-p.lastAtk)*spd);p.lastAtk=game.time;dmg*=0.2+0.8*t*t;let crit=false;if(it&&it.mhKnife)dmg=mhKnifeDmg(e,dmg); // manhuntCampaignV1: knife backstab
   
@@ -8836,6 +8848,7 @@ const ENCH={
   quick_charge:{n:'Quick Charge',max:3,w:2,min:l=>12+(l-1)*8,on:['bow']},
   luck_of_the_sea:{n:'Luck of the Sea',max:3,w:2,min:l=>15+(l-1)*9,on:['rod']},
   lure:{n:'Lure',max:3,w:2,min:l=>15+(l-1)*9,on:['rod']},
+  lunge:{n:'Lunge',max:5,w:2,min:l=>5+(l-1)*7,on:['spear']}, // spearLungeV1: spear-only dash on a jab, Lunge I-V
 };
 const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X'];
 const ENCH_PUB_MAX=10; // public worlds: same idea as the 20 HP morph cap — Density V and Sharpness 10 are allowed, absurd levels are not
@@ -8886,7 +8899,7 @@ function anvilResult(a,b){if(!a||!b)return null;const ita=ITEMS[a.id];let out=nu
   out={id:a.id,count:1,dur:a.dur||0,ench:Object.assign({},a.ench||{})};
   if(!book&&ita.dur){const max=ita.dur;const left=max-(b.dur||0);const nd=Math.max(0,(a.dur||0)-left-floor(max*0.12));if(nd<(a.dur||0)){out.dur=nd;cost+=2}}
   let changed=false;for(const k in (b.ench||{})){if(!ENCH[k]){cost+=1;continue}
-    const la=out.ench[k]||0,lb=b.ench[k];const raw=la===lb?la+1:Math.max(la,lb);const nl=capEnchLevel(k,raw);if(nl!==la){out.ench[k]=nl;changed=true}const mult=(ENCH[k].w>=10?1:ENCH[k].w>=5?2:ENCH[k].w>=2?4:8)*(book?0.5:1);cost+=Math.max(1,Math.ceil(nl*mult))}
+    const la=out.ench[k]||0,lb=b.ench[k];const raw=la===lb?la+1:Math.max(la,lb);let nl=capEnchLevel(k,raw);if(k==='lunge')nl=Math.min(nl,ENCH.lunge.max);if(nl!==la) /* spearLungeV1 */{out.ench[k]=nl;changed=true}const mult=(ENCH[k].w>=10?1:ENCH[k].w>=5?2:ENCH[k].w>=2?4:8)*(book?0.5:1);cost+=Math.max(1,Math.ceil(nl*mult))}
   if(!changed&&out.dur===(a.dur||0))return null;if(!Object.keys(out.ench).length)delete out.ench;out.work=Math.max(a.work||0,b.work||0)*2+1;return {out,cost:Math.max(1,cost)}}
 function updateAnvil(){const r=anvilResult(anvilSlots[0],anvilSlots[1]);const p=player;const hint=$('anvilHint');
   if(!r){anvilSlots[2]=null;anvilCost=0;hint.textContent='Combine an item with an enchanted book, or two of the same item, to merge enchantments and repair.';hint.style.color='';return}
@@ -14241,6 +14254,14 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'give':{if(args.length>=2&&/^(@[aprse]|me|self|you|play\w*|steve|alex)$/i.test(args[0]))args.shift();if(!args.length){say('Usage: /give [player] <item> [count] [enchant:lvl ...]   e.g. /give player anvil, /give @p netherite 5');return}const isEnch=a=>/[:=]/.test(a)||!!Object.keys(ENCH).find(k=>k===a.toLowerCase()||(a.length>=4&&k.startsWith(a.toLowerCase())));const nm=[args[0]||''];let i=1;while(i<args.length&&!/^\d+$/.test(args[i])&&!isEnch(args[i])){nm.push(args[i]);i++}
       const id=findItemId(nm.join('_'));if(id===null){say('Unknown item: '+nm.join(' '));return}
       const cnt=args.slice(i).find(a=>/^\d+$/.test(a));const ench=parseEnch(args.slice(i).filter(isEnch));giveItems(id,cnt?clamp(+cnt,1,2304):1,ench);say('Gave '+(cnt||1)+' x '+ITEMS[id].label+(ench?' ('+Object.keys(ench).map(k=>enchName(k,ench[k])).join(', ')+')':''));return}
+    case 'enchant':case 'ench':{ /* spearLungeV1 */ const st=heldStack();if(!st){say('Hold the item you want to enchant first.');return}
+      const nm=(args[0]||'').toLowerCase().replace(/ /g,'_');if(!nm){say('Usage: /enchant <enchantment> [level]   e.g. /enchant lunge 5 (enchants the item you are holding)');return}
+      let key=ENCH[nm]?nm:Object.keys(ENCH).find(k=>k.startsWith(nm)||ENCH[k].n.toLowerCase().replace(/ /g,'_')===nm);if(!key&&nm.length>=4)key=Object.keys(ENCH).find(k=>k.startsWith(nm.slice(0,4)));
+      if(!key){say('Unknown enchantment: '+args[0]);return}
+      let lv=args[1]!==undefined?parseInt(args[1],10):1;if(!(lv>=1))lv=1;const mx=ENCH[key].max;
+      if(lv>mx){say(ENCH[key].n+' only goes up to '+romanNum(mx)+', so it was set to '+romanNum(mx)+'.');lv=mx}
+      if(key==='lunge'&&!(ITEMS[st.id]&&ITEMS[st.id].tool==='spear')&&st.id!==378&&st.id!==379){say('Lunge only goes on spears. Hold a spear and try again.');return}
+      if(!st.ench)st.ench={};st.ench[key]=lv;if(st.id===378)st.id=379;updateHotbar();if(game.gui)renderAllSlots();playSound('enchant');say('Enchanted '+stackName(st)+' with '+enchName(key,lv));return}
     case 'kit':case 'kits':{const kn=(args[0]||'').toLowerCase().replace(/s$/,'');const key=KITS[kn]?kn:Object.keys(KITS).find(k=>k.startsWith(kn)&&kn.length>=2);const k=key&&KITS[key];if(k)args[0]=key;if(!k){say('Kits: '+Object.keys(KITS).map(k=>k+' ('+KITS[k].label+')').join(' | '));return}for(const [id,n] of k.items)giveItems(id,n);say('Kit '+args[0]+': '+k.label);return}
     case 'build':case 'place':case 'structure':{if((args[0]||'').toLowerCase().startsWith('ench')){if(buildEnchantingRoom()){giveItems(264,100);giveItems(378,8);say('Plus 100 lapis and 8 books in your inventory')}}else if(!spawnStructureAt(args.join('_'),say))say('Usage: /build <structure>: '+Object.keys(SPAWN_STRUCT).map(k=>k.replace(/_/g,' ')).join(', ')+', or /build enchanting. It appears where you are looking.');return}
     case 'tp':{if(mhTpCmd(args,say))return; /* manhuntCampaignV1: /tp storage facility */ if(args.length&&!(args.length===1&&(args[0]==='spawn'||args[0]==='home'))&&!/^[-~\d.]/.test(args[0])){if(!tpNamed(args.join('_'),say))say('Unknown place. You can /tp to any block (diamonds, chest, lava...), any mob (hisser, villager, dragon...), any biome (desert, jungle...), any structure (village, stronghold, end portal, mineshaft, mansion, temple, igloo, hut, cabin, portal, monument, shipwreck, jungle temple, dungeon, outpost, fortress, end city, trial chamber, ancient city) or nether / the end / overworld');return}
