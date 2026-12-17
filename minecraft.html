@@ -6933,7 +6933,7 @@ Object.assign(World.prototype,{
     // ruins, igloos, portals, mansions, monuments, shipwrecks, huts, outposts, strongholds, trial
     // chambers, ancient cities and volcano shrines are not placed, so skipping them cannot throw.
     if((r=this.regionOrigin(cx,cz,9,106))&&r()<0.55)this.placeMineshaft(wx+8,wz+8,r);
-    if((r=this.regionOrigin(cx,cz,16,211))&&this.citadelSite(wx+8,wz+8,r))this.placeIronCitadel(wx+8,wz+8,r);
+    this.citadelFillChunk(cx,cz);
     if(typeof lifePlace==='function'&&lifePlace()==='alaska'){const cs=this.cabinSpot();if(cs&&(cs.x>>4)===cx&&(cs.z>>4)===cz)this.placeCabin(cs.x,cs.z,mulberry32(hashInt(cs.x,cs.z,119,this.seed)))}
   },
   placeNetherStructures(c,rng){void c;void rng},
@@ -12425,7 +12425,7 @@ const TP_STRUCT={
   village:{size:20,salt:101,ok:m=>[BI.plains,BI.forest,BI.taiga,BI.snowy_taiga,BI.desert].includes(m.biome)&&m.height>SEA+2},
   temple:{size:18,salt:102,ok:m=>m.biome===BI.desert,alias:['desert_temple','pyramid']},
   ancient_ruins:{size:12,salt:173,lava:true,locate:(cx,cz)=>!!ancientRuinsRegion(world,cx,cz),alias:['ruins','ancient_ruin','ancientruins','netherite_portal','ancient_portal'],note:'The unlightable netherite portal stands in the middle of the ruins'}, // ancientRuinsV1
-  iron_citadel:{size:16,salt:211,locate:(cx,cz,r)=>world.citadelSite(cx*16+8,cz*16+8,r),alias:['citadel','ironcitadel','iron_fort','maginot','maginotline'],note:'The Iron Citadel. The vault is under the main fort, on bedrock.'},
+  iron_citadel:{size:16,salt:211,near:(px,pz,maxR)=>citadelNear(px,pz,maxR),alias:['citadel','ironcitadel','iron_fort','maginot','maginotline'],note:'The Iron Citadel. The vault is under the main fort, on bedrock. The bunker line runs more than a thousand blocks.'},
   volcano_shrine:{size:10,salt:141,lava:true,ok:()=>true,alias:['volcanoshrine','lava_shrine','fire_shrine','shrine','volcano_temple','lava_temple'],note:'Magma brutes and ember imps guard the altar; chests hold magma shards and, rarely, an Obsidian Gem'},
   igloo:{size:14,salt:103,ok:m=>m.biome===BI.snowy_taiga},
   cabin:{size:20,salt:119,ok:m=>(m.biome===BI.snowy_taiga||m.biome===BI.taiga)&&m.height>SEA+2&&m.height<100,spot:()=>world.cabinSpot(),alias:['spruce_cabin','abandoned_cabin','log_cabin'],note:'The world has one abandoned spruce cabin; the door faces south'},
@@ -12455,7 +12455,7 @@ const TP_NETHER_RE=/^(nether|soul_|glowstone|quartz|ancient_debris|debris|magma|
 const TP_LAVA_RE=/^(scorch_ore|basalt_rock|magma_glow|scorched_earth|ash_block|ember_sprout|charred_log|volcanic_glass|cinder_bush|pumice|lava_portal|black_sand|shrine_|obsidian_gem|magma_shard|ember_imp|cinder_hound|magma_brute)/;
 const TP_END_RE=/^(end_stone|end_rod|purpur|chorus|shulker|dragon|ender_dragon|end_city|crystal|end_gateway|end_ship)/;
 function tpStructDef(name){if(TP_STRUCT[name])return TP_STRUCT[name];for(const k in TP_STRUCT){const d=TP_STRUCT[k];if((d.alias||[]).includes(name)||k.startsWith(name))return d}return null}
-function findStructureNear(def,px,pz,maxR,skip){if(def.spot){const s=def.spot();if(!s)return null;return {x:s.x,z:s.z,d:Math.hypot(s.x-px,s.z-pz),r:mulberry32(hashInt(s.x,s.z,def.salt||0,world.seed))}}const pcx=floor(px)>>4,pcz=floor(pz)>>4;
+function findStructureNear(def,px,pz,maxR,skip){if(def.spot){const s=def.spot();if(!s)return null;return {x:s.x,z:s.z,d:Math.hypot(s.x-px,s.z-pz),r:mulberry32(hashInt(s.x,s.z,def.salt||0,world.seed))}}if(def.near)return def.near(px,pz,maxR);const pcx=floor(px)>>4,pcz=floor(pz)>>4;
   for(let R=0;R<=maxR;R++){let best=null;
     for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++){if(Math.max(abs(dx),abs(dz))!==R)continue;const cx=pcx+dx,cz=pcz+dz;if(skip&&skip.has(cx+','+cz))continue;const r=world.regionOrigin(cx,cz,def.size,def.salt);if(!r)continue;
       const x=cx*16+8,z=cz*16+8;if(def.locate){if(!def.locate(cx,cz,r))continue}else{const mid=(def.nether||def.end||def.lava)?null:world.columnInfo(x,z);if(!def.ok(mid,r))continue}
@@ -14419,15 +14419,27 @@ function lavaBossRender(m,part,swing,W,N){const crust=[0.50,0.31,0.23],dark=[0.3
 function magmaCubeRender(m,part,W,N){const sq=m.onGround?1:1.15;part([-6,0,-6,6,12*sq,6],0,0,0,0,0,0,N,[0.42,0.22,0.14]);part([-6.2,4,-6.2,6.2,6,6.2],0,0,0,0,0,0,W,[2.2,0.9,0.15]);
   part([-4,7,-6.3,-1.5,9,-6.1],0,0,0,0,0,0,W,[2.4,1.9,0.5]);part([1.5,7,-6.3,4,9,-6.1],0,0,0,0,0,0,W,[2.4,1.9,0.5])}
 /* ---- Iron Citadel: an original ruined steel fortress, not a copy of any other game's dungeon ---- */
-// Biggest structure in the game. A stronghold's pieces must stay inside a 145×145 square (SH_R=72) and a trial chamber inside 129×129 (TC_R=64).
-// The citadel's works run 241 blocks east-west and 187 blocks north-south. The fort itself is 89×89, and the tallest tower is 72 blocks, above the 60-block life-mode watchtower.
-const CITADEL_HALF=44,CITADEL_LINE=120,CITADEL_TOWER=72,CITADEL_NORTH=78,CITADEL_SOUTH=108,CITADEL_STEEL=25,CITADEL_STONE=116,CITADEL_BRICK=117,CITADEL_BARS=170;
-function citadelWall(world,x,y,z,tall,rng){
+// Biggest structure in the game, by a wide margin. A stronghold's pieces must stay inside a 145×145 square (21,025 blocks).
+// The citadel's works are 1,601 by 187 (299,387 blocks), about fourteen times that. The fort is 89×89 and the tallest tower is 72 blocks.
+// The line is written with whichever chunk is loading, so walking it never builds more than one chunk. Turrets tick only while you are close.
+const CITADEL_HALF=44,CITADEL_LINE=800,CITADEL_TOWER=72,CITADEL_NORTH=78,CITADEL_SOUTH=108,CITADEL_REGION=128,CITADEL_STEEL=25,CITADEL_STONE=116,CITADEL_BRICK=117,CITADEL_BARS=170;
+function citadelWall(world,x,y,z,tall){
   for(let i=0;i<tall;i++){
-    if(rng()<0.18) continue; // a brick fell out of the old wall
+    if((hashInt(x,y+i,z,3)%100)<18) continue; // a brick fell out of the old wall
     world.setGen(x,y+i,z,i%4===0?CITADEL_STEEL:CITADEL_STONE,0,false);
   }
 }
+function citadelOverlap(a0,a1,b0,b1){const lo=Math.max(a0,b0),hi=Math.min(a1,b1);return lo<=hi?[lo,hi]:null}
+function citadelSpot(world,rx,rz){
+  if(!world._citadelSpot)world._citadelSpot=new Map();const key=rx+','+rz;if(world._citadelSpot.has(key))return world._citadelSpot.get(key);
+  const baseX=(rx*CITADEL_REGION+(CITADEL_REGION>>1))*16+8,baseZ=(rz*CITADEL_REGION+(CITADEL_REGION>>1))*16+8;
+  const r=mulberry32(hashInt(rx,rz,211,world.seed));let spot=null;
+  for(let t=0;t<6&&!spot;t++){const x=baseX+floor((r()-0.5)*240),z=baseZ+floor((r()-0.5)*240);if(world.citadelSite(x,z,r))spot={x,z,y:world.columnInfo(x,z).height,rng:mulberry32(hashInt(x,z,211,world.seed))}}
+  world._citadelSpot.set(key,spot);return spot}
+function citadelNear(px,pz,maxR){
+  const B=CITADEL_REGION*16,rad=Math.max((maxR||48)*16,B*2),rx0=Math.floor((px-rad)/B)-1,rx1=Math.floor((px+rad)/B)+1,rz0=Math.floor((pz-rad)/B)-1,rz1=Math.floor((pz+rad)/B)+1;let best=null;
+  for(let rx=rx0;rx<=rx1;rx++)for(let rz=rz0;rz<=rz1;rz++){const s=citadelSpot(world,rx,rz);if(!s)continue;const d=Math.hypot(s.x-px,s.z-pz);if(d>rad)continue;if(!best||d<best.d)best={x:s.x,z:s.z,d,r:s.rng,y:s.y}}
+  return best}
 World.prototype.citadelSite=function(x,z,rng){
   if(this.nether||this.end||this.lava||this.modDim)return false;
   if(Math.hypot(x,z)<260)return false;
@@ -14441,113 +14453,104 @@ World.prototype.citadelSite=function(x,z,rng){
   }
   return Math.max.apply(null,hs)-Math.min.apply(null,hs)<=8;
 };
+World.prototype.citadelPlansFor=function(cx,cz){
+  const plans=[],B=CITADEL_REGION*16,reach=CITADEL_LINE+140,x0=cx*16,z0=cz*16;
+  const rx0=Math.floor((x0-reach)/B)-1,rx1=Math.floor((x0+15+reach)/B)+1,rz0=Math.floor((z0-reach)/B)-1,rz1=Math.floor((z0+15+reach)/B)+1;
+  for(let rx=rx0;rx<=rx1;rx++)for(let rz=rz0;rz<=rz1;rz++){const s=citadelSpot(this,rx,rz);if(!s)continue;
+    if(s.x+CITADEL_LINE<x0||s.x-CITADEL_LINE>x0+15||s.z+CITADEL_SOUTH<z0||s.z-CITADEL_NORTH>z0+15)continue;plans.push(s)}
+  if(this.citadels)for(const s of this.citadels){if(s.x+CITADEL_LINE<x0||s.x-CITADEL_LINE>x0+15||s.z+CITADEL_SOUTH<z0||s.z-CITADEL_NORTH>z0+15)continue;if(!plans.some(p=>p.x===s.x&&p.z===s.z))plans.push(s)}
+  return plans};
+World.prototype.citadelMark=function(plan){
+  if(!this._citadelClear)this._citadelClear=new Set();const ck=plan.x+','+plan.z;if(this._citadelClear.has(ck))return;
+  this._citadelClear.add(ck);(this.keepClear||(this.keepClear=[])).push([plan.x-CITADEL_LINE,plan.z-CITADEL_NORTH,plan.x+CITADEL_LINE,plan.z+CITADEL_SOUTH,plan.y+1])};
+World.prototype.citadelSpawn=function(mobs){if(!mobs||typeof Mob==='undefined')return;
+  for(const m of mobs){if(entities.some(e=>e.citadel&&e.type===m.type&&Math.abs(e.x-m.x)<1.2&&Math.abs(e.z-m.z)<1.2))continue;const e=new Mob(m.type,m.x,m.y,m.z);e.citadel=true;e.rise=0;if(m.fz)e.fz=m.fz;entities.push(e)}};
+World.prototype.citadelFillChunk=function(cx,cz){
+  const plans=this.citadelPlansFor(cx,cz);if(!plans.length)return;const box=[cx*16,cx*16+15,cz*16,cz*16+15],mobs=[];
+  for(const plan of plans){this.citadelMark(plan);this.citadelWrite(plan,box,mobs)}
+  this.citadelSpawn(mobs)};
 World.prototype.placeIronCitadel=function(x,z,rng,yAt){
-  const key='ic:'+(x>>4)+','+(z>>4);const spawnMobs=typeof Mob!=='undefined'&&(!this.populated.has(key)||this.forceMobs);this.populated.add(key);
-  const ownBatch=!this.liveBatch;if(ownBatch)this.batchBegin(false);
-  const y=yAt!==undefined?yAt:this.surfaceY(x,z);const H=CITADEL_HALF;
-  (this.keepClear||(this.keepClear=[])).push([x-CITADEL_LINE,z-CITADEL_NORTH,x+CITADEL_LINE,z+CITADEL_SOUTH,y+1]);
-  for(let dx=-H;dx<=H;dx++)for(let dz=-H;dz<=H;dz++){
-    const g=this.surfaceY(x+dx,z+dz);
-    for(let yy=Math.min(g,y-1);yy<=y;yy++)this.setGen(x+dx,yy,z+dz,CITADEL_STONE,0,false);
-    for(let yy=y+1;yy<=y+8;yy++)this.setGen(x+dx,yy,z+dz,0,0,false);
+  const y=yAt!==undefined?yAt:this.surfaceY(x,z);
+  const plan={x,z,y,rng:rng||mulberry32(hashInt(x,z,211,this.seed||1))};
+  const list=this.citadels||(this.citadels=[]);if(!list.some(p=>p.x===x&&p.z===z))list.push(plan);
+  this.citadelMark(plan);
+  const ownBatch=!this.liveBatch;if(ownBatch)this.batchBegin(false);const mobs=[];let n=0;
+  const cx0=(x-CITADEL_LINE)>>4,cx1=(x+CITADEL_LINE)>>4,cz0=(z-CITADEL_NORTH)>>4,cz1=(z+CITADEL_SOUTH)>>4;
+  for(let cx=cx0;cx<=cx1;cx++)for(let cz=cz0;cz<=cz1;cz++){const c=this.getChunk(cx,cz);if(!c||!c.generated)continue;this.citadelWrite(plan,[cx*16,cx*16+15,cz*16,cz*16+15],mobs);n++}
+  const room=Math.max(24,Math.min(CITADEL_TOWER,(CH-6)-(y+1)));
+  this.lastBuildInfo={fort:CITADEL_HALF*2+1,h:room,w:CITADEL_LINE*2+1,l:CITADEL_NORTH+CITADEL_SOUTH+1,shaft:Math.max(1,y-1),chunks:n};
+  if(ownBatch)this.batchEnd();this.citadelSpawn(mobs)};
+World.prototype.citadelWrite=function(plan,box,mobs){
+  const x=plan.x,z=plan.z,y=plan.y,H=CITADEL_HALF,S=CITADEL_STEEL,K=CITADEL_BRICK;
+  const put=(a,b,c,id,meta)=>{if(a<box[0]||a>box[1]||c<box[2]||c>box[3])return;this.setGen(a,b,c,id,meta||0,false)};
+  const add=(type,px,py,pz,fz)=>{if(px<box[0]||px>=box[1]+1||pz<box[2]||pz>=box[3]+1)return;mobs.push({type,x:px,y:py,z:pz,fz})};
+  const fx=citadelOverlap(x-H,x+H,box[0],box[1]),fz=citadelOverlap(z-H,z+H,box[2],box[3]);
+  if(fx&&fz){
+    for(let wx=fx[0];wx<=fx[1];wx++)for(let wz=fz[0];wz<=fz[1];wz++){
+      const g=this.surfaceY(wx,wz);for(let yy=Math.min(g,y-1);yy<=y;yy++)put(wx,yy,wz,CITADEL_STONE);for(let yy=y+1;yy<=y+8;yy++)put(wx,yy,wz,0);
+      const rx=wx-x,rz=wz-z;if((Math.abs(rx)===H||Math.abs(rz)===H)&&!(rz===H&&Math.abs(rx)<3))citadelWall(this,wx,y+1,wz,14+((hashInt(wx,wz,y,4)%100)<25?6:0))}
+    const room=Math.max(24,Math.min(CITADEL_TOWER,(CH-6)-(y+1)));
+    const towers=[[-38,-38,room],[-38,38,Math.min(56,room)],[38,-38,Math.min(64,room)],[38,38,Math.min(48,room)]];
+    for(const [tx,tz,th] of towers){if(!citadelOverlap(x+tx-3,x+tx+3,box[0],box[1])||!citadelOverlap(z+tz-3,z+tz+3,box[2],box[3]))continue;
+      for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){const rim=Math.abs(dx)===3||Math.abs(dz)===3;
+        for(let i=0;i<th;i++){if(rim&&i>6&&(hashInt(x+tx+dx,y+1+i,z+tz+dz,5)%100)<8)continue;put(x+tx+dx,y+1+i,z+tz+dz,rim?(i%5===0?S:K):0)}
+        if(!rim)put(x+tx+dx,y+th-1,z+tz+dz,CITADEL_STONE)}
+      put(x+tx,y+th,z+tz,S)}
+    if(citadelOverlap(x-18,x+18,box[0],box[1])&&citadelOverlap(z-32,z-12,box[2],box[3])){
+      for(let dx=-18;dx<=18;dx++)for(let dz=-32;dz<=-12;dz++){const wall=Math.abs(dx)===18||dz===-32||dz===-12;
+        for(let i=0;i<22;i++){if(wall){if(dz===-12&&Math.abs(dx)<2&&i<4)continue;if(i>12&&(hashInt(x+dx,y+1+i,z+dz,6)%100)<10)continue;put(x+dx,y+1+i,z+dz,i%6===0?S:K)}else if(i===10)put(x+dx,y+1+i,z+dz,CITADEL_STONE)}}}
+    for(let i=0;i<8;i++)put(x-8+i,y+1+i,z-14,59,i%4);
+    for(const [lx,lz] of [[-14,-20],[12,12],[-12,8]])put(x+lx,y+2,z+lz,32);
+    for(let dx=-4;dx<=4;dx++)for(let dz=-2;dz<=3;dz++)if((hashInt(x+8+dx,y+1,z+10+dz,7)%100)>15)put(x+8+dx,y+1,z+10+dz,S);
+    for(let dx=-3;dx<=3;dx++)for(let dz=-1;dz<=2;dz++)if((hashInt(x+8+dx,y+2,z+10+dz,8)%100)>25)put(x+8+dx,y+2,z+10+dz,K);
+    put(x+8,y+3,z+12,S);put(x+11,y+3,z+13,CITADEL_BARS);
+    for(const [px,pz] of [[0,H],[H,0],[-H,0]]){put(x+px,y+6,z+pz,S);put(x+px,y+7,z+pz,CITADEL_BARS)}
+    add('iron_sentry',x-38+0.5,y+room-1,z-38+0.5);add('iron_sentry',x+38+0.5,y+Math.min(48,room)-1,z+38+0.5);
+    for(const [px,pz] of [[-10,-22],[10,-22],[0,-24],[6,-16],[-6,-18],[2,-28]])add('iron_crawler',x+px+0.5,y+1.1,z+pz+0.5);
+    for(const [px,pz] of [[-16,12],[18,10],[0,22]])add('iron_drone',x+px+0.5,y+5,z+pz+0.5);
+    for(const dx of [-24,24,-10,10])add('mag_dome',x+dx+0.5,y+1.1,z+20.5);add('mag_cloche',x+0.5,y+23,z-22.5);
   }
-  for(let dx=-H;dx<=H;dx++)for(let dz=-H;dz<=H;dz++){
-    const edge=Math.abs(dx)===H||Math.abs(dz)===H;if(!edge)continue;
-    if(dz===H&&Math.abs(dx)<3)continue; // south gate
-    citadelWall(this,x+dx,y+1,z+dz,14+(rng()<0.25?6:0),rng);
-  }
-  const room=Math.max(24,Math.min(CITADEL_TOWER,(CH-6)-(y+1))); // stay under the build limit on a high peak
-  const towers=[[-38,-38,room],[-38,38,Math.min(56,room)],[38,-38,Math.min(64,room)],[38,38,Math.min(48,room)]];
-  for(const [tx,tz,th] of towers){
-    for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){
-      const rim=Math.abs(dx)===3||Math.abs(dz)===3;
-      for(let i=0;i<th;i++){if(rim&&rng()<0.08&&i>6)continue;this.setGen(x+tx+dx,y+1+i,z+tz+dz,rim?(i%5===0?CITADEL_STEEL:CITADEL_BRICK):0,0,false)}
-      if(!rim)this.setGen(x+tx+dx,y+th-1,z+tz+dz,CITADEL_STONE,0,false);
-    }
-    this.setGen(x+tx,y+th,z+tz,CITADEL_STEEL,0,false);
-  }
-  for(let dx=-18;dx<=18;dx++)for(let dz=-32;dz<=-12;dz++){
-    const wall=Math.abs(dx)===18||dz===-32||dz===-12;
-    for(let i=0;i<22;i++){if(wall){if(dz===-12&&Math.abs(dx)<2&&i<4)continue;if(rng()<0.1&&i>12)continue;this.setGen(x+dx,y+1+i,z+dz,i%6===0?CITADEL_STEEL:CITADEL_BRICK,0,false)}else if(i===10)this.setGen(x+dx,y+1+i,z+dz,CITADEL_STONE,0,false)}
-  }
-  for(let i=0;i<8;i++)this.setGen(x-8+i,y+1+i,z-14,59,i%4,false); // stairs up into the keep
-  for(const [lx,lz] of [[-14,-20],[12,12],[-12,8]])this.setGen(x+lx,y+2,z+lz,32,0,false);
-  this.citadelBunker(x,z,y,rng,spawnMobs);
-  // wrecked tank in the courtyard, with a few plates missing
-  for(let dx=-4;dx<=4;dx++)for(let dz=-2;dz<=3;dz++)if(rng()>0.15)this.setGen(x+8+dx,y+1,z+10+dz,CITADEL_STEEL,0,false);
-  for(let dx=-3;dx<=3;dx++)for(let dz=-1;dz<=2;dz++)if(rng()>0.25)this.setGen(x+8+dx,y+2,z+10+dz,CITADEL_BRICK,0,false);
-  this.setGen(x+8,y+3,z+12,CITADEL_STEEL,0,false);this.setGen(x+11,y+3,z+13,CITADEL_BARS,0,false);
-  for(const [px,pz] of [[0,H],[H,0],[-H,0]]){this.setGen(x+px,y+6,z+pz,CITADEL_STEEL,0,false);this.setGen(x+px,y+7,z+pz,CITADEL_BARS,0,false)}
-  this.magLine(x,z,y,rng,spawnMobs);
-  this.lastBuildInfo={fort:H*2+1,h:towers[0][2],w:CITADEL_LINE*2+1,l:CITADEL_NORTH+CITADEL_SOUTH+1,shaft:Math.max(1,y-1)};
-  if(ownBatch)this.batchEnd();
-  if(!spawnMobs)return;
-  const put=(type,px,py,pz)=>{const m=new Mob(type,px,py,pz);m.citadel=true;entities.push(m);return m};
-  put('iron_sentry',x-38+0.5,y+towers[0][2]-1,z-38+0.5);put('iron_sentry',x+38+0.5,y+towers[3][2]-1,z+38+0.5);
-  for(const [px,pz] of [[-10,-22],[10,-22],[0,-24],[6,-16],[-6,-18],[2,-28]])put('iron_crawler',x+px+0.5,y+1.1,z+pz+0.5);
-  for(const [px,pz] of [[-16,12],[18,10],[0,22]])put('iron_drone',x+px+0.5,y+5,z+pz+0.5);
-  for(const [t,px,py,pz,fz] of this.magSpawn||[]){const m=put(t,px,py,pz);m.rise=0;m.fz=fz||1}
-  this.magSpawn=null;
-};
-World.prototype.magCasemate=function(x,z,y){
-  const S=CITADEL_STEEL,K=CITADEL_BRICK,set=(a,b,c,id)=>this.setGen(a,b,c,id,0,false);
-  for(let dx=-3;dx<=3;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=0;dy<=4;dy++){
-    const wall=Math.abs(dx)===3||Math.abs(dz)===2||dy===0||dy===4;
-    const port=dz===2&&dy===2&&Math.abs(dx)===1;
-    const door=dz===-2&&dx===0&&(dy===1||dy===2);
-    set(x+dx,y+dy,z+dz,port||door?0:(wall?(dy===4||dy===0?S:K):0));
-  }
-  if(this.magSpawn){this.magSpawn.push(['mag_cloche',x+0.5,y+5,z+0.5,1],['mag_port',x-0.5,y+2.2,z+1.2,1],['mag_port',x+1.5,y+2.2,z+1.2,1])}
-};
-World.prototype.magLine=function(x,z,y,rng,spawnMobs){
-  const S=CITADEL_STEEL,K=CITADEL_BRICK,set=(a,b,c,id)=>this.setGen(a,b,c,id,0,false);
-  this.magSpawn=spawnMobs?(this.magSpawn||[]):null;const list=this.magSpawn;const L=CITADEL_LINE;
-  for(let dx=-L;dx<=L;dx++){
-    const h=this.columnInfo(x+dx,z+96).height;
-    for(let dz=86;dz<=88;dz++){set(x+dx,h,z+dz,0);set(x+dx,h-1,z+dz,K)} // anti-tank ditch, south of the fort
-    if((dx+L)%6===0){set(x+dx,h+1,z+96,S);set(x+dx+1,h+1,z+96,S);set(x+dx,h+2,z+96,S)} // steel tooth
-    if(dx%2===0)set(x+dx,h+1,z+CITADEL_SOUTH,CITADEL_BARS); // wire at the forward edge
-  }
-  for(let dx=-L;dx<=L;dx++){
-    const h=this.columnInfo(x+dx,z-74).height;
-    for(let dz=-CITADEL_NORTH;dz<=-CITADEL_NORTH+2;dz++){set(x+dx,h,z+dz,0);set(x+dx,h-1,z+dz,K)} // rear ditch, so the works are deep as well as long
-    if((dx+L)%8===0){set(x+dx,h+1,z-72,S);set(x+dx,h+2,z-72,S)}
-  }
-  for(let dx=-L+4;dx<=L-4;dx++){
-    if(Math.abs(dx)<6)continue; // the bedrock shaft owns the middle
-    const cart=dx===40||dx===41;
-    for(let dz=-1;dz<=1;dz++){
-      set(x+dx,y-7,z+dz,K);
-      set(x+dx,y-6,z+dz,dz===0?(cart?S:89):K);
-      set(x+dx,y-5,z+dz,dz===0?0:K);set(x+dx,y-4,z+dz,dz===0?0:K);
-      set(x+dx,y-3,z+dz,K);
-    }
-  }
-  set(x+40,y-5,z,39); // cargo on the ammo cart
-  for(const dx of [-108,-72,-36,36,72,108]){
-    const cz=62; // outside the south wall, which sits at z+CITADEL_HALF
-    const h=this.columnInfo(x+dx,z+cz).height;
-    this.magCasemate(x+dx,z+cz,h);
-    const top=Math.max(h,y-6),bot=Math.min(h-1,y-6);
-    for(let yy=bot;yy<=top;yy++){set(x+dx,yy,z+cz,0);set(x+dx,yy,z+cz-1,yy===bot?K:0);set(x+dx+1,yy,z+cz,38)}
-    for(let dz=1;dz<=cz;dz++){set(x+dx,y-7,z+dz,K);set(x+dx,y-6,z+dz,89);set(x+dx,y-5,z+dz,0);set(x+dx,y-4,z+dz,0);set(x+dx,y-3,z+dz,K)}
-    if(list)list.push(['mag_dome',x+dx+0.5,h+5.2,z+cz+0.5,1]);
-  }
-  for(let ay=y-6;ay<=y;ay++)set(x+16,ay,z-4,ay===y-6?K:38); // ladder from the tunnel into the main fort
-  if(list){
-    for(const dx of [-24,24,-10,10])list.push(['mag_dome',x+dx+0.5,y+1.1,z+20.5,1]);
-    for(const dx of [-120,-80,-40,40,80,120]){const h=this.columnInfo(x+dx,z+78).height;list.push(['mag_dome',x+dx+0.5,h+1.1,z+78.5,1])}
-    list.push(['mag_cloche',x+0.5,y+23,z-22.5,1]);
+  if(citadelOverlap(x-3,x+5,box[0],box[1])&&citadelOverlap(z-6,z+1,box[2],box[3]))this.citadelBunker(x,z,y,plan.rng,true,box,mobs);
+  const lx=citadelOverlap(x-CITADEL_LINE,x+CITADEL_LINE,box[0],box[1]);
+  if(lx){
+    const zLo=box[2],zHi=box[3],fwd=zLo<=z+CITADEL_SOUTH&&zHi>=z+86,rear=zLo<=z-72&&zHi>=z-CITADEL_NORTH;
+    if(fwd)for(let wx=lx[0];wx<=lx[1];wx++){const h=this.columnInfo(wx,z+96).height,rel=wx-x;
+      if(zLo<=z+88&&zHi>=z+86)for(let dz=86;dz<=88;dz++){put(wx,h,z+dz,0);put(wx,h-1,z+dz,K)}
+      if((rel+CITADEL_LINE)%6===0){put(wx,h+1,z+96,S);put(wx,h+2,z+96,S)}
+      if(rel>-CITADEL_LINE&&((rel-1+CITADEL_LINE)%6)===0)put(wx,h+1,z+96,S);
+      if((rel&1)===0)put(wx,h+1,z+CITADEL_SOUTH,CITADEL_BARS)}
+    if(rear)for(let wx=lx[0];wx<=lx[1];wx++){const h=this.columnInfo(wx,z-74).height,rel=wx-x;
+      for(let dz=-CITADEL_NORTH;dz<=-CITADEL_NORTH+2;dz++){put(wx,h,z+dz,0);put(wx,h-1,z+dz,K)}
+      if((rel+CITADEL_LINE)%8===0){put(wx,h+1,z-72,S);put(wx,h+2,z-72,S)}}
+    if(zLo<=z+1&&zHi>=z-1)for(let wx=lx[0];wx<=lx[1];wx++){const rel=wx-x;if(Math.abs(rel)<6||Math.abs(rel)>CITADEL_LINE-4)continue;const cart=rel===40||rel===41;
+      for(let dz=-1;dz<=1;dz++){put(wx,y-7,z+dz,K);put(wx,y-6,z+dz,dz===0?(cart?S:89):K);put(wx,y-5,z+dz,dz===0?0:K);put(wx,y-4,z+dz,dz===0?0:K);put(wx,y-3,z+dz,K)}}
+    for(let ay=y-6;ay<=y;ay++)put(x+16,ay,z-4,ay===y-6?K:38);
+    put(x+40,y-5,z,39);
+    for(let dx=-720;dx<=720;dx+=80){if(Math.abs(dx)<80)continue;const sx=x+dx,cz=z+62;
+      if(!citadelOverlap(sx-3,sx+3,box[0],box[1])||!citadelOverlap(z+1,cz+2,box[2],box[3]))continue;
+      const h=this.columnInfo(sx,cz).height;
+      if(citadelOverlap(sx-3,sx+3,box[0],box[1])&&citadelOverlap(cz-2,cz+2,box[2],box[3])){
+        for(let ddx=-3;ddx<=3;ddx++)for(let ddz=-2;ddz<=2;ddz++)for(let dy=0;dy<=4;dy++){
+          const wall=Math.abs(ddx)===3||Math.abs(ddz)===2||dy===0||dy===4,port=ddz===2&&dy===2&&Math.abs(ddx)===1,door=ddz===-2&&ddx===0&&(dy===1||dy===2);
+          put(sx+ddx,h+dy,cz+ddz,port||door?0:(wall?(dy===4||dy===0?S:K):0))}}
+      const top=Math.max(h,y-6),bot=Math.min(h-1,y-6);
+      for(let yy=bot;yy<=top;yy++){put(sx,yy,cz,0);put(sx,yy,cz-1,yy===bot?K:0);put(sx+1,yy,cz,38)}
+      const zs=Math.max(z+1,box[2]),ze=Math.min(z+62,box[3]);
+      for(let zz=zs;zz<=ze;zz++){put(sx,y-7,zz,K);put(sx,y-6,zz,89);put(sx,y-5,zz,0);put(sx,y-4,zz,0);put(sx,y-3,zz,K)}
+      add('mag_dome',sx+0.5,h+5.2,cz+0.5);add('mag_cloche',sx+0.5,h+5,cz+0.5);add('mag_port',sx-0.5,h+2.2,cz+1.2);add('mag_port',sx+1.5,h+2.2,cz+1.2)}
+    for(let dx=-640;dx<=640;dx+=160){const px=x+dx+0.5,pz=z+78.5;if(px<box[0]||px>=box[1]+1||pz<box[2]||pz>=box[3]+1)continue;const h=this.columnInfo(x+dx,z+78).height;add('mag_dome',px,h+1.1,pz)}
   }
 };
-World.prototype.citadelBunker=function(x,z,y,rng,spawnMobs){
-  const S=CITADEL_STEEL,K=CITADEL_BRICK,set=(a,b,c,id,m)=>this.setGen(a,b,c,id,m||0,false);
+World.prototype.citadelBunker=function(x,z,y,rng,spawnMobs,box,mobs){
+  if(box&&!(citadelOverlap(x-3,x+5,box[0],box[1])&&citadelOverlap(z-6,z+1,box[2],box[3])))return;
+  const S=CITADEL_STEEL,K=CITADEL_BRICK,set=(a,b,c,id,m)=>{if(box&&(a<box[0]||a>box[1]||c<box[2]||c>box[3]))return;this.setGen(a,b,c,id,m||0,false)};
+  const here=(px,pz)=>!box||(px>=box[0]&&px<box[1]+1&&pz>=box[2]&&pz<box[3]+1);
   const cells=[];
   for(let dx=-1;dx<=1;dx++)for(let dy=1;dy<=3;dy++){set(x+dx,y+dy,z,S,0);cells.push([x+dx,y+dy,z])} // closed steel blast door
   for(const dx of [-2,2])for(let dy=1;dy<=4;dy++)set(x+dx,y+dy,z,K);
   for(let dx=-1;dx<=1;dx++)set(x+dx,y+4,z,K);
   set(x+2,y+1,z+1,S);set(x+2,y+2,z+1,154,0); // lever, off, on its own post
-  (this.bunkers||(this.bunkers=[])).push({lx:x+2,ly:y+2,lz:z+1,cells});
+  if(!box||here(x+2,z+1)){const list=this.bunkers||(this.bunkers=[]);if(!list.some(b=>b.lx===x+2&&b.lz===z+1))list.push({lx:x+2,ly:y+2,lz:z+1,cells})}
   for(let yy=1;yy<y;yy++)for(let dx=-3;dx<=3;dx++)for(let dz=-6;dz<=-1;dz++){
     const wall=Math.abs(dx)===3||dz===-6;
     set(x+dx,yy,z+dz,yy===1||wall?(yy%6===0?S:K):0,0);
@@ -14567,7 +14570,7 @@ World.prototype.citadelBunker=function(x,z,y,rng,spawnMobs){
           set(x+dx,yy+dy,zz+dz,rim?K:0);
         }
         set(x+3,yy+1,zz,0);set(x+3,yy+2,zz,0);
-        if(spawnMobs){const m=new Mob(rooms===1?'iron_drone':'iron_crawler',x+4.5,yy+1.1,zz+0.5);m.citadel=true;entities.push(m);if(rooms!==1){const c=new Mob('iron_crawler',x+4.5,yy+1.1,zz-0.4);c.citadel=true;entities.push(c)}}
+        if(spawnMobs&&mobs&&here(x+4.5,zz+0.5)){mobs.push({type:rooms===1?'iron_drone':'iron_crawler',x:x+4.5,y:yy+1.1,z:zz+0.5});if(rooms!==1)mobs.push({type:'iron_crawler',x:x+4.5,y:yy+1.1,z:zz-0.4})}
         rooms++;
       }
       dir=-dir;
@@ -14577,8 +14580,8 @@ World.prototype.citadelBunker=function(x,z,y,rng,spawnMobs){
   for(let ay=2;ay<=y;ay++)set(x-2,ay,z-3,38,1); // ladder the whole shaft, placed last so landings cannot cover it
   for(let dx=-2;dx<=2;dx++)for(let dz=-5;dz<=-1;dz++)set(x+dx,1,z+dz,S);
   set(x-1,2,z-4,32,0);set(x+1,3,z-2,32,0);
-  this.setChest(x+2,2,z-2,2,'citadel',rng,7);
-  if(spawnMobs){const m=new Mob('iron_colossus',x-1.2,2,z-3.2);m.citadel=true;entities.push(m)}
+  if(!box||here(x+2,z-2))this.setChest(x+2,2,z-2,2,'citadel',rng,7);
+  if(spawnMobs&&mobs&&here(x-1.2,z-3.2))mobs.push({type:'iron_colossus',x:x-1.2,y:2,z:z-3.2});
 };
 function citadelHatchAt(x,y,z){const list=world&&world.bunkers;if(!list)return false;
   for(const b of list)for(const c of b.cells)if(c[0]===x&&c[1]===y&&c[2]===z)return world.getBlock(x,y,z)===CITADEL_STEEL;return false}
@@ -14606,7 +14609,8 @@ function citadelCharge(m,dt,need){
 function citadelRail(m,spd){const p=player,ex=m.x,ey=m.y+m.h*0.75,ez=m.z;const ax=p.x-ex,ay=(p.y+0.9)-ey,az=p.z-ez,n=Math.hypot(ax,ay,az)||1;
   const ar=new Arrow(ex,ey,ez,ax/n*spd,ay/n*spd,az/n*spd,'mob',CITADEL_HIT);ar.noGravity=true;ar.bullet=true;ar.big=true;ar.col=[0.35,1.1,1.6];ar.killName=m.type==='iron_colossus'?'the Iron Colossus':'an Iron Sentry';entities.push(ar);playSoundAt('bow',ex,ey,ez,0.85,0.38)}
 function citadelMobTick(m,dt){const p=player;if(m.hurtT>0)m.hurtT-=dt;if(m.invT>0)m.invT-=dt;if(m.atkCd>0)m.atkCd-=dt;
-  const dx=p.x-m.x,dz=p.z-m.z,dist=Math.hypot(dx,dz),dist3=Math.hypot(dx,p.y-m.y,dz);const calm=game.difficulty===0||p.dead;
+  const dx=p.x-m.x,dz=p.z-m.z,dist=Math.hypot(dx,dz);if(dist>42){m.vx=m.vz=0;m.wind=0;m.hum=false;if(m.def.turret&&m.rise)m.rise=Math.max(0,m.rise-dt*1.3);return}
+  const dist3=Math.hypot(dx,p.y-m.y,dz);const calm=game.difficulty===0||p.dead;
   if(m.def.turret){m.vx=m.vy=m.vz=0;if(dist>40)return;const kind=m.def.turret;const want=!calm&&m.hp>0&&dist<(kind==='dome'?26:18);
     if(kind==='port')m.rise=1;else m.rise=Math.max(0,Math.min(1,(m.rise||0)+(want?dt*0.9:-dt*1.3)));
     m.yaw=Math.atan2(-dx,-dz);if(calm||!(m.hp>0)){m.wind=0;m.hum=false;return}
