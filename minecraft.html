@@ -736,7 +736,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
     <span><b>E</b> Inventory</span><span><b>Q</b> Drop item</span>
     <span><b>Middle click</b> Pick block (Creative)</span><span><b>F3</b> Debug info</span>
     <span><b>Esc</b> Pause / close menu</span><span><b>Double Space</b> Fly (Creative)</span>
-    <span><b>/locate citadel</b> Points to the Iron Citadel, a rare ruined steel fortress. Off when No Cheating is on.</span><span><b>Bunker lever</b> On the courtyard floor. Right-click or Use opens the blast door. The stairs go down to bedrock.</span><span><b>Citadel mobs</b> A Sentry rail, a Drone zap, and the Colossus slam and cannon each glow for about a second, then drop a full health bar. Step aside. Crawlers only bite and slow you.</span>
+    <span><b>/locate maginot</b> Points to the Maginot Line. <b>/locate citadel</b> still works. Off when No Cheating is on.</span><span><b>Bunker lever</b> On the main fort floor. Right-click or Use opens the blast door. The stairs go down to bedrock.</span><span><b>Turrets</b> Domes rise and charge a shot you can dodge. Cloches and wall guns fire faster and weaker. Peaceful keeps them down.</span>
     <span><b>Shift+Click</b> Quick move items</span><span><b>Right click slot</b> Split stack</span>
   </div>
   <button class="btn" id="btnControlsBack" style="margin-top:14px">Done</button>
@@ -5477,7 +5477,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
       case 'grok':{grokRender(this,part,swing,W,N);break}
       case 'assassin':{mhAssassinRender(this,part,swing,W,N);break} case 'mh_sniper':{mhSniperRender(this,part,swing,W,N);break} case 'swat_officer':case 'swat_breacher':{mhSwatRender(this,part,swing,W,N);break} // manhuntModV1 manhuntCampaignV1
       case 'magma_king':{lavaBossRender(this,part,swing,W,N);break} case 'magma_cube':{magmaCubeRender(this,part,W,N);break} // lavaBossV1
-      case 'iron_sentry':case 'iron_crawler':case 'iron_drone':case 'iron_colossus':{citadelMobRender(this,part,swing,W);break}
+      case 'iron_sentry':case 'iron_crawler':case 'iron_drone':case 'iron_colossus':case 'mag_dome':case 'mag_cloche':case 'mag_port':{citadelMobRender(this,part,swing,W);break}
       case 'silverfish':{const c=[0.55,0.56,0.6];for(let i=0;i<5;i++){const w=[1.5,2,2,1.5,1][i],h=[2,3,3,2,1.5][i],z0=-6+i*2.6,sw=Math.sin(this.walkT*3+i*0.9)*(0.4+this.walkAmp*1.2);part([-w+sw,0,z0,w+sw,h,z0+2.6],0,0,0,0,0,0,i===0?N:N,c)}break}
       case 'spider':case 'cave_spider':case 'crystal_crawler':case 'obsidian_mite':{const c=this.type==='obsidian_mite'?[0.12,0.08,0.17]:this.type==='crystal_crawler'?[0.72,0.36,0.86]:this.type==='cave_spider'?[0.1,0.22,0.38]:[0.22,0.2,0.2];part([-3,5,-3,3,11,3],0,0,0,0,0,0,N,c);part([-5,4,3,5,12,15],0,0,0,0,0,0,N,c);part([-4,-4,-8,4,4,0],0,8,-3,hp,hy,0,face(this.type==='cave_spider'?TEX.cave_spider_face:TEX.spider_face),c);
         for(let i=0;i<4;i++){const z=-3+i*2.5;const sw=Math.sin(this.walkT*1.5+i)*this.walkAmp*0.5;const ang=(i-1.5)*0.35;
@@ -12425,7 +12425,7 @@ const TP_STRUCT={
   village:{size:20,salt:101,ok:m=>[BI.plains,BI.forest,BI.taiga,BI.snowy_taiga,BI.desert].includes(m.biome)&&m.height>SEA+2},
   temple:{size:18,salt:102,ok:m=>m.biome===BI.desert,alias:['desert_temple','pyramid']},
   ancient_ruins:{size:12,salt:173,lava:true,locate:(cx,cz)=>!!ancientRuinsRegion(world,cx,cz),alias:['ruins','ancient_ruin','ancientruins','netherite_portal','ancient_portal'],note:'The unlightable netherite portal stands in the middle of the ruins'}, // ancientRuinsV1
-  iron_citadel:{size:16,salt:211,locate:(cx,cz,r)=>world.citadelSite(cx*16+8,cz*16+8,r),alias:['citadel','ironcitadel','iron_fort'],note:'A ruined steel war fortress. The vault is under the keep.'},
+  iron_citadel:{size:16,salt:211,locate:(cx,cz,r)=>world.citadelSite(cx*16+8,cz*16+8,r),alias:['maginot','maginotline','citadel','ironcitadel','iron_fort'],note:'A Maginot ouvrage. The vault is under the main fort, on bedrock.'},
   volcano_shrine:{size:10,salt:141,lava:true,ok:()=>true,alias:['volcanoshrine','lava_shrine','fire_shrine','shrine','volcano_temple','lava_temple'],note:'Magma brutes and ember imps guard the altar; chests hold magma shards and, rarely, an Obsidian Gem'},
   igloo:{size:14,salt:103,ok:m=>m.biome===BI.snowy_taiga},
   cabin:{size:20,salt:119,ok:m=>(m.biome===BI.snowy_taiga||m.biome===BI.taiga)&&m.height>SEA+2&&m.height<100,spot:()=>world.cabinSpot(),alias:['spruce_cabin','abandoned_cabin','log_cabin'],note:'The world has one abandoned spruce cabin; the door faces south'},
@@ -14106,7 +14106,7 @@ const SPAWN_STRUCT={ // name -> [label, build(x,y,z,rng)] with (x,y,z) the aimed
   missile_base:['Missile Base',(x,y,z,r)=>buildMissileBase(x,y,z)],
   temple:['Desert Temple',(x,y,z,r)=>world.placeDesertTemple(x,z,r)],
   volcano_shrine:['Volcano Shrine',(x,y,z,r)=>world.placeVolcanoShrine(x,z,r,y)],
-  iron_citadel:['Iron Citadel',(x,y,z,r)=>world.placeIronCitadel(x,z,r,y)],
+  iron_citadel:['Maginot Line',(x,y,z,r)=>world.placeIronCitadel(x,z,r,y)],
   igloo:['Igloo',(x,y,z,r)=>world.placeIgloo(x,z,r)],
   cabin:['Abandoned Spruce Cabin',(x,y,z,r)=>world.placeCabin(x,z,r)],
   hut:['Swamp Hut',(x,y,z,r)=>world.placeSwampHut(x,z,r)],
@@ -14129,7 +14129,7 @@ const SPAWN_STRUCT={ // name -> [label, build(x,y,z,rng)] with (x,y,z) the aimed
   stable:['Stable',(x,y,z,r)=>buildStable(x,y,z)],
   farm:['Farm',(x,y,z,r)=>buildFarm(x,y,z)]};
 const SPAWN_STRUCT_ALIAS={desert_temple:'temple',pyramid:'temple',volcanoshrine:'volcano_shrine',lava_shrine:'volcano_shrine',fire_shrine:'volcano_shrine',swamp_hut:'hut',witch_hut:'hut',witch:'hut',ruined_portal:'portal',woodland_mansion:'mansion',pillager_outpost:'outpost',raider_outpost:'outpost',tower:'outpost',ocean_monument:'monument',ship:'shipwreck',wreck:'shipwreck',jungletemple:'jungle_temple',end_portal:'stronghold',mine:'mineshaft',nether_fortress:'fortress',city:'ancient_city',chamber:'trial_chamber',trial:'trial_chamber',endcity:'end_city',end_ship:'end_city',spawner:'dungeon',monster_room:'dungeon',house:'base_house',home:'base_house',base:'base_house',bace:'base_house',bace_house:'base_house',base_home:'base_house',bunker:'base_bunker',bace_bunker:'base_bunker',base_bunkr:'base_bunker',barn:'stable',stables:'stable',horse_stable:'stable',horse_barn:'stable',crops:'farm',field:'farm',crop_farm:'farm',animal_farm:'farm',ranch:'farm',spruce_cabin:'cabin',abandoned_cabin:'cabin',log_cabin:'cabin'};
-Object.assign(SPAWN_STRUCT_ALIAS,{air_base:'airfield',airbase:'airfield',runway:'airfield',airport:'airfield',army_base:'military_base',military:'military_base',barracks:'military_base',pillbox:'bunker',silo_base:'missile_base',nuke_base:'missile_base',missile:'missile_base',silo:'missile_base',citadel:'iron_citadel',ironcitadel:'iron_citadel'});
+Object.assign(SPAWN_STRUCT_ALIAS,{air_base:'airfield',airbase:'airfield',runway:'airfield',airport:'airfield',army_base:'military_base',military:'military_base',barracks:'military_base',pillbox:'bunker',silo_base:'missile_base',nuke_base:'missile_base',missile:'missile_base',silo:'missile_base',citadel:'iron_citadel',ironcitadel:'iron_citadel',maginot:'iron_citadel',maginot_line:'iron_citadel',maginotline:'iron_citadel'});
 function midAt(x,z,y){const m=Object.assign({},world.lava?world.lavaInfo(x,z):world.columnInfo(x,z));m.height=y;return m}
 // structures that only appeared in world generation or game modes, now spawnable too
 SPAWN_STRUCT.fossil=['Fossil',(x,y,z,r)=>world.placeFossil(x,y+1,z,r)];
@@ -14475,12 +14475,60 @@ World.prototype.placeIronCitadel=function(x,z,rng,yAt){
   for(let dx=-3;dx<=3;dx++)for(let dz=-1;dz<=2;dz++)if(rng()>0.25)this.setGen(x+8+dx,y+2,z+10+dz,CITADEL_BRICK,0,false);
   this.setGen(x+8,y+3,z+12,CITADEL_STEEL,0,false);this.setGen(x+11,y+3,z+13,CITADEL_BARS,0,false);
   for(const [px,pz] of [[0,H],[H,0],[-H,0]]){this.setGen(x+px,y+6,z+pz,CITADEL_STEEL,0,false);this.setGen(x+px,y+7,z+pz,CITADEL_BARS,0,false)}
+  this.magLine(x,z,y,rng,spawnMobs);
   if(ownBatch)this.batchEnd();
   if(!spawnMobs)return;
   const put=(type,px,py,pz)=>{const m=new Mob(type,px,py,pz);m.citadel=true;entities.push(m);return m};
   put('iron_sentry',x-26+0.5,y+31,z-26+0.5);put('iron_sentry',x+26+0.5,y+17,z+26+0.5);
   for(const [px,pz] of [[-6,-14],[6,-14],[0,-16],[4,-10],[-4,-12],[2,-18]])put('iron_crawler',x+px+0.5,y+1.1,z+pz+0.5);
   for(const [px,pz] of [[-8,8],[10,6],[0,14]])put('iron_drone',x+px+0.5,y+5,z+pz+0.5);
+  for(const [t,px,py,pz,fz] of this.magSpawn||[]){const m=put(t,px,py,pz);m.rise=0;m.fz=fz||1}
+  this.magSpawn=null;
+};
+World.prototype.magCasemate=function(x,z,y){
+  const S=CITADEL_STEEL,K=CITADEL_BRICK,set=(a,b,c,id)=>this.setGen(a,b,c,id,0,false);
+  for(let dx=-3;dx<=3;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=0;dy<=4;dy++){
+    const wall=Math.abs(dx)===3||Math.abs(dz)===2||dy===0||dy===4;
+    const port=dz===2&&dy===2&&Math.abs(dx)===1;
+    const door=dz===-2&&dx===0&&(dy===1||dy===2);
+    set(x+dx,y+dy,z+dz,port||door?0:(wall?(dy===4||dy===0?S:K):0));
+  }
+  if(this.magSpawn){this.magSpawn.push(['mag_cloche',x+0.5,y+5,z+0.5,1],['mag_port',x-0.5,y+2.2,z+1.2,1],['mag_port',x+1.5,y+2.2,z+1.2,1])}
+};
+World.prototype.magLine=function(x,z,y,rng,spawnMobs){
+  const S=CITADEL_STEEL,K=CITADEL_BRICK,set=(a,b,c,id)=>this.setGen(a,b,c,id,0,false);
+  this.magSpawn=spawnMobs?(this.magSpawn||[]):null;const list=this.magSpawn;
+  for(let dx=-70;dx<=70;dx++){
+    const h=this.columnInfo(x+dx,z+37).height;
+    for(let dz=33;dz<=34;dz++){set(x+dx,h,z+dz,0);set(x+dx,h-1,z+dz,K)} // ditch
+    if((dx+70)%5===0){set(x+dx,h+1,z+38,S);set(x+dx+1,h+1,z+38,S);set(x+dx,h+2,z+38,S)} // steel tooth
+    if(dx%2===0)set(x+dx,h+1,z+41,CITADEL_BARS); // wire
+  }
+  for(let dx=-64;dx<=64;dx++){
+    if(Math.abs(dx)<6)continue; // the bedrock shaft owns the middle
+    const cart=dx===24||dx===25;
+    for(let dz=-1;dz<=1;dz++){
+      set(x+dx,y-7,z+dz,K);
+      set(x+dx,y-6,z+dz,dz===0?(cart?S:89):K);
+      set(x+dx,y-5,z+dz,dz===0?0:K);set(x+dx,y-4,z+dz,dz===0?0:K);
+      set(x+dx,y-3,z+dz,K);
+    }
+  }
+  set(x+24,y-5,z,39); // cargo on the ammo cart
+  for(const dx of [-62,-36,36,62]){
+    const h=this.columnInfo(x+dx,z+16).height;
+    this.magCasemate(x+dx,z+16,h);
+    const top=Math.max(h,y-6),bot=Math.min(h-1,y-6);
+    for(let yy=bot;yy<=top;yy++){set(x+dx,yy,z+16,0);set(x+dx,yy,z+15,yy===bot?K:0);set(x+dx+1,yy,z+16,38)}
+    for(let dz=1;dz<=15;dz++){set(x+dx,y-7,z+dz,K);set(x+dx,y-6,z+dz,89);set(x+dx,y-5,z+dz,0);set(x+dx,y-4,z+dz,0);set(x+dx,y-3,z+dz,K)}
+    if(list)list.push(['mag_dome',x+dx+0.5,h+5.2,z+16.5,1]);
+  }
+  for(let ay=y-6;ay<=y;ay++)set(x+12,ay,z-4,ay===y-6?K:38); // ladder from the tunnel into the main fort
+  if(list){
+    for(const dx of [-18,18,-8,8])list.push(['mag_dome',x+dx+0.5,y+1.1,z+12.5,1]);
+    for(const dx of [-70,-48,-20,20,48,70]){const h=this.columnInfo(x+dx,z+24).height;list.push(['mag_dome',x+dx+0.5,h+1.1,z+24.5,1])}
+    list.push(['mag_cloche',x+0.5,y+15,z-14.5,1]);
+  }
 };
 World.prototype.citadelBunker=function(x,z,y,rng,spawnMobs){
   const S=CITADEL_STEEL,K=CITADEL_BRICK,set=(a,b,c,id,m)=>this.setGen(a,b,c,id,m||0,false);
@@ -14528,12 +14576,12 @@ function citadelLever(x,y,z,on){const b=(world.bunkers||[]).find(b=>b.lx===x&&b.
   for(const [a,c,d] of b.cells){const id=world.getBlock(a,c,d);if(on&&id===CITADEL_STEEL){world.setBlock(a,c,d,0,0);n++}else if(!on&&!id){world.setBlock(a,c,d,CITADEL_STEEL,0);n++}}
   if(n){playSoundAt('door',x,y,z,1,on?0.55:0.85);showMessage(on?'The bunker hatch grinds open.':'The bunker hatch slams shut.');spawnParticles('smoke',x+0.5,y+0.5,z+0.5,12)}
 }
-function citadelLocate(args,say){const a=(args[0]||'').toLowerCase().replace(/[\s_-]+/g,'');if(a!=='citadel'&&a!=='ironcitadel')return false;
-  if(!world||world.dimKey!=='over'){say('The Iron Citadel is in the overworld');return true}
-  const s=findStructureNear(TP_STRUCT.iron_citadel,player.x,player.z,48);if(!s){say('No Iron Citadel close enough yet. Walk farther from where you started, then try /locate citadel again.');return true}
+function citadelLocate(args,say){const a=(args[0]||'').toLowerCase().replace(/[\s_-]+/g,'');if(a!=='maginot'&&a!=='maginotline'&&a!=='citadel'&&a!=='ironcitadel')return false;
+  if(!world||world.dimKey!=='over'){say('The Maginot Line is in the overworld');return true}
+  const s=findStructureNear(TP_STRUCT.iron_citadel,player.x,player.z,48);if(!s){say('No Maginot Line close enough yet. Walk farther from where you started, then try /locate maginot again.');return true}
   const dx=s.x-player.x,dz=s.z-player.z,dist=Math.round(Math.hypot(dx,dz));
   const dirs=['east','south-east','south','south-west','west','north-west','north','north-east'];
-  say('Iron Citadel, '+dist+' blocks '+dirs[(Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8]+' (x '+s.x+', z '+s.z+'). Pull the courtyard lever. The vault is at the bottom, on bedrock.');return true}
+  say('Maginot Line, '+dist+' blocks '+dirs[(Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8]+' (x '+s.x+', z '+s.z+'). Pull the lever in the main fort. The vault is at the bottom, on bedrock.');return true}
 function citadelWalk(m,tx,ty,tz,spd){const way=groundWay(m,tx,ty,tz);if(way==='stuck'){m.vx*=0.2;m.vz*=0.2;return}
   let dx=tx-m.x,dz=tz-m.z;if(way){dx=way[0];dz=way[1]}else{const L=Math.hypot(dx,dz)||1;dx/=L;dz/=L}
   m.vx+=(dx*spd-m.vx)*Math.min(1,0.5);m.vz+=(dz*spd-m.vz)*Math.min(1,0.5);m.yaw=Math.atan2(-dx,-dz)}
@@ -14549,6 +14597,15 @@ function citadelRail(m,spd){const p=player,ex=m.x,ey=m.y+m.h*0.75,ez=m.z;const a
   const ar=new Arrow(ex,ey,ez,ax/n*spd,ay/n*spd,az/n*spd,'mob',CITADEL_HIT);ar.noGravity=true;ar.bullet=true;ar.big=true;ar.col=[0.35,1.1,1.6];ar.killName=m.type==='iron_colossus'?'the Iron Colossus':'an Iron Sentry';entities.push(ar);playSoundAt('bow',ex,ey,ez,0.85,0.38)}
 function citadelMobTick(m,dt){const p=player;if(m.hurtT>0)m.hurtT-=dt;if(m.invT>0)m.invT-=dt;if(m.atkCd>0)m.atkCd-=dt;
   const dx=p.x-m.x,dz=p.z-m.z,dist=Math.hypot(dx,dz),dist3=Math.hypot(dx,p.y-m.y,dz);const calm=game.difficulty===0||p.dead;
+  if(m.def.turret){m.vx=m.vy=m.vz=0;if(dist>40)return;const kind=m.def.turret;const want=!calm&&m.hp>0&&dist<(kind==='dome'?26:18);
+    if(kind==='port')m.rise=1;else m.rise=Math.max(0,Math.min(1,(m.rise||0)+(want?dt*0.9:-dt*1.3)));
+    m.yaw=Math.atan2(-dx,-dz);if(calm||!(m.hp>0)){m.wind=0;m.hum=false;return}
+    if(kind==='dome'){if((m.rise||0)<0.72){m.wind=0;m.hum=false;return}if(m.atkCd<=0&&citadelCharge(m,dt,1.15)){m.atkCd=3.4;citadelRail(m,8)}return}
+    if(kind==='cloche'&&(m.rise||0)<0.55)return;
+    if(kind==='port'&&(m.z-p.z)*(m.fz||1)>0)return;
+    if(m.atkCd>0)return;m.wind=(m.wind||0)+dt;if(m.wind<0.2)return;m.wind=0;m.atkCd=kind==='cloche'?0.36:0.65;
+    const ex=m.x,ey=m.y+(kind==='port'?0.3:0.7),ez=m.z,ax=p.x-ex,ay=(p.y+0.9)-ey,az=p.z-ez,n=Math.hypot(ax,ay,az)||1,sp=kind==='cloche'?18:14;
+    const ar=new Arrow(ex,ey,ez,ax/n*sp,ay/n*sp,az/n*sp,'mob',kind==='cloche'?4:5);ar.noGravity=true;ar.bullet=true;ar.col=[1,0.8,0.35];ar.killName=kind==='cloche'?'a gun cloche':'a casemate gun';entities.push(ar);playSoundAt('click',ex,ey,ez,0.35,1.5);return}
   if(m.type==='iron_sentry'){m.vx=m.vy=m.vz=0;m.yaw=Math.atan2(-dx,-dz);
     if(calm||dist3>=26||m.atkCd>0||!m.canSee(p)){m.wind=0;m.hum=false;return}
     if(citadelCharge(m,dt,1.15)){m.atkCd=3.6;citadelRail(m,9)}return}
@@ -14571,6 +14628,9 @@ function citadelMobTick(m,dt){const p=player;if(m.hurtT>0)m.hurtT-=dt;if(m.invT>
 function citadelBossDown(m){spawnItem(m.x,m.y+1.2,m.z,{id:770,count:1},[0,3,0],0);spawnItem(m.x+0.6,m.y+1,m.z,{id:263,count:3},[1,3,0],0);playSound('levelup');showMessage('The Iron Colossus falls. It drops a Colossus Core.');spawnParticles('smoke',m.x,m.y+2,m.z,30)}
 function citadelMobRender(m,part,swing,W){const steel=[0.72,0.75,0.8],dark=[0.22,0.24,0.28],rust=[0.55,0.32,0.16],glow=[0.4,0.9,1];
   const hot=t=>[0.25+t*0.45,0.55+t*0.45,0.75+t*0.25];
+  if(m.def.turret==='dome'){const L=(m.rise||0)*12-11;part([-7,L,-7,7,L+6,7],0,0,0,0,0,0,W,steel);part([-5,L+5,-5,5,L+11,5],0,0,0,0,0,0,W,dark);part([-1.2,L+7,-7.2,1.2,L+9,-6.2],0,0,0,0,0,0,W,hot(m.wind?1:0.2));return}
+  if(m.def.turret==='cloche'){const L=(m.rise||0)*8-6;part([-4,L,-4,4,L+7,4],0,0,0,0,0,0,W,steel);part([-3,L+6,-3,3,L+9,3],0,0,0,0,0,0,W,dark);part([-0.8,L+4,-4.3,0.8,L+5.4,-3.6],0,0,0,0,0,0,W,hot(m.wind?1:0));return}
+  if(m.def.turret==='port'){part([-3,1,-2,3,5,2],0,0,0,0,0,0,W,dark);part([-1,2,-2.3,1,4,-1.5],0,0,0,0,0,0,W,m.wind?hot(1):[0.15,0.16,0.18]);return}
   if(m.type==='iron_sentry'){const g=Math.min(1,(m.wind||0)/1.15);part([-4,8,-3,4,20,3],0,0,0,0,0,0,W,steel);part([-3,20,-3,3,28,3],0,0,0,0,0,0,W,dark);part([-1,23,-3.2,1,25,-3],0,0,0,0,0,0,W,hot(g));part([6,12,-2,14,14,2],0,10,0,g?-0.9:0,0,0,W,g?hot(g):steel);if(g>0.2)part([12,12.4,-0.6,18,13.6,0.6],0,10,0,g?-0.9:0,0,0,W,hot(1));part([-5,0,-2,-2,8,2],0,0,0,swing,0,0,W,dark);part([2,0,-2,5,8,2],0,0,0,-swing,0,0,W,dark);return}
   if(m.type==='iron_crawler'){part([-5,3,-8,5,8,6],0,0,0,0,0,0,W,rust);part([-3,5,-13,3,11,-6],0,0,0,0,0,0,W,dark);part([-1.4,7.2,-14,1.4,9.4,-12.2],0,0,0,0,0,0,W,glow);part([-3,4,4,3,6,11],0,0,0,0,0,0,W,rust);for(const s of [-1,1]){part([s*2,0,-5,s*5,4,-1],0,2,0,swing*s,0,0,W,dark);part([s*2,0,2,s*5,4,6],0,2,0,-swing*s,0,0,W,dark)}return}
   if(m.type==='iron_drone'){const g=Math.min(1,(m.wind||0)/1.15);part([-4,2,-4,4,8,4],0,0,0,0,0,0,W,steel);part([-1,4,-5,1,6,-4],0,0,0,0,0,0,W,g?hot(g):dark);part([-8,4,-1,-4,6,1],0,0,0,0,0,Math.sin(game.time*8)*0.4,W,g?hot(g*0.7):dark);part([4,4,-1,8,6,1],0,0,0,0,0,-Math.sin(game.time*8)*0.4,W,g?hot(g*0.7):dark);return}
@@ -14579,9 +14639,14 @@ MOBDEF.iron_sentry={hp:36,w:0.7,h:1.9,speed:0,dmg:0,scale:1.35,noDespawn:true,no
 MOBDEF.iron_crawler={hp:14,w:0.9,h:0.7,speed:5.4,dmg:3,scale:1.45,noDespawn:true,noBurn:true,follow:22,drops:()=>[[260,1]],xp:[3,5],sound:'golem',citadel:true};
 MOBDEF.iron_drone={hp:18,w:0.7,h:0.7,speed:4,dmg:5,scale:1.6,noDespawn:true,noBurn:true,fireproof:true,follow:24,drops:()=>[[260,1]],xp:[4,6],sound:'click',citadel:true};
 MOBDEF.iron_colossus={hp:240,w:2.2,h:3.6,speed:2.1,dmg:10,scale:2.1,noDespawn:true,noBurn:true,fireproof:true,follow:40,boss:true,drops:()=>[[260,6],[263,2]],xp:[40,60],sound:'golem',citadel:true};
-MOB_TYPES.push('iron_sentry','iron_crawler','iron_drone','iron_colossus');
+MOBDEF.mag_dome={hp:48,w:1.3,h:1.5,speed:0,scale:1.2,noDespawn:true,noBurn:true,fireproof:true,turret:'dome',drops:()=>[[260,4]],xp:[8,12],sound:'golem',citadel:true};
+MOBDEF.mag_cloche={hp:26,w:0.8,h:1.1,speed:0,scale:1.1,noDespawn:true,noBurn:true,fireproof:true,turret:'cloche',drops:()=>[[260,2]],xp:[4,7],sound:'click',citadel:true};
+MOBDEF.mag_port={hp:18,w:0.7,h:0.7,speed:0,scale:1,noDespawn:true,noBurn:true,fireproof:true,turret:'port',drops:()=>[[260,1]],xp:[3,5],sound:'click',citadel:true};
+MOB_TYPES.push('iron_sentry','iron_crawler','iron_drone','iron_colossus','mag_dome','mag_cloche','mag_port');
 MOB_LABEL.iron_sentry='Iron Sentry';MOB_LABEL.iron_crawler='Rust Crawler';MOB_LABEL.iron_drone='Shock Drone';MOB_LABEL.iron_colossus='Iron Colossus';
+MOB_LABEL.mag_dome='Turret Dome';MOB_LABEL.mag_cloche='Gun Cloche';MOB_LABEL.mag_port='Casemate Gun';
 MOB_BY_LABEL.iron_sentry='iron_sentry';MOB_BY_LABEL.rust_crawler='iron_crawler';MOB_BY_LABEL.shock_drone='iron_drone';MOB_BY_LABEL.iron_colossus='iron_colossus';
+MOB_BY_LABEL.mag_dome='mag_dome';MOB_BY_LABEL.turret_dome='mag_dome';MOB_BY_LABEL.mag_cloche='mag_cloche';MOB_BY_LABEL.gun_cloche='mag_cloche';MOB_BY_LABEL.mag_port='mag_port';
 /* ---- manhuntModV1 + manhuntCampaignV1: the MANHUNT fun mod. There is a bounty on your head. You start with fully OP gear,
    two guns with infinite bullets (the Viper SMG and the Heavy Sniper), a Combat Knife, a Manhunt Compass and a Hunter
    Computer. The MANHUNT CAMPAIGN has 3 levels. Each level hides an extraction beacon 6000-8000 blocks away:
