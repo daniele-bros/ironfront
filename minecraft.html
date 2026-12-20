@@ -659,6 +659,8 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">No slash commands: not /kill, /spawn, /tp, /tp home, /give, /time, /gamemode or /summon, and not creative mode, the debug screen, the fly toggle or morphing. Once this world is saved with it on, it stays on.</div>
   <button class="btn modbtn" data-mod="morph">Morph: OFF</button>
   <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Change character: turn into any mob, including the Ender Dragon. Press N, or type /morph. Off unless you switch it on. No Cheating blocks it.</div>
+  <button class="btn modbtn" data-mod="timetravel">Time Travel: OFF</button>
+  <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Get a Time Watch and jump through history! Right-click it (or type /era) to open the Time Machine and visit the Dinosaur Era, Ancient Egypt and its Great Pyramid, Bethlehem on the night Jesus was born, a Medieval Castle, the 1944 WWII frontline and the 1969 Moon landing with low gravity. Travel back to Present Day to return right where you left.</div>
   <div id="hzTools" style="display:none;width:min(92vw,400px);margin:6px 0">
     <div class="hint" style="color:#ff6;margin:0 0 4px">Weather and hazard tests. Pressing one closes this menu and starts it right away.</div>
     <div class="btnrow" style="flex-wrap:wrap"><button class="btn half" data-hz="blizzard">Blizzard</button><button class="btn half" data-hz="sandstorm">Sandstorm</button>
@@ -2463,7 +2465,7 @@ class World{
   generateChunk(cx,cz){
     let c=this.getChunk(cx,cz);if(!c){c=new Chunk(cx,cz);this.chunks.set(chunkKey(cx,cz),c)}
     if(c.generated)return c;
-    if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.lava)return this.generateLavaChunk(c);if(this.modDim)return this.generateModDimChunk(c);if(this.oneBlock)return this.generateOneBlockChunk(c);if(this._wt===undefined)wtInit(this);
+    if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.lava)return this.generateLavaChunk(c);if(this.modDim)return TT_ERAS[this.modDim]?this.generateEraChunk(c):this.generateModDimChunk(c);if(this.oneBlock)return this.generateOneBlockChunk(c);if(this._wt===undefined)wtInit(this);
     const bl=c.blocks,mt=c.meta;const wx=cx*16,wz=cz*16;const rng=mulberry32(hashInt(cx,cz,0,this.seed));
     const g2=this.gen>=2,GHO=g2?GEN2_H:GH;const pre=[];let hmax=0;
     if(g2)for(let x=0;x<16;x++)for(let z=0;z<16;z++){const inf=this.columnInfo(wx+x,wz+z);pre[x*16+z]=inf;if(inf.height>hmax)hmax=inf.height}
@@ -3288,7 +3290,7 @@ function renderFrame(dt){
   gl.useProgram(pc.p);gl.bindTexture(gl.TEXTURE_2D,R.atlasTex);setCommonUniforms(pc,{});gl.depthMask(true);
   for(let k=vis.length-1;k>=0;k--){const c=vis[k][1];const m=c.mesh.t;if(!chunkMeshLive(m))continue;gl.uniform3f(pc.u.uOffset,c.cx*16,0,c.cz*16);drawChunkMesh(gl,m)}
   gl.bindVertexArray(null);
-  if(opts.clouds&&!underwater&&!world.nether&&!world.end&&!world.lava)drawClouds(sc);
+  if(opts.clouds&&!underwater&&!world.nether&&!world.end&&!world.lava&&world.modDim!=='moon'&&world.modDim!=='bethlehem')drawClouds(sc);
   wtBeaconGlow();
   // ---- selection & cracks ----
   drawSelection();
@@ -3305,7 +3307,8 @@ function drawSky(sc){const gl=R.gl;gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_
   // stars
   const night=world.end?1:clamp(1-sc.day*1.5,0,1);if(night>0){const s=1,ca=Math.cos(a),sa=Math.sin(a);const starN=R.webgl2?R.stars.length:180;for(let si=0;si<starN;si++){const st=R.stars[si]; // rotate star sphere with the sun (around z axis)
     const x=st[0]*ca-st[1]*sa,y=st[0]*sa+st[1]*ca,z=st[2];if(y<-0.1)continue;mk(x,y,z,0.35*st[3],TEX.white,[night*st[3],night*st[3],night*st[3]])}}
-  if(!world.end&&!world.lava){if(typeof gfxDrawSkyExtra==='function')gfxDrawSkyExtra(sc,mk,sx,sy);mk(sx,sy,0,10,TEX.sun,[1,1,1]);mk(-sx,-sy,0,7,TEX.moon,[1,1,1])}
+  if(world.modDim==='bethlehem'){mk(0.0,0.55,-0.83,7.5,TEX.white,[1,0.95,0.65]);mk(0.0,0.55,-0.83,3.6,TEX.white,[1,1,1]);for(let q=1;q<=4;q++){mk(q*0.018,0.55-q*0.085,-0.83+q*0.03,1.2-q*0.2,TEX.white,[1,0.95,0.7])}} // timeTravelModV1: the Star of Bethlehem
+  if(!world.end&&!world.lava&&world.modDim!=='moon'){if(typeof gfxDrawSkyExtra==='function')gfxDrawSkyExtra(sc,mk,sx,sy);mk(sx,sy,0,10,TEX.sun,[1,1,1]);mk(-sx,-sy,0,7,TEX.moon,[1,1,1])}
   EBS.draw(R.progE,R.atlasTex,{fogStart:1e6,fogEnd:2e6,noLight:1});
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.disable(gl.BLEND)}
 function drawClouds(sc){const gl=R.gl;EBS.clear();const e=R.eye;const t=game.time*0.6;const cy=world.gen>=2?GEN2_H+16:GH+14;const lite=!R.webgl2;const cell=lite?16:12,rad=lite?8:16;const ox=floor((e[0]+t)/cell)*cell-t,oz=floor(e[2]/cell)*cell;const n=R.cloudNoise;
@@ -6055,8 +6058,8 @@ function updatePlayer(dt){
       const d=eyeDir();let s=Math.hypot(p.vx,p.vy,p.vz);s+=(-d[1]*22-2.5)*dt;if(p.rocketT>0){p.rocketT-=dt;s+=38*dt;if(Math.random()<dt*30)spawnParticles('fire',p.x-d[0]*0.6,p.y+0.9,p.z-d[2]*0.6,1)}s=clamp(s,3,p.rocketT>0?52:42);const k=Math.min(1,dt*(p.rocketT>0?6:3));
       p.vx+=(d[0]*s-p.vx)*k;p.vy+=(d[1]*s-p.vy)*k;p.vz+=(d[2]*s-p.vz)*k;const hs=Math.hypot(p.vx,p.vz);p.vy-=Math.max(0,9-hs*0.55)*dt;p.fallDist=0;p.glideSpeed=s;
       p.glideT=(p.glideT||0)+dt;if(p.glideT>1){p.glideT=0;if(p.armor[1])damageItem(p.armor[1],1)}if(Math.random()<dt*2)spawnParticles('smoke',p.x,p.y+1,p.z,1)}
-    else{p.vy-=32*(MOD_RULES.grav||1)*dt;p.vy*=Math.pow(0.98,dt*20);
-      if(jumpHeld&&p.onGround&&p.jumpCd<=0){p.vy=8.9*(MOD_RULES.jumpV||1)*(game.hero?heroJumpMul():1)*(p.morph?morphJumpMul():1)+(p.effects.jump>0?1.8*effLvl('jump'):0);p.jumpCd=0.1;p.exh+=p.sprinting?0.2:0.05;if(p.sprinting){p.vx+=-sy*3;p.vz+=-cy*3}}
+    else{p.vy-=32*(MOD_RULES.grav||1)*ttGrav()*dt;p.vy*=Math.pow(0.98,dt*20);
+      if(jumpHeld&&p.onGround&&p.jumpCd<=0){p.vy=8.9*(MOD_RULES.jumpV||1)*ttJump()*(game.hero?heroJumpMul():1)*(p.morph?morphJumpMul():1)+(p.effects.jump>0?1.8*effLvl('jump'):0);p.jumpCd=0.1;p.exh+=p.sprinting?0.2:0.05;if(p.sprinting){p.vx+=-sy*3;p.vz+=-cy*3}}
     }
     if(p.jumpCd>0)p.jumpCd-=dt;else p.jumpCd=0;
     if(p.vy<0&&!p.onGround&&!inFluid)p.fallDist-=p.vy*dt;hzFeetPhys(p,dt,jumpHeld);
@@ -6068,7 +6071,7 @@ function updatePlayer(dt){
     if(p.gliding){const el=p.armor[1];if(p.onGround||inFluid||!el||!ITEMS[el.id].elytra){p.gliding=false;playSound('elytra',0.5,0.8)}
       else if(p.collidedH&&p.glideSpeed>12){const dmg=floor((p.glideSpeed-12)*0.8);p.vx=p.vz=0;p.gliding=false;if(dmg>0&&!creative)damageEntity(p,dmg,{type:'fall'})}}
     if(p.effects.levitation>0)p.effects.levitation-=dt;
-    if(p.onGround){if(p.fallDist>3&&!creative){const dmg=floor(p.fallDist-3-effLvl('jump'));if(dmg>0){damageEntity(p,dmg,{type:'fall'});playSound('fall')}}
+    if(p.onGround){if(p.fallDist>3&&!creative&&world.modDim!=='moon'){const dmg=floor(p.fallDist-3-effLvl('jump'));if(dmg>0){damageEntity(p,dmg,{type:'fall'});playSound('fall')}}
       else if(p.fallDist>0.5)playSound('step_'+blockSoundUnder());p.fallDist=0}
     if(p.sprinting)p.exh+=0.1*sqrt(p.vx*p.vx+p.vz*p.vz)*dt;
     if(inWater&&!p.wasInWater)spawnParticles('splash',p.x,p.y+0.2,p.z,6);
@@ -6545,6 +6548,7 @@ function tickPlates(dt){if(!world||(MP.active&&!MP.host))return;const P=game.pla
   for(const [k,st] of P){if(pressed.has(k)){st.t=0;continue}st.t+=dt;if(st.t<0.6)continue;const [x,y,z]=k.split(',').map(Number);for(const d of st.doors)setDoorOpen(d[0],d[1],d[2],false);const rid=world.getBlock(x,y,z);if(rid===146||rid===90){world.setMeta(x,y,z,0);mpSyncBlock(x,y,z)}P.delete(k)}}
 function useItem(){
   const p=player;if(p.dead||game.gui||game.paused||p.koT>0)return;const st=heldStack();const hd=st?ITEMS[st.id]:null;const t=p.target;const creative=p.mode==='creative';
+  if(hd&&hd.id===TT_ITEM){ttOpen();return} // timeTravelModV1
   if(ancientRuinsUseHook(st,hd,t))return; // ancientRuinsV1: the ancient netherite portal fizzles instead of lighting
   if(hd&&hd.id===532){if(!p.gliding){showMessage('Light it while gliding with the Glider on');return}p.rocketT=1.5;consumeHeld();playSound('wind',0.6,1.6);spawnParticles('fire',p.x,p.y+0.8,p.z,6);p.swing=0;return}
   if(game.hero&&heroUseHook(st,hd,t))return;
@@ -8720,7 +8724,7 @@ function openGui(type,x,y,z,station){if(type==='fusion'&&MP.active){showMessage(
   if(type==='chest'){g.be=world.getBlockEntity(x,y,z,()=>({items:new Array(27).fill(null)}));$('chestTitle').textContent=(g.be&&g.be.label)||'Chest';if(!$('chestGrid')._done){mkSlots($('chestGrid'),g.be.items,0,27);$('chestGrid')._done=true}else{const els=$('chestGrid').children;for(let i=0;i<27;i++)els[i]._slot.arr=g.be.items}playSoundAt('chest',x,y,z)}
   if(type==='enchant'){if(!$('enchItem')._done){mkSlots($('enchItem'),enchSlots,0,1,'ench');mkSlots($('enchLapis'),enchSlots,1,1,'lapis');mkSlots($('enchMain'),player.inv,9,27);mkSlots($('enchHot'),player.inv,0,9);$('enchItem')._done=true}game.enchSeed=game.enchSeed||floor(Math.random()*1e9)}
   if(type==='anvil'){if(!$('anvilA')._done){mkSlots($('anvilA'),anvilSlots,0,1,'anvil');mkSlots($('anvilB'),anvilSlots,1,1,'anvil');mkSlots($('anvilOut'),anvilSlots,2,1,'aout','out');mkSlots($('anvilMain'),player.inv,9,27);mkSlots($('anvilHot'),player.inv,0,9);$('anvilA')._done=true}if(typeof fillAnvilPicker==='function')fillAnvilPicker()}
-  game.gui=g;$({inv:'invGui',table:'tableGui',furnace:'furnGui',chest:'chestGui',hopper:'hopperGui',enchant:'enchantGui',anvil:'anvilGui',brew:'brewGui',guide:'guideGui',uncraft:'uncraftGui',fusion:'fusionGui',attach:'attachGui',squad:'squadGui',warmap:'warMapGui',backpack:'backpackGui',silo:'siloGui',nukeTimer:'nukeTimerGui',hero:'heroGui',morph:'morphGui',godpick:'godPickGui'}[type]).classList.add('show');document.exitPointerLock&&document.exitPointerLock();mouseL=false;mouseR=false;
+  game.gui=g;$({inv:'invGui',table:'tableGui',furnace:'furnGui',chest:'chestGui',hopper:'hopperGui',enchant:'enchantGui',anvil:'anvilGui',brew:'brewGui',guide:'guideGui',uncraft:'uncraftGui',fusion:'fusionGui',attach:'attachGui',squad:'squadGui',warmap:'warMapGui',backpack:'backpackGui',silo:'siloGui',nukeTimer:'nukeTimerGui',hero:'heroGui',morph:'morphGui',godpick:'godPickGui',timemachine:'ttGui'}[type]).classList.add('show');document.exitPointerLock&&document.exitPointerLock();mouseL=false;mouseR=false;
   updateCraftOutput();renderAllSlots();if(type==='table'||type==='attach')renderRecipeBook();if(type==='inv')renderPalette();if(type==='enchant')renderEnchant();if(type==='anvil')updateAnvil();$('hud').style.display='none';syncMobileControls()}
 function closeGui(){const g=game.gui;if(!g)return;returnGrid(craft2);returnGrid(craft3);returnGrid(enchSlots);returnGrid(uncraftSlots);returnGrid(fuseSlots);uncraftOut.fill(null);anvilSlots[2]=null;returnGrid(anvilSlots);attachSlots[2]=null;returnGrid(attachSlots);if(cursor){if(addToInventory(cursor))spawnItem(player.x,player.y+1,player.z,cursor);cursor=null}
   if(g.type==='chest')playSoundAt('chest',g.x,g.y,g.z);for(const el of document.querySelectorAll('.gui'))el.classList.remove('show');$('invGui').classList.remove('full');game.gui=null;hideTip();renderAllSlots();$('hud').style.display='block';syncMobileControls();if(!game.paused)lockPointer()}
@@ -10597,7 +10601,7 @@ function trySpawnMobs(){
     if(!spots.length)continue;const y=spots[floor(Math.random()*spots.length)];
     const dx=x-p.x,dz=z-p.z,dy=y-p.y;const d2=dx*dx+dy*dy+dz*dz;if(d2<18*18)continue;if(typeof campNear==='function'&&campNear(x,y,z,11))continue;
     const sk=world.getSky(x,y,z),bl=world.getLight(x,y,z);const effSky=sk*dayF; // at night the sky gives no protection: any unlit spot can spawn
-    if(world.modDim){const md=MODDIM[world.modDim];const pick=md.mobs[Math.random()<(md.firstOdds||0.6)?0:1];const def=MOBDEF[pick]; // modDimsV1: each fun-mod dimension spawns its own two mobs
+    if(world.modDim){const md=MODDIM[world.modDim];if(md.era&&!md.mobs.length)continue;const pick=md.mobs[Math.random()<(md.firstOdds||0.6)?0:1];const def=MOBDEF[pick]; // modDimsV1: each fun-mod dimension spawns its own two mobs
       if((def.passive?passive<10:def.neutral?entities.filter(e=>e.type===pick&&!e.dead).length<4:hostile<12&&game.difficulty>0&&!noMobsOn())&&Math.random()<0.25){const n=def.passive?1+floor(Math.random()*2):1;for(let i=0;i<n;i++){const ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2;const oy=y+(def.flying?2:0);if(!feetHeadFree(ox,oy,oz,!!def.tall)||(!def.flying&&!BLOCKS[world.getBlock(ox,y-1,oz)].opaque))continue;const m=new Mob(pick,ox+0.5,oy,oz+0.5);if(boxesOverlapEntity(m.x-m.w/2,m.y,m.z-m.w/2,m.x+m.w/2,m.y+m.h,m.z+m.w/2))continue;entities.push(m);if(def.passive)passive++;else if(!def.neutral)hostile++}}
       continue}
     if(world.lava){const g=world.getBlock(x,y-1,z);const inf=world.lavaInfo(x,z);const cave=world.getSky(x,y,z)===0&&y<inf.height-4;
@@ -10919,7 +10923,7 @@ function wtApplyChunk(W,c){
 function findSpawn(){return findSpawnFor(world)}
 function findSpawnFor(W){if(W.oneBlock)return [0.5,OB_Y+1.05,0.5]; /* oneBlockV1 */if(game.mods&&game.mods.war2)return [CTF_BASE.blue[0]+0.5,W.columnInfo(CTF_BASE.blue[0],CTF_BASE.blue[1]).height+2,CTF_BASE.blue[1]-7.5];/* Jungle War: inside the blue depot, by the flag pole */if(typeof lifePlace==='function'&&lifePlace()==='island'){for(let r=48;r<130;r+=3){for(let a=0;a<PI*2;a+=0.28){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>=SEA+1&&info.height<=SEA+5&&info.biome===BI.beach)return [x+0.5,info.height+1,z+0.5]}}return [80.5,SEA+4,0.5]}if(typeof lifePlace==='function'&&lifePlace()==='ocean'){for(let r=0;r<400;r+=4){for(let a=0;a<PI*2;a+=0.5){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>SEA+1)return [x+0.5,info.height+1,z+0.5]}}return [0.5,SEA+4,0.5]}for(let r=0;r<400;r+=8){for(let a=0;a<PI*2;a+=0.7){const x=floor(Math.cos(a)*r),z=floor(Math.sin(a)*r);const info=W.columnInfo(x,z);if(info.height>SEA+1&&info.biome!==BI.mountains&&info.biome!==BI.ocean)return [x+0.5,info.height+1,z+0.5]}}return [0.5,80,0.5]}
 /* ---- world lifecycle ---- */
-const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion',hazards:'Hazards',nomobs:'No Hostile Mobs',god:'God',skyislands:'Sky Islands',crystalcaves:'Crystal Caves',candyland:'Candy Land',oneblock:'One Block',grokshowdown:'Grok Showdown',netheronly:'Nether Only',endonly:'End Only',lavaonly:'Lava Only',manhunt:'Manhunt',nocheat:'No Cheating',morph:'Morph'};
+const MODN={weather:'Weather',horror:'Horror',random:'Random Blocks',hardcore:'Hardcore',structures:'Structure Chaos',apocalypse:'Zombie Apocalypse',guns:'Guns',hearts:'Hearts',nightvision:'Night Vision',reallife:'Real Life',uncrafting:'Uncrafting',leafdoors:'Leaf Doors',notags:'No Name Tags',nukes:'Nukes',war:'War',war2:'Jungle War',camping:'Camping',avengers:'Avengers',enchantmode:'Enchant Mode',fusion:'Fusion',hazards:'Hazards',nomobs:'No Hostile Mobs',god:'God',skyislands:'Sky Islands',crystalcaves:'Crystal Caves',candyland:'Candy Land',oneblock:'One Block',grokshowdown:'Grok Showdown',netheronly:'Nether Only',endonly:'End Only',lavaonly:'Lava Only',manhunt:'Manhunt',nocheat:'No Cheating',morph:'Morph',timetravel:'Time Travel'};
 function noCheatOn(){return !!(game.mods&&game.mods.nocheat)||!!game.nocheatLock}
 function morphAllowed(){return !!(game.mods&&game.mods.morph)&&!noCheatOn()}
 function noCheatSay(say){(say||showMessage)('No Cheating is on: commands are disabled');try{playSound('hurt',0.35,0.8)}catch(e){}}
@@ -10937,7 +10941,7 @@ function applyModsLive(m,fromHost){if(!world||game.state!=='playing')return;cons
   {const dk=DIM_ONLY_KEYS.find(q=>g[q]&&!old[q]);if(dk&&world.dimKey!==DIM_ONLY[dk])showMessage(MODN[dk]+' makes a brand new world that is the '+dimOnlyName(DIM_ONLY[dk])+': switch it on when you create a new world')} // dimOnlyModsV1
   if(g.fusion&&!old.fusion&&!(MP.active)){giveItems(184,1);showMessage('Fusion: you got a Fusion Table. Place it and right-click it.')}if(g.enchantmode&&!old.enchantmode){game.enchModeT=60;game._enchTickAt=null}if(!g.enchantmode){const h=$('enchHud');if(h)h.style.display='none'}
   const on=Object.keys(g).filter(k=>g[k]).map(k=>MODN[k]);showMessage('Fun mods: '+(on.length?on.join(', '):'none')+(g.weather&&!old.weather?'. Clouds are gathering...':''));if(game.gui)renderAllSlots()}
-function modsOf(meta){const src=meta.mods||{};const m=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,god:false,hazards:true,nomobs:false,oneblock:false,grokshowdown:false,netheronly:false,endonly:false,lavaonly:false,nocheat:false,morph:false},src);dimOnlyNorm(m);if(meta.noMobs===true||(meta.mods&&meta.mods.noMobs===true))m.nomobs=true;if(m.noMobs){m.nomobs=true;delete m.noMobs}if(!meta.mods&&meta.drops==='random')m.random=true;if(m.war2)m.war=true;if(m.war)m.guns=true;if(m.lifelike)m.camping=true;if(meta.nocheatLock||src.nocheat)m.nocheat=true;if(!Object.prototype.hasOwnProperty.call(src,'morph')&&meta.id&&meta.played&&!meta.room&&String(meta.id).indexOf('mp-')!==0)m.morph=true;return m}
+function modsOf(meta){const src=meta.mods||{};const m=Object.assign({weather:false,horror:false,random:false,hardcore:false,structures:false,apocalypse:false,guns:false,hearts:false,nightvision:false,reallife:false,uncrafting:false,leafdoors:false,notags:false,nukes:false,war:false,war2:false,camping:false,avengers:false,lifelike:false,enchantmode:false,fusion:false,god:false,hazards:true,nomobs:false,oneblock:false,grokshowdown:false,netheronly:false,endonly:false,lavaonly:false,nocheat:false,morph:false,timetravel:false},src);dimOnlyNorm(m);if(meta.noMobs===true||(meta.mods&&meta.mods.noMobs===true))m.nomobs=true;if(m.noMobs){m.nomobs=true;delete m.noMobs}if(!meta.mods&&meta.drops==='random')m.random=true;if(m.war2)m.war=true;if(m.war)m.guns=true;if(m.lifelike)m.camping=true;if(meta.nocheatLock||src.nocheat)m.nocheat=true;if(!Object.prototype.hasOwnProperty.call(src,'morph')&&meta.id&&meta.played&&!meta.room&&String(meta.id).indexOf('mp-')!==0)m.morph=true;return m}
 function newWorld(name,seedStr,mode,diff,mods){const drops=mods&&mods.random?'random':'normal';
   const seed=seedStr?(isNaN(+seedStr)?hashStr(seedStr):(+seedStr|0)):(Math.random()*2147483647|0);
   const id='w'+Date.now().toString(36);const meta={id,name,seed,mode,diff,drops,mods:Object.assign({morph:false,nocheat:false},mods||{}),gen:2,created:Date.now(),played:Date.now()};if(meta.mods.nocheat)meta.nocheatLock=true;const list=worldList();list.push(meta);localStorage.setItem('ic_worlds',JSON.stringify(list));
@@ -10970,7 +10974,7 @@ function migrateSaveHeight(save){if(!save)return save;const f=idxMapFor(save.ch)
   save.ch=CH;return save}
 function startWorld(meta,save){game.godOwner=null;fuseReset();fuseLoad(save&&save.fusions);morphReset();if(typeof modsPending==='function')modsPending();if(save)migrateSaveHeight(save);if(window.trackEvent)trackEvent('game_start',{game:'Ironcraft',multiplayer:!!(MP&&MP.active),mods:Object.keys(modsOf(meta)).filter(k=>modsOf(meta)[k]).join(',')||'none'});
   game.mods=modsOf(meta);game.nocheatLock=!!(meta.nocheatLock||game.mods.nocheat);if(game.nocheatLock)game.mods.nocheat=true;if(save&&save.player&&save.player.morph)game.mods.morph=true;try{const list=worldList();const w=list.find(x=>x.id===meta.id);if(w){let changed=false;if(game.mods.morph&&!(w.mods&&Object.prototype.hasOwnProperty.call(w.mods,'morph'))){w.mods=Object.assign({},w.mods,{morph:true});changed=true}if(game.nocheatLock){if(!w.nocheatLock){w.nocheatLock=true;changed=true}if(!(w.mods&&w.mods.nocheat)){w.mods=Object.assign({},w.mods,{nocheat:true});changed=true}}if(changed)localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}game.baseDiff=meta.diff;game.noSave=false;game.wx=game.mods.weather?{storm:false,I:0,t:30+Math.random()*60,lt:4,flash:0,tornado:null}:null;game.hx=game.mods.horror?{amb:15,beat:0}:null;game.ax=game.mods.apocalypse?{wave:0,next:75,active:false,mobs:[],warned:{},left:0}:null;
-  game.spawns={};game.mySpawn=null;game.mySpawnShown=false;game.wmpPvp=[];game.wmpPB={};game.pvpHud=null;game.wmpRB=null;game.war=null;game.hero=null;game.heroAsked=false;game.wmpBattle=null;game.wmpCounter=null;wmAsk=false;wmCd=null;game.dims={over:null,nether:null,end:null,lava:null};game.modDimStash={};game.homeMsg=null;game.gen=meta.gen||(save&&save.gen)||1;game.ctfSize=[5,10,30,100].includes(+meta.ctfSize)?+meta.ctfSize:10;game.ctf=null;world=new World(meta.seed);game.seed=meta.seed;game.worldId=meta.id;game.worldName=meta.name;game.difficulty=game.mods.hardcore?3:(game.mods.apocalypse?Math.max(1,meta.diff):meta.diff);game.randomDrops=game.mods.random;entities.length=0;particles.length=0;activeFurnaces.clear();game.plates=new Map();game.nukeTimers=new Map();game.nukeTimerDim=new Map();if(MP.active)for(const r of MP.remote.values()){r.dead=false;entities.push(r)}
+  game.spawns={};game.mySpawn=null;game.mySpawnShown=false;game.wmpPvp=[];game.wmpPB={};game.pvpHud=null;game.wmpRB=null;game.war=null;game.hero=null;game.heroAsked=false;game.wmpBattle=null;game.wmpCounter=null;wmAsk=false;wmCd=null;game.dims={over:null,nether:null,end:null,lava:null};game.modDimStash={};game.tt=(save&&save.tt)||null; /* timeTravelModV1 */game.homeMsg=null;game.gen=meta.gen||(save&&save.gen)||1;game.ctfSize=[5,10,30,100].includes(+meta.ctfSize)?+meta.ctfSize:10;game.ctf=null;world=new World(meta.seed);game.seed=meta.seed;game.worldId=meta.id;game.worldName=meta.name;game.difficulty=game.mods.hardcore?3:(game.mods.apocalypse?Math.max(1,meta.diff):meta.diff);game.randomDrops=game.mods.random;entities.length=0;particles.length=0;activeFurnaces.clear();game.plates=new Map();game.nukeTimers=new Map();game.nukeTimerDim=new Map();if(MP.active)for(const r of MP.remote.values()){r.dead=false;entities.push(r)}
   {const dk=dimOnlyOf();if(!save&&dk){world=dimOnlyWorld(dk);game.dims.over=null}} // dimOnlyModsV1: a new dimension-only world IS that dimension
   const p=player;if(p._godHp){p._godHp=false;p.maxHp=20}p.godPower=null;game._godAsked=false;game._godAskedWorn=false;p.mode=meta.mode;if(game.mods.nocheat){p.mode='survival'}p.inv.fill(null);p.armor.fill(null);p.off[0]=null;p.sel=0;p.hp=20;p.absorb=0;p.absorbT=0;p.coldT=0;p.frozen=false;p.koT=0;$('koov').style.opacity=0;p.effLvl={};p.swimming=false;p.hunger=20;p.sat=5;p.exh=0;p.xp=0;p.level=0;p.dead=false;p.flying=false;p.effects={};p.spawn=null;p.fireT=0;p.air=300;p.vx=p.vy=p.vz=0;p.riding=null;if(typeof lifeResetStats==='function')lifeResetStats();
   game.grok=(save&&save.grok)||null;game.mh=(save&&save.mh)||null; /* manhuntModV1 */if(game.grok&&game.grok.phase==='fight'){game.grok.phase='talk';game.grok.talkT=-60} /* grokShowdownV1 */
@@ -10987,7 +10991,7 @@ function startWorld(meta,save){game.godOwner=null;fuseReset();fuseLoad(save&&sav
     else if(save.dim===LEGACY_DIM)game.legacyHome=true
     for(const k in MODDIM)if(save[k])game.modDimStash[k]=save[k]; // modDimsV1: fun-mod dimensions stay saved even while their mod is off
     if(MODDIM[save.dim]){if(modDimOn(save.dim)){const d=modDimRestore(save.dim);game.dims.over={world,ents:[],furn:new Map()};d.world.time=world.time;d.world.day=world.day;world=d.world;game.pendingMobs=[];entities.push(...d.ents)}else{game.legacyHome=true;game.homeMsg=MODDIM[save.dim].name+' is switched off, so you are back at the world spawn'}}}
-  else{if(game.mods.guns){p.inv[0]={id:460,count:1};p.inv[1]={id:463,count:32}}if(game.mods.war)warKit();if(game.mods.fusion)addToInventory({id:184,count:1});if(game.mods.oneblock&&world.oneBlock)oneBlockKit();world.time=1000;world.day=0;game.worldSpawn=findSpawn();p.x=game.worldSpawn[0];p.y=game.worldSpawn[1];p.z=game.worldSpawn[2];p.yaw=0;p.pitch=0;game.pendingMobs=[];game.pendingItems=[];game.freshWorld=true;
+  else{if(game.mods.guns){p.inv[0]={id:460,count:1};p.inv[1]={id:463,count:32}}if(game.mods.war)warKit();if(game.mods.fusion)addToInventory({id:184,count:1});if(game.mods.oneblock&&world.oneBlock)oneBlockKit();if(game.mods.timetravel)ttGiveWatch(true); /* timeTravelModV1 */world.time=1000;world.day=0;game.worldSpawn=findSpawn();p.x=game.worldSpawn[0];p.y=game.worldSpawn[1];p.z=game.worldSpawn[2];p.yaw=0;p.pitch=0;game.pendingMobs=[];game.pendingItems=[];game.freshWorld=true;
     if(meta.mode==='creative'){}}
   game.state='loading';showMenu('loading');$('loadText').textContent='Building terrain';
   const need=[];const pcx=floor(p.x)>>4,pcz=floor(p.z)>>4;const r0=Math.min(chunkRange(),6);for(let dx=-r0-1;dx<=r0+1;dx++)for(let dz=-r0-1;dz<=r0+1;dz++)need.push([pcx+dx,pcz+dz]);need.sort((a,b)=>(a[0]-pcx)**2+(a[1]-pcz)**2-((b[0]-pcx)**2+(b[1]-pcz)**2));
@@ -11019,7 +11023,7 @@ function saveWorld(){if(!world||game.state!=='playing'||game.noSave)return;const
   const overSaveWorld=world.dimKey==='over'?world:(game.dims.over?game.dims.over.world:null);
   if(overSaveWorld){for(const c of overSaveWorld.chunks.values()){const k=c.cx+','+c.cz;if(!overSaveWorld.savedMods)overSaveWorld.savedMods={};if(!overSaveWorld.savedBents)overSaveWorld.savedBents={};if(c.mods.size)overSaveWorld.savedMods[k]=Array.from(c.mods);if(c.bents.size)overSaveWorld.savedBents[k]=Array.from(c.bents)}Object.assign(mods,overSaveWorld.savedMods||{});Object.assign(bents,overSaveWorld.savedBents||{})}
   const mobs=[],items=[];const overEnts=world.dimKey==='over'?entities:(game.dims.over?game.dims.over.ents:[]);for(const e of overEnts){if(e.dead)continue;if(e instanceof Wither&&!e.dying)mobs.push({type:'wither',x:e.x,y:e.y,z:e.z,hp:e.hp});else if(e instanceof Mob&&!e.dying&&e.type!=='grok'&&!e.grokDrone)mobs.push({type:e.type,x:e.x,y:e.y,z:e.z,hp:e.hp,baby:e.baby,growT:e.growT,sheared:e.sheared,woolId:e.woolId,prof:e.prof,tradeSeed:e.tradeSeed,vlevel:e.vlevel,vxp:e.vxp,uses:e.trades?e.trades.map(t=>t.uses):undefined,tamed:e.tamed||undefined,sitting:e.sitting||undefined,color:e.color,hspeed:e.hspeed,hjump:e.hjump,saddled:e.saddled||undefined,maxHp:e.type==='horse'?e.maxHp:undefined,size:e.size,demand:e.trades?e.trades.map(t=>t.demand||0):undefined,restocks:e.restocks,tm:e.def.soldier?e.team:undefined,nt:e.def.soldier?e.nation:undefined,kd:e.def.soldier?e.kind:undefined,gn:e.def.soldier?e.gunId:undefined,el:e.elite||undefined,od:e.def.soldier?e.order:undefined,op:e.def.soldier&&e.orderPos?e.orderPos:undefined});else if(e instanceof ItemEntity)items.push({x:e.x,y:e.y,z:e.z,id:e.stack.id,count:e.stack.count,dur:e.stack.dur,ench:e.stack.ench,items:e.stack.items})}
-  const save={v:1,ch:CH,grok:game.grok||undefined,mh:game.mh||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,morph:p.morph||null,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[]),bunkers:overSaveWorld&&overSaveWorld.bunkers&&overSaveWorld.bunkers.length?overSaveWorld.bunkers:undefined};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
+  const save={v:1,ch:CH,grok:game.grok||undefined,mh:game.mh||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,tt:game.tt&&game.tt.home?game.tt:undefined,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,morph:p.morph||null,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[]),bunkers:overSaveWorld&&overSaveWorld.bunkers&&overSaveWorld.bunkers.length?overSaveWorld.bunkers:undefined};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
   const wid=game.worldId;const nt=nukeTimersSave();if(nt)save.nukeT=nt;if(game.warWins)save.warWins=game.warWins;if(game.godOwner&&MP.active&&MP.host)save.godOwner=game.godOwner;if(game.war)save.war=wmpSave();if(game.ctf&&world&&world.war2)save.ctf=ctfSave();if(game.hero)save.hero=heroSave();if(game.spawns&&Object.keys(game.spawns).length)save.spawns=game.spawns;{const fz=fuseSave();if(fz)save.fusions=fz}const packed=packSave(save);SaveDB.put('ic_world_'+wid,packed).then(ok=>{if(ok)return;let done=false;try{localStorage.setItem('ic_world_'+wid,JSON.stringify(save));done=true}catch(e){}if(!done&&game.time-saveFailT>60){saveFailT=game.time;showMessage('Save failed: the browser gave no room to save. Free space by removing old worlds from the world list.')}});
   try{const list=worldList();const m=list.find(w=>w.id===wid);if(m){m.played=Date.now();localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}
   if(ridePos){p.y=ridePos[1]}game.lastSave=game.time;
@@ -14329,6 +14333,7 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'godpower':case 'godchoice':{if(!(game.mods&&game.mods.god)){say('Turn on the God mod first');return}if(!godHasAll()){say('You need all four God armour pieces first');return}if(!godCan()){godOnlyOne();return}godAsk();return}
     case 'hero':case 'avenger':case 'avengers':case 'villain':heroCmd(args,say);return;
     case 'morph':case 'unmorph':case 'disguise':morphCmd(cmd,args,say);return;
+    case 'era':case 'timetravel':case 'timemachine':ttCmd(args,say);return; // timeTravelModV1
     case 'landmark':case 'scene':nsCommand(args,say);return;
     case 'portal':spawnNetherPortal(say);return;
     case 'stop':case 'cancel':if(game.tpSearch)cancelBlockSearch();else say('Nothing to stop');return;
@@ -15410,6 +15415,318 @@ function boot(){
   window.game=game;window.player=player;window.getWorld=()=>world;window.dbg={key:(k,v)=>{keys[k]=v},mouse:(l,r)=>{mouseL=l;mouseR=r},entities,spawnMob:(t,x,y,z)=>{const m=new Mob(t,x,y,z);entities.push(m);return m},openGui,closeGui,craft2,craft3,craftOut,updateCraftOutput,slotClick,saveWorld,addToInventory,breakBlock};
   requestAnimationFrame(loop);try{lobbyBoot()}catch(e){}
 }
+
+/* ===================== timeTravelModV1: Time Travel fun mod ===================== */
+// One era table drives everything: the Time Machine list, the sky, gravity, the arrival spot and the landmark builder.
+const TT_ITEM=771,TT_G=64; // TT_G: ground level of every era (the floor is at y=64, feet at y=65)
+const TT_ERAS={
+  dinos:{name:'Dinosaur Era',year:'66,000,000 BC',desc:'A steamy prehistoric jungle under a smoking volcano, with giant ferns and a fossil chest.',seed:21,time:5000,sky:[0.45,0.72,0.95],day:1,amb:0,pad:[0.5,65,24.5,0,-0.05],mobs:['sheep','pig'],loot:'tt_fossil',build:ttBuildDinos},
+  egypt:{name:'Ancient Egypt',year:'2500 BC',desc:'Golden desert with the Great Pyramid, its pharaoh treasure chamber, and the Sphinx.',seed:22,time:6000,sky:[0.55,0.75,1],day:1,amb:0,pad:[0.5,65,30.5,0,-0.08],mobs:[],loot:'tt_pharaoh',build:ttBuildEgypt},
+  bethlehem:{name:'Bethlehem: Birth of Jesus',year:'1 AD',desc:'A starry night, the bright Star of Bethlehem, and a cozy stable with a manger.',seed:23,time:18000,sky:[0.02,0.02,0.07],day:0,amb:0.3,pad:[0.5,65,20.5,0,0.12],mobs:[],loot:'tt_gifts',build:ttBuildBethlehem},
+  medieval:{name:'Medieval Castle',year:'1200 AD',desc:'A stone fortress with towers, battlements, banners and a royal armory.',seed:24,time:4000,sky:[0.47,0.66,1],day:1,amb:0,pad:[0.5,65,40.5,0,-0.05],mobs:[],loot:'tt_armory',build:ttBuildMedieval},
+  ww2:{name:'World War II',year:'1944',desc:'An overcast 1944 frontline: bunkers, sandbag trenches, a watchtower and army vehicles.',seed:25,time:6000,sky:[0.55,0.57,0.6],day:0.55,amb:0.1,pad:[1.5,65,26.5,0,-0.03],mobs:[],loot:'tt_supply',build:ttBuildWW2},
+  moon:{name:'Apollo 11 Moon Landing',year:'1969',desc:'Low gravity, a cratered gray surface, the Eagle lander and the American flag.',seed:26,time:18000,sky:[0.004,0.004,0.012],day:0,amb:0.42,pad:[0.5,65,26.5,0.12,-0.02],mobs:[],loot:'tt_lunar',grav:0.165,jump:0.8,build:ttBuildMoon},
+  present:{name:'Present Day',year:'Today',desc:'Jump back home to exactly where you left the Overworld.'}
+};
+const TT_KEYS=Object.keys(TT_ERAS);
+function ttOn(){return !!(game.mods&&game.mods.timetravel)}
+function ttEraOf(k){return !!(k&&TT_ERAS[k]&&k!=='present')}
+function ttHere(){return world&&ttEraOf(world.dimKey)?world.dimKey:null}
+for(const k of TT_KEYS){if(k==='present')continue;const e=TT_ERAS[k];MODDIM[k]={mod:'timetravel',era:true,name:e.name,seed:e.seed,portal:-1,frame:-1,igniter:-1,pad:0,sky:e.sky,fog:e.sky,day:e.day,amb:e.amb,mobs:e.mobs}}
+defItem(TT_ITEM,'time_watch',{label:'Time Watch',icon:'gem',iconPal:['gem',{m:[70,200,230],l:[230,250,255]}],stack:1,needMod:'timetravel'});
+RECIPES.push({p:[' G ','GRG',' G '],k:{G:262,R:265},out:[TT_ITEM,1],shaped:true,mod:'timetravel'}); // gold around redstone
+Object.assign(LOOT,{
+  tt_fossil:[[283,3,6,10],[262,2,5,10],[12,2,4,8],[308,1,1,4],[24,1,2,6],[305,2,4,6]],
+  tt_pharaoh:[[262,6,12,10],[266,3,6,10],[24,1,3,8],[308,1,2,6],[263,1,3,5],[260,3,6,6]],
+  tt_gifts:[[262,4,8,10],[266,2,4,10],[24,1,2,6],[308,1,1,5],[272,2,4,6]],
+  tt_armory:[[260,4,8,10],[263,1,3,5],[272,3,6,6],[308,1,1,3]],
+  tt_supply:[[260,4,8,10],[272,3,6,8],[32,4,8,6],[289,2,4,4],[283,1,3,4]],
+  tt_lunar:[[263,1,3,8],[260,3,6,10],[266,1,3,6],[262,2,4,6],[308,1,1,3]]});
+function ttGiveWatch(quiet){const p=player;if(p.inv.some(s=>s&&s.id===TT_ITEM))return;addToInventory({id:TT_ITEM,count:1});if(!quiet)showMessage('You got a Time Watch! Right-click it (or type /era) to open the Time Machine.')}
+
+// ---- terrain for each era dimension ----
+World.prototype.generateEraChunk=function(c){const cx=c.cx,cz=c.cz,bl=c.blocks,wx=cx*16,wz=cz*16,k=this.modDim,rng=mulberry32(hashInt(cx,cz,31,this.seed));
+  for(let x=0;x<16;x++)for(let z=0;z<16;z++){const X=wx+x,Z=wz+z;let h=TT_G,top=2,fill=3,bio=BI.plains;
+    const n=this.nH.fbm2(X/70,Z/70,3),m=this.nM.n2(X/24,Z/24);
+    if(k==='dinos'){h=TT_G+Math.round(n*5+m*1.5);top=2;fill=3;bio=BI.jungle}
+    else if(k==='bethlehem'){h=TT_G+Math.round(n*3+m);top=2;fill=3;bio=BI.plains}
+    else if(k==='medieval'){h=TT_G+Math.round(n*3+m);top=2;fill=3;bio=BI.plains}
+    else if(k==='egypt'){h=TT_G+Math.round(n*3+m*1.2);top=10;fill=19;bio=BI.desert}
+    else if(k==='ww2'){h=TT_G+Math.round(n*2);top=((X*7+Z*13)&7)===0?3:2;fill=3;bio=BI.plains}
+    else if(k==='moon'){h=TT_G+Math.round(n*2.2+m*0.8);
+      for(let i=0;i<3;i++){const hh=hashInt(Math.floor(X/28)+i*0,Math.floor(Z/28),40+i,this.seed)>>>0;const ccx=Math.floor(X/28)*28+4+(hh%20),ccz=Math.floor(Z/28)*28+4+((hh>>5)%20),cr=4+((hh>>10)%5);const d=Math.hypot(X-ccx,Z-ccz);if(d<cr)h-=Math.round((1-d/cr)*3);else if(d<cr+1.6)h+=1} // craters with raised rims
+      top=((X*3+Z*5)&5)===0?68:1;fill=1;bio=BI.desert}
+    const flat=k==='moon'?0:Math.hypot(X,(Z-6)*0.9);if(flat<44){const t=Math.min(1,(44-flat)/10);h=Math.round(h+(TT_G-h)*t)} // a flat stage around the landmark
+    h=Math.max(40,Math.min(110,h));
+    for(let y=0;y<=h;y++)bl[cidx(x,y,z)]=y===0?7:y===h?top:y>h-4?fill:1;
+    c.heights[x*16+z]=h;c.biomes[x*16+z]=bio}
+  c.generated=true;
+  if(k==='dinos'||k==='bethlehem'){for(let t=0;t<(k==='dinos'?3:1);t++){const x=wx+2+Math.floor(rng()*12),z=wz+2+Math.floor(rng()*12);if(Math.hypot(x,z-6)<48)continue;const y=this.modTopY(x,z);if(this.getGen(x,y,z)!==2)continue;
+      if(k==='dinos'){const th=7+Math.floor(rng()*5);for(let i=1;i<=th;i++)this.setGen(x,y+i,z,15,0,false);for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)for(let dy=th-2;dy<=th+1;dy++){if(Math.abs(dx)+Math.abs(dz)+(dy>th?2:0)>4)continue;this.setGen(x+dx,y+dy,z+dz,16,0,true)}for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])this.setGen(x+dx,y+1,z+dz,148,0,true)}
+      else{const th=4+Math.floor(rng()*2);for(let i=1;i<=th;i++)this.setGen(x,y+i,z,15,0,false);for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=th-1;dy<=th+1;dy++){if(Math.abs(dx)===2&&Math.abs(dz)===2&&dy!==th)continue;this.setGen(x+dx,y+dy,z+dz,16,0,true)}}}}
+  if(k==='dinos'){for(let t=0;t<10;t++){const x=wx+Math.floor(rng()*16),z=wz+Math.floor(rng()*16);if(Math.hypot(x,z-6)<40)continue;const y=this.modTopY(x,z);if(this.getGen(x,y,z)===2)this.setGen(x,y+1,z,rng()<0.5?23:148,0,true)}}
+  if(k==='egypt'){for(let t=0;t<2;t++){const x=wx+1+Math.floor(rng()*14),z=wz+1+Math.floor(rng()*14);if(Math.hypot(x,z-6)<46)continue;const y=this.modTopY(x,z);if(this.getGen(x,y,z)===10&&rng()<0.5){const hh=2+Math.floor(rng()*2);for(let i=1;i<=hh;i++)this.setGen(x,y+i,z,42,0,true)}}}
+  if(k==='bethlehem'||k==='medieval'){for(let t=0;t<6;t++){const x=wx+Math.floor(rng()*16),z=wz+Math.floor(rng()*16);if(Math.hypot(x,z-6)<44)continue;const y=this.modTopY(x,z);if(this.getGen(x,y,z)===2)this.setGen(x,y+1,z,rng()<0.12?22:23,0,true)}}
+  if(cx===0&&cz===0)TT_ERAS[k].build(this); // the hand-built landmark, always right by the arrival pad
+  const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0&&!BLOCKS[bl[i]].leaves)continue;bl[i]=id;c.meta[i]=meta}}
+  if(this.savedMods){const sm=this.savedMods[cx+','+cz];if(sm){for(const [i,v] of sm){bl[i]=v&255;c.meta[i]=v>>8;c.mods.set(i,v)}}const sb=this.savedBents&&this.savedBents[cx+','+cz];if(sb)for(const [i,be] of sb)c.bents.set(+i,be)}
+  this.applyPendingLoot(c);this.lightChunk(c);this.relightDirty();return c};
+// ---- landmark helpers (x,z are world coords; y is absolute) ----
+function ttS(w,x,y,z,id,meta){w.setGen(x,y,z,id,meta||0,false)}
+function ttF(w,x0,y0,z0,x1,y1,z1,id,meta){w.fill(Math.min(x0,x1),Math.min(y0,y1),Math.min(z0,z1),Math.max(x0,x1),Math.max(y0,y1),Math.max(z0,z1),id,meta||0)}
+function ttPad(w,x,z,id,r){r=r||2;ttF(w,x-r,TT_G,z-r,x+r,TT_G,z+r,id);for(const [dx,dz] of [[-r,-r],[r,-r],[-r,r],[r,r]])ttS(w,x+dx,TT_G+1,z+dz,158)}
+function ttChest(w,x,y,z,facing,list){ttS(w,x,y,z,39,facing);const items=new Array(27).fill(null);list.forEach((s,i)=>{items[i]={id:s[0],count:s[1]}});const c=w.getChunk(x>>4,z>>4);
+  if(c&&c.generated)c.bents.set(cidx(x&15,y,z&15),{items});else{const kk=chunkKey(x>>4,z>>4);let l=w.pendingLoot.get(kk);if(!l){l=[];w.pendingLoot.set(kk,l)}l.push([x&15,y,z&15,items])}}
+function ttTree(w,x,z,log,leaf,th,r){const y=TT_G;for(let i=1;i<=th;i++)ttS(w,x,y+i,z,log);for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++)for(let dy=th-r+1;dy<=th+1;dy++){if(Math.abs(dx)+Math.abs(dz)+(dy>th?1:0)>r+1)continue;if(!dx&&!dz&&dy<=th)continue;ttS(w,x+dx,y+dy,z+dz,leaf)}}
+
+// ---- Dinosaur Era ----
+function ttBuildDinos(w){const G=TT_G;
+  ttPad(w,0,24,30,2);
+  // erupting volcano behind the jungle
+  const vx=-24,vz=-26,R0=17,H=26;
+  for(let dx=-R0-1;dx<=R0+1;dx++)for(let dz=-R0-1;dz<=R0+1;dz++){const d=Math.hypot(dx,dz);if(d>R0)continue;const t=1-d/R0;let h=Math.round(H*Math.pow(t,1.25));const crater=d<4;if(crater)h=H-5;
+    for(let y=G+1;y<=G+h;y++){const rr=w.nM?0:0;ttS(w,vx+dx,y,vz+dz,(y>G+h-2&&!crater)?140:((dx*3+dz*5+y)&3)===0?125:140)}
+    if(crater){ttS(w,vx+dx,G+h,vz+dz,9);if(d<2)ttS(w,vx+dx,G+h+1,vz+dz,9)}
+    else if(h>4&&((dx+dz)&3)===0&&d<R0-3)ttS(w,vx+dx,G+h,vz+dz,126)}
+  for(let i=0;i<5;i++)ttS(w,vx,G+H-4+i,vz,9); // lava column rising from the crater
+  for(let i=1;i<12;i++){const yy=G+H-5-Math.round(i*1.6);ttS(w,vx+3+Math.round(i*0.6),yy,vz+2,9)} // lava stream down the slope
+  // giant prehistoric trees and ferns
+  for(const [x,z] of [[-16,6],[-12,-8],[14,-10],[18,4],[-20,16],[22,14],[8,-22],[-6,-16],[26,-2]])ttTree(w,x,z,15,16,9,3);
+  for(const [x,z] of [[-9,12],[10,12],[-5,-4],[6,-2],[15,16],[-15,18],[-24,4],[24,8],[3,-12],[-13,-14]]){ttS(w,x,G+1,z,15);ttS(w,x,G+2,z,15);for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1]])ttS(w,x+dx,G+2,z+dz,16);ttS(w,x,G+3,z,16)} // giant ferns
+  for(let i=0;i<26;i++){const a=i*2.4,r=8+(i*7)%30,x=Math.round(Math.cos(a)*r),z=Math.round(Math.sin(a)*r)+4;if(Math.abs(x)<4&&z>18)continue;if(w.getGen(x,G,z)===2)ttS(w,x,G+1,z,i%3?23:148)}
+  // fossil dig site with the amber and fossil chest
+  ttF(w,-9,G,8,-5,G,12,11);ttF(w,-9,G-1,8,-5,G-1,12,3);
+  for(let i=0;i<5;i++)ttS(w,-9+i,G,10,283===0?0:67);ttS(w,-9,G+1,10,67);ttS(w,-5,G+1,10,67);
+  for(const [x,z] of [[-9,8],[-5,8],[-9,12],[-5,12]])ttS(w,x,G+1,z,61);
+  ttChest(w,-7,G,10,0,[[283,5],[262,4],[24,2],[12,3],[308,1],[305,3]]);
+  ttS(w,-7,G+1,9,32,0);
+}
+// ---- Ancient Egypt ----
+function ttBuildEgypt(w){const G=TT_G;
+  ttPad(w,0,30,19,2);
+  const px=0,pz=-8,B=15;
+  for(let i=0;i<=B;i++){const r=B-i;ttF(w,px-r,G+1+i,pz-r,px+r,G+1+i,pz+r,i===B?24:19)}
+  // entrance on the south face, corridor and the pharaoh treasure chamber
+  ttF(w,px-1,G+1,pz+B-3,px+1,G+3,pz+B,0);ttF(w,px-1,G+1,pz,px+1,G+3,pz+B-3,0);
+  ttF(w,px-4,G+1,pz-4,px+4,G+5,pz+3,0);ttF(w,px-4,G,pz-4,px+4,G,pz+3,24);
+  for(const [dx,dz] of [[-4,-4],[4,-4],[-4,3],[4,3]])ttF(w,px+dx,G+1,pz+dz,px+dx,G+5,pz+dz,79);
+  ttS(w,px,G+5,pz,53);ttS(w,px-3,G+3,pz-4,32,0);ttS(w,px+3,G+3,pz-4,32,0);
+  ttF(w,px-1,G+1,pz-3,px+1,G+2,pz-2,262===0?0:24); // golden sarcophagus
+  ttChest(w,px-3,G+1,pz-3,2,[[262,10],[266,5],[24,3],[308,2],[263,2],[260,4]]);
+  ttChest(w,px+3,G+1,pz-3,2,[[262,8],[266,4],[24,2],[283,3],[I.golden_sword,1]]);
+  // entrance pillars
+  for(const dx of [-3,3]){ttF(w,px+dx,G+1,pz+B+1,px+dx,G+5,pz+B+1,19);ttS(w,px+dx,G+6,pz+B+1,24)}
+  ttF(w,px-3,G+6,pz+B+1,px+3,G+6,pz+B+1,19);
+  // smaller pyramids far behind
+  for(const [sx,sz,sb] of [[-30,-34,7],[26,-38,6]])for(let i=0;i<=sb;i++){const r=sb-i;ttF(w,sx-r,G+1+i,sz-r,sx+r,G+1+i,sz+r,19)}
+  // the Sphinx, east of the pyramid, facing the arrival pad
+  const sx=28,sz=4;
+  ttF(w,sx-4,G,sz-10,sx+4,G,sz+11,19);
+  ttF(w,sx-3,G+1,sz-9,sx+3,G+5,sz+5,19); // lion body
+  ttF(w,sx-4,G+1,sz+6,sx-3,G+2,sz+11,19);ttF(w,sx+3,G+1,sz+6,sx+4,G+2,sz+11,19); // front paws
+  ttF(w,sx-2,G+6,sz+2,sx+2,G+11,sz+6,19); // head
+  ttF(w,sx-3,G+6,sz+1,sx-3,G+11,sz+6,79);ttF(w,sx+3,G+6,sz+1,sx+3,G+11,sz+6,79); // striped headdress sides
+  ttF(w,sx-2,G+12,sz+1,sx+2,G+12,sz+6,79);
+  ttS(w,sx-1,G+9,sz+7,76);ttS(w,sx+1,G+9,sz+7,76); // eyes
+  ttF(w,sx-1,G+7,sz+7,sx+1,G+7,sz+7,19);
+  ttF(w,sx-1,G+3,sz-11,sx+1,G+4,sz-10,19); // tail
+  for(const [x,z] of [[-22,18],[-26,8],[20,22],[-16,26],[34,20]]){ttS(w,x,G+1,z,42);ttS(w,x,G+2,z,42)}
+}
+
+// ---- Bethlehem ----
+function ttBuildBethlehem(w){const G=TT_G;
+  ttPad(w,0,20,13,2);
+  const sx=0,sz=-2; // stable: open toward the south (the arrival pad)
+  ttF(w,sx-6,G,sz-5,sx+6,G,sz+5,4);
+  for(const [dx,dz] of [[-6,-5],[6,-5],[-6,5],[6,5],[-6,0],[6,0],[0,-5]])ttF(w,sx+dx,G+1,sz+dz,sx+dx,G+5,sz+dz,15);
+  ttF(w,sx-6,G+1,sz-5,sx+6,G+4,sz-5,5); // back wall
+  ttF(w,sx-6,G+1,sz-4,sx-6,G+4,sz+4,5);ttF(w,sx+6,G+1,sz-4,sx+6,G+4,sz+4,5); // side walls
+  ttF(w,sx-5,G+1,sz+5,sx-2,G+2,sz+5,51);ttF(w,sx+2,G+1,sz+5,sx+5,G+2,sz+5,51); // low front wall, doorway in the middle
+  for(let i=0;i<=6;i++){const zz=6-i;ttF(w,sx-7,G+5+i,sz-zz,sx+7,G+5+i,sz+zz,46);if(i<6){ttF(w,sx-7,G+5+i,sz-zz+1,sx+7,G+5+i,sz-zz+1,0)}}
+  for(let i=0;i<6;i++){ttF(w,sx-7,G+6+i,sz-(5-i),sx-7,G+6+i,sz+(5-i),5);ttF(w,sx+7,G+6+i,sz-(5-i),sx+7,G+6+i,sz+(5-i),5)}
+  ttF(w,sx-7,G+5,sz-6,sx+7,G+5,sz-6,51);ttF(w,sx-7,G+5,sz+6,sx+7,G+5,sz+6,51);
+  // manger and hay
+  ttF(w,sx-1,G+1,sz-3,sx+1,G+1,sz-3,144);ttS(w,sx-1,G+2,sz-3,182,0);ttS(w,sx+1,G+2,sz-3,182,0);
+  ttS(w,sx-4,G+1,sz-3,144);ttS(w,sx-4,G+2,sz-3,144);ttS(w,sx+4,G+1,sz-3,144);ttS(w,sx+4,G+1,sz-2,144);
+  ttS(w,sx-3,G+1,sz+3,144);ttS(w,sx+3,G+1,sz+3,144);
+  // warm lanterns
+  for(const [dx,dz] of [[-5,-4],[5,-4],[-5,4],[5,4]])ttS(w,sx+dx,G+1,sz+dz,158);
+  ttS(w,sx,G+4,sz-4,158);ttS(w,sx-2,G+4,sz+5,158);ttS(w,sx+2,G+4,sz+5,158);
+  ttChest(w,sx+4,G+1,sz,1,[[262,6],[266,3],[24,2],[POTION_IDS.regen,1],[POTION_IDS.fire_res,1],[308,1]]); // the Wise Men's gifts
+  // little Bethlehem houses with glowing windows
+  for(const [hx,hz] of [[-18,-6],[17,-8],[-16,10],[18,9]]){ttF(w,hx-3,G,hz-3,hx+3,G,hz+3,4);ttF(w,hx-3,G+1,hz-3,hx+3,G+4,hz+3,19);ttF(w,hx-2,G+1,hz-2,hx+2,G+4,hz+2,0);
+    ttS(w,hx,G+1,hz+3,0);ttS(w,hx,G+2,hz+3,0);ttS(w,hx-2,G+3,hz+3,53);ttS(w,hx+2,G+3,hz+3,53);ttS(w,hx-3,G+3,hz,53);ttS(w,hx+3,G+3,hz,53);
+    ttF(w,hx-4,G+5,hz-4,hx+4,G+5,hz+4,51);ttF(w,hx-3,G+6,hz-3,hx+3,G+6,hz+3,51);ttF(w,hx-1,G+7,hz-1,hx+1,G+7,hz+1,51);ttS(w,hx,G+1,hz-1,158)}
+  // olive trees and a path of lanterns from the pad
+  for(const [x,z] of [[-10,4],[10,2],[-24,-16],[24,-16],[-8,-18],[9,-18]])ttTree(w,x,z,15,16,4,2);
+  for(const z of [10,15]){ttS(w,-2,G+1,z,158);ttS(w,2,G+1,z,158)}
+  ttF(w,-1,G,8,1,G,19,13);
+}
+// ---- Medieval Castle ----
+function ttBuildMedieval(w){const G=TT_G;
+  ttPad(w,0,40,4,2);
+  const cx=0,cz=-2,HW=16,HD=14,WH=9;
+  ttF(w,cx-HW-1,G,cz-HD-1,cx+HW+1,G,cz+HD+1,4);
+  ttF(w,cx-HW,G+1,cz-HD,cx+HW,G+1,cz+HD,2);
+  // curtain walls with battlements
+  for(let dx=-HW;dx<=HW;dx++)for(const dz of [-HD,HD]){ttF(w,cx+dx,G+1,cz+dz,cx+dx,G+WH,cz+dz,((dx+40)%5===0)?4:52);if((dx&1)===0)ttS(w,cx+dx,G+WH+1,cz+dz,52)}
+  for(let dz=-HD;dz<=HD;dz++)for(const dx of [-HW,HW]){ttF(w,cx+dx,G+1,cz+dz,cx+dx,G+WH,cz+dz,((dz+40)%5===0)?4:52);if((dz&1)===0)ttS(w,cx+dx,G+WH+1,cz+dz,52)}
+  // corner towers
+  for(const [dx,dz] of [[-HW,-HD],[HW,-HD],[-HW,HD],[HW,HD]]){ttF(w,cx+dx-2,G+1,cz+dz-2,cx+dx+2,G+WH+5,cz+dz+2,52);ttF(w,cx+dx-1,G+1,cz+dz-1,cx+dx+1,G+WH+4,cz+dz+1,0);
+    for(let a=-2;a<=2;a++)for(const b of [-2,2]){if((a&1)===0){ttS(w,cx+dx+a,G+WH+6,cz+dz+b,52);ttS(w,cx+dx+b,G+WH+6,cz+dz+a,52)}}
+    ttS(w,cx+dx,G+WH+5,cz+dz,158);ttS(w,cx+dx,G+WH+6,cz+dz-2,161)}
+  // gatehouse on the south wall
+  ttF(w,cx-3,G+1,cz+HD,cx+3,G+WH+3,cz+HD+1,52);ttF(w,cx-1,G+1,cz+HD,cx+1,G+4,cz+HD+1,0);
+  ttF(w,cx-3,G+WH+4,cz+HD,cx+3,G+WH+4,cz+HD+1,52);for(let dx=-3;dx<=3;dx+=2)ttS(w,cx+dx,G+WH+5,cz+HD+1,52);
+  ttS(w,cx-2,G+6,cz+HD+1,158);ttS(w,cx+2,G+6,cz+HD+1,158);
+  ttF(w,cx-1,G,cz+HD+2,cx+1,G,cz+HD+6,5); // wooden bridge path
+  // keep at the back of the courtyard
+  const kx=cx,kz=cz-7;
+  ttF(w,kx-6,G+1,kz-5,kx+6,G+12,kz+5,52);ttF(w,kx-5,G+1,kz-4,kx+5,G+11,kz+4,0);ttF(w,kx-5,G+6,kz-4,kx+5,G+6,kz+4,5);
+  ttF(w,kx-1,G+1,kz+5,kx+1,G+3,kz+5,0);
+  for(let dx=-6;dx<=6;dx++)for(const dz of [-5,5])if((dx&1)===0)ttS(w,kx+dx,G+13,kz+dz,52);
+  for(let dz=-5;dz<=5;dz++)for(const dx of [-6,6])if((dz&1)===0)ttS(w,kx+dx,G+13,kz+dz,52);
+  for(const dx of [-4,0,4]){ttS(w,kx+dx,G+4,kz+5,17);ttS(w,kx+dx,G+9,kz+5,17)}
+  ttS(w,kx,G+13,kz,160);
+  // royal armory in the keep
+  ttChest(w,kx-3,G+1,kz-3,0,[[I.iron_helmet,1],[I.iron_chestplate,1],[I.iron_leggings,1],[I.iron_boots,1],[I.iron_sword,1],[513,1]]);
+  ttChest(w,kx+3,G+1,kz-3,0,[[I.diamond_chestplate,1],[I.diamond_sword,1],[513,1],[262,6],[272,4]]);
+  ttS(w,kx,G+1,kz-4,158);
+  // courtyard details: banners, torches, hay, well
+  for(const dx of [-8,8]){ttF(w,cx+dx,G+1,cz+4,cx+dx,G+5,cz+4,15);ttS(w,cx+dx,G+5,cz+5,dx<0?160:161);ttS(w,cx+dx,G+4,cz+5,dx<0?160:161)}
+  ttS(w,cx-10,G+1,cz+9,144);ttS(w,cx-10,G+2,cz+9,144);ttS(w,cx-9,G+1,cz+9,144);
+  ttF(w,cx+9,G+1,cz+8,cx+11,G+1,cz+10,4);ttF(w,cx+10,G+1,cz+9,cx+10,G+1,cz+9,8);
+  for(const dx of [-5,5])ttS(w,cx+dx,G+1,cz+HD-1,32,0);
+}
+
+// ---- World War II, 1944 (historic, no symbols) ----
+function ttBuildWW2(w){const G=TT_G;
+  ttPad(w,1,26,11,2);
+  // zigzag sandbag trench with wooden duckboards
+  for(let x=-26;x<=26;x++){const zc=14+((Math.floor((x+26)/6)&1)?2:0);
+    for(let dz=-1;dz<=1;dz++){ttF(w,x,G-1,zc+dz,x,G,zc+dz,0);ttS(w,x,G-2,zc+dz,5)}
+    ttS(w,x,G,zc-2,19);ttS(w,x,G+1,zc-2,19);ttS(w,x,G,zc+2,19);if((x&1)===0)ttS(w,x,G+1,zc+2,19)}
+  // two concrete bunkers
+  for(const [bx,bz] of [[-13,-2],[14,-3]]){
+    ttF(w,bx-5,G,bz-4,bx+5,G,bz+4,68);ttF(w,bx-5,G+1,bz-4,bx+5,G+4,bz+4,68);ttF(w,bx-4,G+1,bz-3,bx+4,G+3,bz+3,0);
+    ttF(w,bx-6,G+5,bz-5,bx+6,G+5,bz+5,68);
+    ttF(w,bx-3,G+3,bz+4,bx+3,G+3,bz+4,0); // firing slit facing the pad
+    ttF(w,bx-1,G+1,bz-4,bx+1,G+2,bz-4,0); // back door
+    ttS(w,bx,G+1,bz,158);for(let dx=-4;dx<=4;dx+=2){ttS(w,bx+dx,G+1,bz+5,19);ttS(w,bx+dx,G+2,bz+5,19)}
+    ttChest(w,bx+3,G+1,bz-2,2,[[260,6],[272,4],[32,6],[289,3]])}
+  // supply crates
+  for(const [x,z,h] of [[-4,4,1],[-3,4,2],[-4,5,1],[5,3,1],[6,3,1],[5,4,2]]){ttF(w,x,G+1,z,x,G+h,z,5)}
+  ttChest(w,-2,G+1,5,0,[[260,8],[272,5],[32,8],[289,4],[283,2]]);
+  // wooden watchtower
+  const tx=27,tz=-8;
+  for(const [dx,dz] of [[-2,-2],[2,-2],[-2,2],[2,2]])ttF(w,tx+dx,G+1,tz+dz,tx+dx,G+11,tz+dz,15);
+  for(let y=G+3;y<=G+9;y+=3){ttS(w,tx-1,y,tz-2,15);ttS(w,tx+1,y,tz-2,15)}
+  ttF(w,tx-3,G+11,tz-3,tx+3,G+11,tz+3,5);
+  for(let a=-3;a<=3;a++)for(const b of [-3,3]){ttS(w,tx+a,G+12,tz+b,61);ttS(w,tx+b,G+12,tz+a,61)}
+  for(const [dx,dz] of [[-3,-3],[3,-3],[-3,3],[3,3]])ttF(w,tx+dx,G+12,tz+dz,tx+dx,G+15,tz+dz,15);
+  for(let i=0;i<=7;i++){const r=3-Math.floor(i/2);ttF(w,tx-r,G+15+Math.min(i,2),tz-r,tx+r,G+15+Math.min(i,2),tz+r,51)}
+  ttS(w,tx,G+12,tz,158);
+  // shell craters and bare trees
+  for(const [x,z,r] of [[-24,-10,3],[22,6,2],[-8,-16,3],[9,-20,2]]){for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){const d=Math.hypot(dx,dz);if(d<r-0.3){ttS(w,x+dx,G,z+dz,0);ttS(w,x+dx,G-1,z+dz,3)}else if(d<r+0.8)ttS(w,x+dx,G+1,z+dz,3)}}
+  for(const [x,z] of [[-30,0],[30,12],[-20,-22],[18,-26]]){for(let i=1;i<=6;i++)ttS(w,x,G+i,z,15);ttS(w,x+1,G+5,z,15);ttS(w,x-1,G+4,z,15)}
+}
+// ---- Apollo 11 Moon Landing, 1969 ----
+function ttBuildMoon(w){const G=TT_G;
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)ttS(w,dx,G,22+dz,Math.abs(dx)===2||Math.abs(dz)===2?67:68);
+  const lx=0,lz=-6;
+  for(let dx=-9;dx<=9;dx++)for(let dz=-9;dz<=9;dz++)if(Math.hypot(dx,dz)<9.5)ttS(w,lx+dx,G,lz+dz,((dx+dz)&1)?75:67); // landing pad foil
+  // four splayed legs with footpads
+  for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+    for(let i=0;i<4;i++){const x=lx+sx*(3+i),z=lz+sz*(3+i);ttS(w,x,G+4-i,z,25);if(i<3)ttS(w,x,G+3-i,z,25)}
+    const fx=lx+sx*6,fz=lz+sz*6;ttF(w,fx-1,G+1,fz,fx+1,G+1,fz,72);ttF(w,fx,G+1,fz-1,fx,G+1,fz+1,72)}
+  // descent stage: gold foil
+  ttF(w,lx-3,G+4,lz-3,lx+3,G+6,lz+3,24);
+  for(const [dx,dz] of [[-3,-3],[3,-3],[-3,3],[3,3]])ttF(w,lx+dx,G+4,lz+dz,lx+dx,G+6,lz+dz,114);
+  ttF(w,lx-4,G+5,lz-1,lx-4,G+5,lz+1,114);ttF(w,lx+4,G+5,lz-1,lx+4,G+5,lz+1,114);ttF(w,lx-1,G+5,lz-4,lx+1,G+5,lz-4,114);
+  ttS(w,lx,G+3,lz,78); // engine bell
+  // ascent stage: silver, with windows and hatch facing the pad
+  ttF(w,lx-3,G+7,lz-2,lx+3,G+10,lz+2,25);ttF(w,lx-2,G+7,lz-3,lx+2,G+9,lz-3,25);ttF(w,lx-2,G+7,lz+3,lx+2,G+10,lz+3,25);
+  ttF(w,lx-2,G+11,lz-1,lx+2,G+11,lz+1,25);ttF(w,lx-1,G+11,lz-2,lx+1,G+11,lz+2,25);
+  ttF(w,lx-2,G+9,lz+4,lx-1,G+9,lz+4,76);ttF(w,lx+1,G+9,lz+4,lx+2,G+9,lz+4,76);ttF(w,lx-1,G+7,lz+4,lx+1,G+7,lz+4,114); // dark windows, gold hatch
+  ttS(w,lx,G+12,lz,106);ttS(w,lx-3,G+11,lz-2,106);ttS(w,lx+3,G+11,lz-2,106); // antennas
+  // ladder down the front
+  for(let y=G+1;y<=G+6;y++)ttS(w,lx,y,lz+5,38,0);
+  // American flag beside the lander
+  const fx=12,fz=1;
+  ttF(w,fx,G+1,fz,fx,G+9,fz,170);ttS(w,fx,G,fz,72);
+  for(let i=0;i<7;i++)for(let j=1;j<=10;j++)ttS(w,fx+j,G+9-i,fz,i%2?20:27);
+  for(let i=0;i<4;i++)for(let j=1;j<=4;j++)ttS(w,fx+j,G+9-i,fz,79);
+  for(const [i,j] of [[0,1],[0,3],[1,2],[1,4],[2,1],[2,3],[3,2],[3,4]])ttS(w,fx+j,G+9-i,fz,20);
+  // lunar sample chest and science experiments
+  ttChest(w,-10,G+1,0,3,[[263,2],[260,4],[266,2],[262,3],[308,1]]);
+  ttF(w,-11,G+1,3,-10,G+1,3,25);ttS(w,-13,G+1,-2,25);ttS(w,-13,G+2,-2,106);ttS(w,-12,G+1,-3,72);
+  // big craters around
+  for(const [x,z,r] of [[-22,-18,5],[20,-22,4],[26,10,3],[-26,8,4],[6,-30,6],[30,24,3]]){for(let dx=-r-1;dx<=r+1;dx++)for(let dz=-r-1;dz<=r+1;dz++){const d=Math.hypot(dx,dz);if(d<r){const dep=Math.round((1-d/r)*3);for(let y=0;y<dep;y++)ttS(w,x+dx,G-y,z+dz,0);ttS(w,x+dx,G-dep,z+dz,68)}else if(d<r+1.2)ttS(w,x+dx,G+1,z+dz,67)}}
+  for(const [x,z] of [[-14,14],[16,16],[-30,-4],[28,-6],[12,26],[-10,-24],[20,2]])ttS(w,x,G+1,z,68);
+}
+// ---- travel ----
+function ttAlias(s){s=String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(!s)return null;
+  const A={dinos:['dinos','dino','dinosaur','dinosaurs','dinosaurer','jurassic','prehistoric','cretaceous'],egypt:['egypt','ancientegypt','pyramid','pyramids','sphinx','pharaoh'],
+    bethlehem:['bethlehem','jesus','birthofjesus','jesusbirth','nativity','christmas','manger','birth'],medieval:['medieval','castle','medievalcastle','knights','knight','middleages'],
+    ww2:['ww2','wwii','worldwar2','worldwarii','worldwar','1944','war'],moon:['moon','apollo','apollo11','moonlanding','lunar','space','1969'],present:['present','presentday','today','home','back','now','overworld','return']};
+  for(const k in A)if(A[k].includes(s))return k;for(const k in A)if(A[k].some(a=>a.startsWith(s)&&s.length>=2))return k;return null}
+function ttSwap(toKey){const p=player;if(p.riding)p.riding.dismount();stashDimension();
+  let target=game.dims[toKey];if(!target)target=toKey==='over'?{world:new World(game.seed),ents:[],furn:new Map()}:modDimRestore(toKey);
+  world=target.world;entities.push(...target.ents);for(const [kk,v] of target.furn)activeFurnaces.set(kk,v);particles.length=0}
+function ttTravel(k,say){say=say||showMessage;const p=player;if(!world||game.state!=='playing')return false;
+  if(!ttOn()){say('Time Travel is off. Switch it on in Fun Mods.');return false}
+  if(game.gui)closeGui();
+  if(k==='present'){if(!ttHere()){say('You are already in Present Day.');return false}
+    const from=world.dimKey;ttSwap('over');const h=game.tt&&game.tt.home;
+    if(h){ensureChunks(h[0],h[2],3);p.x=h[0];p.y=h[1];p.z=h[2];p.yaw=h[3];p.pitch=h[4]}else{const s=game.worldSpawn||findSurfaceSpawn(0,0);ensureChunks(s[0],s[2],3);const q=safeSpotNear(s[0],s[2]);p.x=q[0];p.y=q[1];p.z=q[2]}
+    p.vx=p.vy=p.vz=0;p.fallDist=0;game.tt=game.tt||{};game.tt.era=null;ttArriveFx('present');return true}
+  const e=TT_ERAS[k];if(!e){say('Unknown era. Try: '+TT_KEYS.join(', '));return false}
+  if(world.dimKey===k){say('You are already in '+e.name+' ('+e.year+').');return false}
+  game.tt=game.tt||{};
+  if(!ttHere()){ // leaving the present: remember exactly where you stood (in the Overworld, or wherever you were)
+    if(world.dimKey!=='over'){goHome()}
+    game.tt.home=[p.x,p.y,p.z,p.yaw,p.pitch]}
+  ttSwap(k);world.time=e.time;
+  const pd=e.pad;ensureChunks(pd[0],pd[2],3);
+  p.x=pd[0];p.z=pd[2];let y=pd[1];for(let yy=pd[1]+6;yy>pd[1]-4;yy--){if(world.getBlock(Math.floor(pd[0]),yy-1,Math.floor(pd[2]))!==0&&world.getBlock(Math.floor(pd[0]),yy,Math.floor(pd[2]))===0){y=yy;break}}
+  p.y=y;p.yaw=pd[3];p.pitch=pd[4];p.vx=p.vy=p.vz=0;p.fallDist=0;ensureChunks(p.x,p.z,3);
+  game.tt.era=k;ttPopulate(k);ttArriveFx(k);return true}
+function ttPopulate(k){const e=TT_ERAS[k];if(world.populated.has('tt:'+k))return;world.populated.add('tt:'+k);
+  const put=(t,x,z)=>{let y=TT_G+1;for(let yy=TT_G+8;yy>TT_G-4;yy--){if(world.getBlock(x,yy-1,z)!==0&&world.getBlock(x,yy,z)===0){y=yy;break}}const m=new Mob(t,x+0.5,y,z+0.5);m.noDespawn=true;entities.push(m);return m};
+  if(k==='bethlehem'){put('sheep',-4,3);put('sheep',-6,5);put('cow',5,2);put('horse',6,5);put('sheep',4,-8)}
+  if(k==='dinos'){put('cow',-14,14);put('pig',13,10);put('sheep',16,18);put('chicken',-12,18)}
+  if(k==='medieval'){put('horse',-8,24);put('horse',8,26)}
+  if(k==='ww2'){if(MOBDEF.tank)put('tank',-7,2);if(MOBDEF.flak)put('flak',10,7);if(MOBDEF.car)put('car',8,-8)}}
+function ttArriveFx(k){const e=TT_ERAS[k];let f=document.getElementById('ttfx');
+  if(!f){f=document.createElement('div');f.id='ttfx';f.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:60;opacity:0;transition:opacity .25s;background:radial-gradient(circle,#fff 0%,#9ff 35%,#66f 70%,#204 100%)';document.body.appendChild(f);
+    const b=document.createElement('div');b.id='ttbanner';b.style.cssText='position:fixed;left:0;right:0;top:22%;text-align:center;pointer-events:none;z-index:61;opacity:0;transition:opacity .6s;text-shadow:3px 3px 0 #000,0 0 18px #8ef;font-family:inherit';document.body.appendChild(b)}
+  f.style.opacity=0.95;setTimeout(()=>{f.style.opacity=0},650);
+  const b=document.getElementById('ttbanner');b.innerHTML='<div style="font-size:46px;color:#fff;letter-spacing:3px"></div><div style="font-size:24px;color:#9ff;margin-top:6px"></div>';b.children[0].textContent=e.name;b.children[1].textContent=e.year+(k==='moon'?'  -  low gravity!':k==='present'?'  -  back home':'');
+  b.style.opacity=1;clearTimeout(ttArriveFx.t);ttArriveFx.t=setTimeout(()=>{b.style.opacity=0},3800);
+  playSound('enderman_tp',1,0.7);setTimeout(()=>playSound('portal',0.7,1.4),250);setTimeout(()=>playSound(k==='present'?'levelup':'totem',0.6,1.2),700);
+  spawnParticles('portal',player.x,player.y+1,player.z,40);
+  showMessage(k==='present'?'Back in Present Day, right where you left!':'Welcome to '+e.name+', '+e.year+'! Open the Time Watch or type /era present to go home.')}
+// ---- Time Machine GUI ----
+function ttOpen(){if(!world||game.state!=='playing'||player.dead)return false;if(!ttOn()){showMessage('Time Travel is off. Switch it on in Fun Mods.');return false}
+  if(game.gui&&game.gui.type!=='timemachine')closeGui();if(game.paused)return false;
+  let g=document.getElementById('ttGui');
+  if(!g){g=document.createElement('div');g.id='ttGui';g.className='gui';document.body.appendChild(g)}
+  const here=ttHere()||'present';
+  g.innerHTML='<div class="panel" style="text-align:center;min-width:340px;width:min(94vw,560px);max-height:92vh;overflow:auto;box-sizing:border-box;background:linear-gradient(#2b3a67,#1a2140);color:#eef;border:4px solid #7fdfff"><h3 style="color:#9ff;letter-spacing:2px;margin:4px 0">Time Machine</h3><div style="font-size:13px;color:#cde;margin-bottom:8px">Pick an era and press Travel. You are now in: <b style="color:#ff8">'+TT_ERAS[here].name+'</b></div><div id="ttList"></div><div class="btnrow" style="margin-top:8px"><button class="btn half" id="ttClose">Close</button></div></div>';
+  const list=g.querySelector('#ttList');
+  for(const k of TT_KEYS){const e=TT_ERAS[k];const row=document.createElement('div');row.dataset.era=k;
+    row.style.cssText='display:flex;align-items:center;gap:10px;text-align:left;padding:6px 8px;margin:4px 0;border-radius:6px;background:'+(k===here?'rgba(120,255,255,.22)':'rgba(255,255,255,.07)');
+    const txt=document.createElement('div');txt.style.flex='1';const t1=document.createElement('div');t1.style.cssText='font-weight:bold;color:#fff';t1.textContent=e.name+'  ';const yr=document.createElement('span');yr.style.color='#fd6';yr.textContent=e.year;t1.appendChild(yr);
+    const t2=document.createElement('div');t2.style.cssText='font-size:12px;color:#bcd';t2.textContent=e.desc;txt.appendChild(t1);txt.appendChild(t2);row.appendChild(txt);
+    const b=document.createElement('button');b.className='btn half';b.style.cssText='flex:0 0 96px;width:96px';b.textContent=k===here?'Here':'Travel';b.disabled=k===here;b.dataset.travel=k;b.onclick=()=>ttTravel(k);row.appendChild(b);list.appendChild(row)}
+  g.querySelector('#ttClose').onclick=()=>closeGui();
+  openGui('timemachine');playSound('click');return true}
+function ttCmd(args,say){if(!ttOn()){say('Time Travel is off. Switch it on in Fun Mods.');return}
+  if(!args.length){ttOpen();say('Eras: '+TT_KEYS.map(k=>k+' ('+TT_ERAS[k].year+')').join(', '));return}
+  const k=ttAlias(args.join(''));if(!k){say('Unknown era "'+args.join(' ')+'". Try: '+TT_KEYS.join(', '));return}ttTravel(k,say)}
+function ttGrav(){const k=ttHere();return k&&TT_ERAS[k].grav||1}
+function ttJump(){const k=ttHere();return k&&TT_ERAS[k].jump||1}
+
 boot();
 </script>
 </body>
