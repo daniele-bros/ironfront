@@ -684,6 +684,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn" id="btnDiff">Difficulty: Normal</button>
   <button class="btn" id="btnFun" style="color:#ff6">Fun Mods: None</button>
   <button class="btn" id="btnWorldType">World Type: Normal</button>
+  <button class="btn" id="btnKillExpand" style="color:#7fffa0">3×3 Kill-to-Expand: OFF</button>
   <div id="lifePicker" style="display:none;width:min(92vw,420px);text-align:left;margin:6px 0 8px">
     <div class="hint" style="color:#aaa;margin:0 0 6px">Survive in a real place. Stay warm, drink clean water, hunt and cook. Pick Alaskan Wilderness, Amazon Jungle, Desert, Ocean Only, or Deserted Island.</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
@@ -769,6 +770,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn" id="btnModeP">Game Mode: Survival</button>
   <button class="btn" id="btnGuideP">Crafting Guide...</button>
   <button class="btn" id="btnWarBattleP">War Battles...</button>
+  <button class="btn" id="btnKillExpandP" style="color:#7fffa0">3×3 Kill-to-Expand: OFF</button>
   <button class="btn" id="btnModMakerP">Mod Maker...</button>
   <button class="btn" id="btnSaveQuit">Save and Quit to Title</button>
 </div>
@@ -2315,7 +2317,7 @@ class World{
     const s=seed|0;this.nT=new Simplex(s);this.nH=new Simplex(s+1);this.nM=new Simplex(s+2);this.nD=new Simplex(s+3);this.nTemp=new Simplex(s+4);this.nHum=new Simplex(s+5);
     this.nC1=new Simplex(s+6);this.nC2=new Simplex(s+7);this.nC3=new Simplex(s+8);this.nC4=new Simplex(s+11);this.nC5=new Simplex(s+12);this.nVar=new Simplex(s+9);this.nR=new Simplex(s+10);
     this.dirtyLight=new Set();
-    this.gen=(this.nether||this.end||this.lava)?1:(game.gen||1);this.oneBlock=!this.nether&&!this.end&&!this.lava&&!this.modDim&&!!(game.mods&&game.mods.oneblock); /* oneBlockV1: a void world, fixed when the world is made */this.war2=!this.nether&&!this.end&&!this.lava&&!!(game.mods&&game.mods.war2);this._w2c=new Map();if(this.war2)(this.keepClear||(this.keepClear=[])).push([-24,416,24,464,58],[-24,-464,24,-416,58],[110,360,190,440,58],[110,-440,190,-360,58]);/* no tree or canopy is ever generated over the Jungle War bases, whichever chunk grows it */if(this.gen>=2)this.nP=new Simplex(s+14); // nP: ridged noise for the tall peaks of gen 2
+    this.gen=(this.nether||this.end||this.lava)?1:(game.gen||1);this.oneBlock=!this.nether&&!this.end&&!this.lava&&!this.modDim&&!!(game.mods&&game.mods.oneblock);this.killExpand=!this.nether&&!this.end&&!this.lava&&!this.modDim&&!!((game.mods&&game.mods.killexpand)||(game.ke&&game.ke.active)); /* killExpandModV1 */ /* oneBlockV1: a void world, fixed when the world is made */this.war2=!this.nether&&!this.end&&!this.lava&&!!(game.mods&&game.mods.war2);this._w2c=new Map();if(this.war2)(this.keepClear||(this.keepClear=[])).push([-24,416,24,464,58],[-24,-464,24,-416,58],[110,360,190,440,58],[110,-440,190,-360,58]);/* no tree or canopy is ever generated over the Jungle War bases, whichever chunk grows it */if(this.gen>=2)this.nP=new Simplex(s+14); // nP: ridged noise for the tall peaks of gen 2
   }
   /* ---- Jungle War (war2): finite 500 x 1000 jungle, a 100-block no man's land across the middle ---- */
   war2Craters(cx,cz){const k=cx+','+cz;let a=this._w2c.get(k);if(a)return a;if(this._w2c.size>6000)this._w2c.clear();
@@ -2469,7 +2471,7 @@ class World{
   generateChunk(cx,cz){
     let c=this.getChunk(cx,cz);if(!c){c=new Chunk(cx,cz);this.chunks.set(chunkKey(cx,cz),c)}
     if(c.generated)return c;
-    if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.lava)return this.generateLavaChunk(c);if(this.modDim)return TT_ERAS[this.modDim]?this.generateEraChunk(c):this.generateModDimChunk(c);if(this.oneBlock)return this.generateOneBlockChunk(c);if(this._wt===undefined)wtInit(this);
+    if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.lava)return this.generateLavaChunk(c);if(this.modDim)return TT_ERAS[this.modDim]?this.generateEraChunk(c):this.generateModDimChunk(c);if(this.oneBlock)return this.generateOneBlockChunk(c);if(this.killExpand)return this.generateKillExpandChunk(c); /* killExpandModV1 */if(this._wt===undefined)wtInit(this);
     const bl=c.blocks,mt=c.meta;const wx=cx*16,wz=cz*16;const rng=mulberry32(hashInt(cx,cz,0,this.seed));
     const g2=this.gen>=2,GHO=g2?GEN2_H:GH;const pre=[];let hmax=0;
     if(g2)for(let x=0;x<16;x++)for(let z=0;z<16;z++){const inf=this.columnInfo(wx+x,wz+z);pre[x*16+z]=inf;if(inf.height>hmax)hmax=inf.height}
@@ -5355,7 +5357,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     else this.angry=true;
     if(playerStruck(src)&&this.def.bearCharge){this.chargeT=12;this.angry=true;this.boltT=0;this.panicT=0;this.panicYaw=0}
   }
-  onDeath(){const r=Math.random;if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this);if(this.type==='iron_colossus')citadelBossDown(this); /* lavaBossV1 */if(this.mhHunter)mhHunterDied(this); /* manhuntModV1 */
+  onDeath(){const r=Math.random;if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this);if(this.type==='iron_colossus')citadelBossDown(this); /* lavaBossV1 */if(this.mhHunter)mhHunterDied(this); /* manhuntModV1 */if(typeof keOnMobKill==='function')keOnMobKill(this); /* killExpandModV1 */
     if(this.def.vehicle&&!this.boomed&&!this.def.noBoom){this.boomed=true;explode(this.x,this.y+1,this.z,this.def.vehicle==='bomber'?4:2.5)}if(this.type==='slime'&&this.size>1){const n=2+floor(r()*3);for(let i=0;i<n;i++){const s=new Mob('slime',this.x+(r()-0.5)*this.w,this.y+0.2,this.z+(r()-0.5)*this.w);s.setSize(this.size-1);s.vx=(r()-0.5)*6;s.vz=(r()-0.5)*6;s.vy=4;s.angry=this.angry;entities.push(s)}}
     const drops=game.randomDrops?randomDrops():this.def.drops(r,this);if(!game.randomDrops&&typeof lootMobDrops==='function')lootMobDrops(this,drops);if(game.mods&&game.mods.guns&&!this.def.passive&&!this.def.animal&&Math.random()<0.6)drops.push([Math.random()<0.75?463:464,2+floor(Math.random()*4)]);const loot=this.lastHit>game.time-5?(this.lootLvl||0):0;for(const d of drops){if(d[0]&&d[1]>0)spawnItem(this.x,this.y+0.3,this.z,{id:d[0],count:d[1]+(loot?floor(r()*(loot+1)):0)},null,undefined,{local:!(MP.active&&MP.host)})}
     if(this.lastHit>game.time-5)spawnXP(this.x,this.y+0.3,this.z,this.def.xp[0]+floor(Math.random()*(this.def.xp[1]-this.def.xp[0]+1)));playSoundAt(this.def.sound+'_death',this.x,this.y,this.z)}
@@ -6815,7 +6817,7 @@ function spearCharge(dt,h){const p=player;if(p.spearCd>0)p.spearCd-=dt;const st=
 function respawn(){const p=player;if(p._godHp)godHeartsOff();morphReset();const dOnly=!!(dimOnlyOf()&&world.dimKey===dimOnlyOf());if(world.dimKey!=='over'&&!dOnly)goHome();p.dead=false;p.hp=20;p.absorb=0;p.absorbT=0;p.coldT=0;p.frozen=false;p.koT=0;$('koov').style.opacity=0;p.effLvl={};p.hunger=20;p.sat=5;p.exh=0;p.air=300;p.fireT=0;p.effects={};p.vx=p.vy=p.vz=0;p.fallDist=0;p.invT=0;if(typeof lifeResetStats==='function')lifeResetStats();
   let s=p.spawn||game.worldSpawn;let ok=false;if(p.spawn){ensureChunks(s[0],s[2],1);const b=world.getBlock(floor(s[0]),floor(s[1]),floor(s[2]));if(b===62||b===157||world.getBlock(floor(s[0]),floor(s[1])-1,floor(s[2]))===62)ok=true;else showMessage('Your home bed was missing or obstructed')}
   if(!ok){s=game.mySpawn||game.worldSpawn;ensureChunks(s[0],s[2],1)} // the world spawn never moves: you always come back to the same place
-  const spot=(ok&&spotByBed(s))||(world.oneBlock?oneBlockSpot():dOnly?dimOnlyRespawnSpot():safeSpotNear(s[0],s[2]));p.x=spot[0];p.z=spot[2];p.y=spot[1];$('deathScreen').classList.remove('show');if(typeof warRespawn==='function')warRespawn();updateHUD();updateHotbar();saveWorld()}
+  const spot=(ok&&spotByBed(s))||(world.killExpand&&typeof keSpawnSpot==='function'?keSpawnSpot():world.oneBlock?oneBlockSpot():dOnly?dimOnlyRespawnSpot():safeSpotNear(s[0],s[2]));p.x=spot[0];p.z=spot[2];p.y=spot[1];$('deathScreen').classList.remove('show');if(typeof warRespawn==='function')warRespawn();updateHUD();updateHotbar();saveWorld()}
 // a block a body may occupy: air, or anything you walk through (plants, torches). Not liquids, fire, or solid walls.
 function spawnPassable(id){if(!id)return true;const b=BLOCKS[id];if(!b||b.liquid||id===81)return false;return !b.solid}
 // solid ground under the feet. Leaves, doors and cactus are not a floor.
@@ -8312,7 +8314,7 @@ class Dragon extends Entity{
     const sp=22;const n=Math.ceil(dt*90);for(let i=0;i<n;i++){const f=Math.random()*0.6;spawnParticles('breath',hx+dx*f,hy+dy*f,hz+dz*f,1,{dir:[dx/d*sp,dy/d*sp,dz/d*sp]})}
     this.breathT-=dt;if(this.breathT<=0){this.breathT=0.8;breathCloudAt(p.x,p.y,p.z,2.5,5)}}
   onHurt(src){if(src&&src.type==='player'&&Math.random()<0.5)playSoundAt('dragon',this.x,this.y,this.z,1.2,0.8)}
-  onDeath(){this.dying=true;this.deathT=0;playSound('dragon',1,0.5)}
+  onDeath(){this.dying=true;this.deathT=0;playSound('dragon',1,0.5);if(typeof keOnMobKill==='function')keOnMobKill(this)}
   render(EB){const l=[Math.max(lightAt(this.x,this.y,this.z)[0],0.35),0.2];const c=[0.11,0.09,0.14],mem=[0.36,0.12,0.42],hurt=this.hurtT>0?[1,0.5,0.5]:[1,1,1];const col=[c[0]*hurt[0],c[1]*hurt[1],c[2]*hurt[2]];const N=TEX.noise;
     const base=makeTF(this.x,this.y,this.z,this.yaw,this.pitch,0,0,0,0,this.rs||1);const box=(tf,b,tiles,cc)=>EB.box(tf,b[0],b[1],b[2],b[3],b[4],b[5],tiles,cc,l,true);
     box(base,[-2,-1.5,-3.5,2,1.5,3.5],N,col); // body
@@ -8375,7 +8377,7 @@ class Wither extends Entity{
     this.shootT-=dt;if(this.shootT<=0&&!p.dead&&d<40){this.shootT=this.hp<this.maxHp/2?1.2:2.2;const head=floor(Math.random()*3);const hx=this.x-Math.cos(this.yaw)*(head-1)*0.9,hz=this.z+Math.sin(this.yaw)*(head-1)*0.9;shootWitherSkull(this,hx,this.y+(head===1?3.2:2.6),hz,p,Math.random()<0.15)}
     if(Math.random()<dt*0.1)playSoundAt('wither',this.x,this.y,this.z,1,0.5)}
   onHurt(src){if(src&&src.type==='player'&&Math.random()<0.3)playSoundAt('wither',this.x,this.y,this.z,1.3,0.6)}
-  onDeath(){this.dying=true;this.deathT=0}
+  onDeath(){this.dying=true;this.deathT=0;if(typeof keOnMobKill==='function')keOnMobKill(this)}
   render(EB){const l=[Math.max(lightAt(this.x,this.y+1,this.z)[0],0.3),0.3];const arm=this.hp<this.maxHp/2&&this.state==='hunt';const c=arm?[0.35,0.4,0.55]:[0.15,0.15,0.17];const hurt=this.hurtT>0?[1,0.5,0.5]:[1,1,1];const col=[c[0]*hurt[0],c[1]*hurt[1],c[2]*hurt[2]];const N=TEX.wither_skin;
     const tf=makeTF(this.x,this.y,this.z,this.yaw,0,0,0,0,0,1);const box=(b,tiles,cc)=>EB.box(tf,b[0],b[1],b[2],b[3],b[4],b[5],tiles,cc,l,true);
     box([-0.25,0,-0.25,0.25,2.4,0.25],N,col); // spine
@@ -10690,7 +10692,7 @@ function placePortalFrame(x,y,z,F=31,P=82){ // frame along x axis: obsidian at x
 const ANIMAL_BIOMES=new Set([2,3,4,6,7,8,10,12]);
 function surfaceSpot(x,z){let y=findGround(x,z);if(y<=SEA||y>=CH-2)return -1;if(world.getBlock(x,y-1,z)!==2)return -1;if(world.getBlock(x,y,z)!==0||world.getBlock(x,y+1,z)!==0)return -1;return y}
 function spawnPack(type,x,z,n,baby){if(typeof noMobsOn==='function'&&noMobsOn()&&hostileMobType(type))return 0;const tall=!!(MOBDEF[type]&&MOBDEF[type].tall);let placed=0;for(let t=0;t<n*8&&placed<n;t++){const ox=x+floor(Math.random()*9)-4,oz=z+floor(Math.random()*9)-4;const y=surfaceSpot(ox,oz);if(y<0||!feetHeadFree(ox,y,oz,tall))continue;const m=new Mob(type,ox+0.5,y,oz+0.5);if(baby&&placed===n-1&&n>1){m.baby=true;m.growT=120}entities.push(m);placed++}return placed}
-function populateChunk(c){if(!c||typeof Mob==='undefined')return;const k=c.cx+','+c.cz;if(world.populated.has(k))return;world.populated.add(k);if(world.oneBlock)return; /* oneBlockV1: nothing grows in the void */modPopulateStructs(c);
+function populateChunk(c){if(!c||typeof Mob==='undefined')return;const k=c.cx+','+c.cz;if(world.populated.has(k))return;world.populated.add(k);if(world.oneBlock)return; /* oneBlockV1: nothing grows in the void */if(world.killExpand)return; /* killExpandModV1 */modPopulateStructs(c);
   if(world.lava)return; // lavaWorldV1: no animals in the Lava World
   if(world.modDim)return; // modDimsV1: their mobs come from the spawner loop
   if(typeof lifePopulate==='function'&&lifePlace()){const rng=mulberry32(hashInt(c.cx,c.cz,77,world.seed));lifePopulate(c,rng);return}
@@ -11130,7 +11132,7 @@ function migrateSaveHeight(save){if(!save)return save;const f=idxMapFor(save.ch)
   save.ch=CH;return save}
 function startWorld(meta,save){if(typeof wbCleanup==='function')wbCleanup(true);game.godOwner=null;fuseReset();fuseLoad(save&&save.fusions);morphReset();if(typeof modsPending==='function')modsPending();if(save)migrateSaveHeight(save);if(window.trackEvent)trackEvent('game_start',{game:'Ironcraft',multiplayer:!!(MP&&MP.active),mods:Object.keys(modsOf(meta)).filter(k=>modsOf(meta)[k]).join(',')||'none'});
   game.mods=modsOf(meta);game.nocheatLock=!!(meta.nocheatLock||game.mods.nocheat);if(game.nocheatLock)game.mods.nocheat=true;if(save&&save.player&&save.player.morph)game.mods.morph=true;try{const list=worldList();const w=list.find(x=>x.id===meta.id);if(w){let changed=false;if(game.mods.morph&&!(w.mods&&Object.prototype.hasOwnProperty.call(w.mods,'morph'))){w.mods=Object.assign({},w.mods,{morph:true});changed=true}if(game.nocheatLock){if(!w.nocheatLock){w.nocheatLock=true;changed=true}if(!(w.mods&&w.mods.nocheat)){w.mods=Object.assign({},w.mods,{nocheat:true});changed=true}}if(changed)localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}game.baseDiff=meta.diff;game.noSave=false;game.wx=game.mods.weather?{storm:false,I:0,t:30+Math.random()*60,lt:4,flash:0,tornado:null}:null;game.hx=game.mods.horror?{amb:15,beat:0}:null;game.ax=game.mods.apocalypse?{wave:0,next:75,active:false,mobs:[],warned:{},left:0}:null;
-  game.spawns={};game.mySpawn=null;game.mySpawnShown=false;game.wmpPvp=[];game.wmpPB={};game.pvpHud=null;game.wmpRB=null;game.war=null;game.hero=null;game.heroAsked=false;game.wmpBattle=null;game.wmpCounter=null;wmAsk=false;wmCd=null;game.dims={over:null,nether:null,end:null,lava:null};game.modDimStash={};game.tt=(save&&save.tt)||null; /* timeTravelModV1 */game.homeMsg=null;game.gen=meta.gen||(save&&save.gen)||1;game.ctfSize=[5,10,30,100].includes(+meta.ctfSize)?+meta.ctfSize:10;game.ctf=null;world=new World(meta.seed);game.seed=meta.seed;game.worldId=meta.id;game.worldName=meta.name;game.difficulty=game.mods.hardcore?3:(game.mods.apocalypse?Math.max(1,meta.diff):meta.diff);game.randomDrops=game.mods.random;entities.length=0;particles.length=0;activeFurnaces.clear();game.plates=new Map();game.nukeTimers=new Map();game.nukeTimerDim=new Map();if(MP.active)for(const r of MP.remote.values()){r.dead=false;entities.push(r)}
+  game.spawns={};game.mySpawn=null;game.mySpawnShown=false;game.wmpPvp=[];game.wmpPB={};game.pvpHud=null;game.wmpRB=null;game.war=null;game.hero=null;game.heroAsked=false;game.wmpBattle=null;game.wmpCounter=null;wmAsk=false;wmCd=null;game.dims={over:null,nether:null,end:null,lava:null};game.modDimStash={};game.tt=(save&&save.tt)||null; /* timeTravelModV1 */game.ke=(save&&save.ke&&save.ke.active)?Object.assign({size:3,kills:0,surfY:64},save.ke):(game.mods&&game.mods.killexpand?{active:true,cx:0,cz:0,size:3,kills:0,surfY:64}:null); /* killExpandModV1 */game.homeMsg=null;game.gen=meta.gen||(save&&save.gen)||1;game.ctfSize=[5,10,30,100].includes(+meta.ctfSize)?+meta.ctfSize:10;game.ctf=null;world=new World(meta.seed);game.seed=meta.seed;game.worldId=meta.id;game.worldName=meta.name;game.difficulty=game.mods.hardcore?3:(game.mods.apocalypse?Math.max(1,meta.diff):meta.diff);game.randomDrops=game.mods.random;entities.length=0;particles.length=0;activeFurnaces.clear();game.plates=new Map();game.nukeTimers=new Map();game.nukeTimerDim=new Map();if(MP.active)for(const r of MP.remote.values()){r.dead=false;entities.push(r)}
   {const dk=dimOnlyOf();if(!save&&dk){world=dimOnlyWorld(dk);game.dims.over=null}} // dimOnlyModsV1: a new dimension-only world IS that dimension
   const p=player;if(p._godHp){p._godHp=false;p.maxHp=20}p.godPower=null;game._godAsked=false;game._godAskedWorn=false;p.mode=meta.mode;if(game.mods.nocheat){p.mode='survival'}p.inv.fill(null);p.armor.fill(null);p.off[0]=null;p.sel=0;p.hp=20;p.absorb=0;p.absorbT=0;p.coldT=0;p.frozen=false;p.koT=0;$('koov').style.opacity=0;p.effLvl={};p.swimming=false;p.hunger=20;p.sat=5;p.exh=0;p.xp=0;p.level=0;p.dead=false;p.flying=false;p.effects={};p.spawn=null;p.fireT=0;p.air=300;p.vx=p.vy=p.vz=0;p.riding=null;if(typeof lifeResetStats==='function')lifeResetStats();
   game.grok=(save&&save.grok)||null;game.mh=(save&&save.mh)||null; /* manhuntModV1 */if(game.grok&&game.grok.phase==='fight'){game.grok.phase='talk';game.grok.talkT=-60} /* grokShowdownV1 */
@@ -11180,14 +11182,14 @@ function saveWorld(){if(!world||game.state!=='playing'||game.noSave)return;const
   if(overSaveWorld){for(const c of overSaveWorld.chunks.values()){const k=c.cx+','+c.cz;if(!overSaveWorld.savedMods)overSaveWorld.savedMods={};if(!overSaveWorld.savedBents)overSaveWorld.savedBents={};if(c.mods.size)overSaveWorld.savedMods[k]=Array.from(c.mods);if(c.bents.size)overSaveWorld.savedBents[k]=Array.from(c.bents)}Object.assign(mods,overSaveWorld.savedMods||{});Object.assign(bents,overSaveWorld.savedBents||{})}
   const mobs=[],items=[];const overEnts=world.dimKey==='over'?entities:(game.dims.over?game.dims.over.ents:[]);for(const e of overEnts){if(e.dead)continue;if(e instanceof Wither&&!e.dying)mobs.push({type:'wither',x:e.x,y:e.y,z:e.z,hp:e.hp});else if(e instanceof Mob&&!e.dying&&e.type!=='grok'&&!e.grokDrone)mobs.push({type:e.type,x:e.x,y:e.y,z:e.z,hp:e.hp,baby:e.baby,growT:e.growT,sheared:e.sheared,woolId:e.woolId,prof:e.prof,tradeSeed:e.tradeSeed,vlevel:e.vlevel,vxp:e.vxp,uses:e.trades?e.trades.map(t=>t.uses):undefined,tamed:e.tamed||undefined,sitting:e.sitting||undefined,color:e.color,hspeed:e.hspeed,hjump:e.hjump,saddled:e.saddled||undefined,maxHp:e.type==='horse'?e.maxHp:undefined,size:e.size,demand:e.trades?e.trades.map(t=>t.demand||0):undefined,restocks:e.restocks,tm:e.def.soldier?e.team:undefined,nt:e.def.soldier?e.nation:undefined,kd:e.def.soldier?e.kind:undefined,gn:e.def.soldier?e.gunId:undefined,el:e.elite||undefined,od:e.def.soldier?e.order:undefined,op:e.def.soldier&&e.orderPos?e.orderPos:undefined});else if(e instanceof ItemEntity)items.push({x:e.x,y:e.y,z:e.z,id:e.stack.id,count:e.stack.count,dur:e.stack.dur,ench:e.stack.ench,items:e.stack.items})}
   const save={v:1,ch:CH,grok:game.grok||undefined,mh:game.mh||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,tt:game.tt&&game.tt.home?game.tt:undefined,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,morph:p.morph||null,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[]),bunkers:overSaveWorld&&overSaveWorld.bunkers&&overSaveWorld.bunkers.length?overSaveWorld.bunkers:undefined};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
-  const wid=game.worldId;const nt=nukeTimersSave();if(nt)save.nukeT=nt;if(game.warWins)save.warWins=game.warWins;if(game.godOwner&&MP.active&&MP.host)save.godOwner=game.godOwner;if(game.war)save.war=wmpSave();if(game.ctf&&world&&world.war2)save.ctf=ctfSave();if(game.hero)save.hero=heroSave();if(game.spawns&&Object.keys(game.spawns).length)save.spawns=game.spawns;{const fz=fuseSave();if(fz)save.fusions=fz}const packed=packSave(save);SaveDB.put('ic_world_'+wid,packed).then(ok=>{if(ok)return;let done=false;try{localStorage.setItem('ic_world_'+wid,JSON.stringify(save));done=true}catch(e){}if(!done&&game.time-saveFailT>60){saveFailT=game.time;showMessage('Save failed: the browser gave no room to save. Free space by removing old worlds from the world list.')}});
+  const wid=game.worldId;const nt=nukeTimersSave();if(nt)save.nukeT=nt;if(game.warWins)save.warWins=game.warWins;if(game.godOwner&&MP.active&&MP.host)save.godOwner=game.godOwner;if(game.war)save.war=wmpSave();if(game.ctf&&world&&world.war2)save.ctf=ctfSave();if(game.hero)save.hero=heroSave();if(game.ke&&game.ke.active&&typeof keSave==='function')save.ke=keSave(); /* killExpandModV1 */if(game.spawns&&Object.keys(game.spawns).length)save.spawns=game.spawns;{const fz=fuseSave();if(fz)save.fusions=fz}const packed=packSave(save);SaveDB.put('ic_world_'+wid,packed).then(ok=>{if(ok)return;let done=false;try{localStorage.setItem('ic_world_'+wid,JSON.stringify(save));done=true}catch(e){}if(!done&&game.time-saveFailT>60){saveFailT=game.time;showMessage('Save failed: the browser gave no room to save. Free space by removing old worlds from the world list.')}});
   try{const list=worldList();const m=list.find(w=>w.id===wid);if(m){m.played=Date.now();localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}
   if(ridePos){p.y=ridePos[1]}game.lastSave=game.time;
 }
 // a world that belongs to a public room goes back online when you open it: join whoever is there, or host it
 function openWorld(meta){if(meta.room){MP.name=mpName();mpStatus('');showMenu('mpMenu');mpJoin(meta.room,String(meta.seed),meta.mods||{},meta.id,true);return}loadWorld(meta)}
 async function loadWorld(meta){let save=null;try{save=await readWorldSave(meta.id)}catch(e){save=null}startWorld(meta,save)}
-function quitToTitle(){if(player.riding)player.riding.dismount();if(MP.active)mpLeave(false);if(game.wx)stopWeatherLoops();hzStopLoops();$('waveHud').style.display='none';saveWorld();game.state='title';document.exitPointerLock&&document.exitPointerLock();for(const c of world.chunks.values())deleteChunkMesh(c);for(const k in game.dims){const d=game.dims[k];if(d)for(const c of d.world.chunks.values())deleteChunkMesh(c)}game.dims={over:null,nether:null};world=null;entities.length=0;$('hud').style.display='none';$('overlay').style.display='none';if($('lifeHud')){$('lifeHud').style.display='none';const tip=$('lifeTip');if(tip)tip.textContent=''}for(const el of document.querySelectorAll('.gui'))el.classList.remove('show');game.gui=null;game.paused=false;showMenu('titleMenu')}
+function quitToTitle(){if(player.riding)player.riding.dismount();if(MP.active)mpLeave(false);if(game.wx)stopWeatherLoops();hzStopLoops();$('waveHud').style.display='none';saveWorld();game.state='title';document.exitPointerLock&&document.exitPointerLock();for(const c of world.chunks.values())deleteChunkMesh(c);for(const k in game.dims){const d=game.dims[k];if(d)for(const c of d.world.chunks.values())deleteChunkMesh(c)}game.dims={over:null,nether:null};world=null;entities.length=0;$('hud').style.display='none';$('overlay').style.display='none';if(typeof keHideHud==='function')keHideHud();if($('lifeHud')){$('lifeHud').style.display='none';const tip=$('lifeTip');if(tip)tip.textContent=''}for(const el of document.querySelectorAll('.gui'))el.classList.remove('show');game.gui=null;game.paused=false;showMenu('titleMenu')}
 /* ---- menus ---- */
 // the browser may keep an old copy of the game for a while; peek at the live page's build stamp and offer a reload when it changed
 const GAME_BUILD=(document.querySelector('meta[name="ironcraft-build"]')||{}).content||'';
@@ -11220,13 +11222,13 @@ function setupMenus(){
   $('btnFunDone').onclick=()=>{if(funLive){funLive=false;applyModsLive(Object.assign({},mods));for(const k in mods)mods[k]=false;mods.hazards=true;refreshFun();showMenu('pauseMenu')}else showMenu('createMenu')};$('btnFunClear').onclick=()=>{const lock=!!(funLive&&game.nocheatLock&&mods.nocheat);for(const k in mods)mods[k]=false;if(lock)mods.nocheat=true;refreshFun();if(lock)showMessage('No Cheating stays on for this world')};refreshFun();hzWireUI();
   let mode='survival',diff=2;$('btnMode').onclick=()=>{mode=mode==='survival'?'creative':'survival';$('btnMode').textContent='Game Mode: '+(mode==='survival'?'Survival':'Creative')};
   $('btnDiff').onclick=()=>{diff=(diff+1)%4;$('btnDiff').textContent='Difficulty: '+['Peaceful','Easy','Normal','Hard'][diff]};
-  $('btnCreateGo').onclick=()=>{initAudio();const _lm=typeof lifeApplyCreateMods==='function'?lifeApplyCreateMods(Object.assign({},mods)):Object.assign({},mods);if(MP.createPublic){MP.createPublic=false;mpCreatePublic($('wName').value||'Public World',$('wSeed').value.trim(),mode,diff,_lm);return}newWorld($('wName').value||'New World',$('wSeed').value.trim(),mode,diff,_lm)};
+  $('btnCreateGo').onclick=()=>{initAudio();const _lm=typeof lifeApplyCreateMods==='function'?lifeApplyCreateMods(Object.assign({},mods)):Object.assign({},mods);if(window._keOn)_lm.killexpand=true;if(MP.createPublic){MP.createPublic=false;mpCreatePublic($('wName').value||'Public World',$('wSeed').value.trim(),mode,diff,_lm);return}newWorld($('wName').value||'New World',$('wSeed').value.trim(),mode,diff,_lm)};
   $('btnPlay').onclick=()=>{const w=worldList().find(w=>w.id===selWorld);if(w){initAudio();openWorld(w)}};
   $('btnDelete').onclick=()=>{if(!selWorld)return;if(!confirm('Delete this world? This cannot be undone.'))return;deleteWorldSave(selWorld);localStorage.setItem('ic_worlds',JSON.stringify(worldList().filter(w=>w.id!==selWorld)));selWorld=null;refreshWorldList()};
   let optBack='titleMenu';$('btnOptionsT').onclick=()=>{optBack='titleMenu';showMenu('optionsMenu');showOptSeed()};$('btnOptionsP').onclick=()=>{optBack='pauseMenu';showMenu('optionsMenu');showOptSeed()};$('btnOptionsBack').onclick=()=>{saveOpts();showMenu(optBack)};
   $('btnControls').onclick=()=>showMenu('controlsMenu');$('btnControlsBack').onclick=()=>showMenu('moreMenu');$('btnMore').onclick=()=>showMenu('moreMenu');$('btnMoreBack').onclick=()=>showMenu('titleMenu');try{lobbySetup()}catch(e){}try{modShareSetup()}catch(e){}try{skinSetup()}catch(e){console.error(e)}
   $('btnResume').onclick=()=>resumeGame();$('pauseMenu').addEventListener('mousedown',ev=>{if(ev.target===ev.currentTarget&&game.paused&&game.state==='playing')resumeGame()});$('btnSaveQuit').onclick=()=>quitToTitle();
-  $('btnGuideP').onclick=()=>{resumeGame();openGui('guide')};if($('btnWarBattleP'))$('btnWarBattleP').onclick=()=>{resumeGame();wbOpen()};if($('wbHudBtn'))$('wbHudBtn').onclick=ev=>{ev.stopPropagation();wbOpen()};$('btnGuideInv').onclick=ev=>{ev.stopPropagation();closeGui();openGui('guide')};$('btnGuideClose').onclick=()=>closeGui();$('guideSearch').addEventListener('input',renderGuide);$('guideSearch').addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')closeGui()});$('guideCat').addEventListener('change',renderGuide);
+  $('btnGuideP').onclick=()=>{resumeGame();openGui('guide')};if($('btnWarBattleP'))$('btnWarBattleP').onclick=()=>{resumeGame();wbOpen()};if($('btnKillExpandP'))$('btnKillExpandP').onclick=()=>{resumeGame();if(game.ke&&game.ke.active)keStop();else keStart()};if($('wbHudBtn'))$('wbHudBtn').onclick=ev=>{ev.stopPropagation();wbOpen()};$('btnGuideInv').onclick=ev=>{ev.stopPropagation();closeGui();openGui('guide')};$('btnGuideClose').onclick=()=>closeGui();$('guideSearch').addEventListener('input',renderGuide);$('guideSearch').addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')closeGui()});$('guideCat').addEventListener('change',renderGuide);
   $('btnModeP').onclick=()=>{if(noCheatOn()){noCheatSay();return}if(onPublicServer()){showMessage('Game mode cannot be changed on a public server');return}if(MP.active&&!MP.host){showMessage('Only the host can change the game mode');return}const p=player;p.mode=p.mode==='creative'?'survival':'creative';if(p.mode==='survival')p.flying=false;refreshModeBtn();updateHUD();updateHotbar();showMessage('Game mode: '+p.mode)};
   migrateOldSaves();checkForUpdate();setInterval(checkForUpdate,5*60*1000);$('updateBanner').onclick=()=>{location.href=location.pathname+'?v='+Date.now()};
   $('btnModMaker').onclick=()=>openModMaker('moreMenu');$('btnModMakerP').onclick=()=>openModMaker('pauseMenu');setupModMaker();
@@ -14502,6 +14504,7 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'morph':case 'unmorph':case 'disguise':morphCmd(cmd,args,say);return;
     case 'era':case 'timetravel':case 'timemachine':ttCmd(args,say);return; // timeTravelModV1
     case 'bot':case 'bots':case 'helperbot':hbCmd(args,say);return; // helperBotsModV1
+    case 'expand':case 'killexpand':case '3x3':keCmd(args,say);return; // killExpandModV1
     case 'landmark':case 'scene':nsCommand(args,say);return;
     case 'portal':spawnNetherPortal(say);return;
     case 'stop':case 'cancel':if(game.tpSearch)cancelBlockSearch();else say('Nothing to stop');return;
@@ -15494,7 +15497,7 @@ function loop(now){
     }
     tickPlates(dt);squadTick(dt);tickModKinds(dt);ctfTick(dt);
     supplyTick(dt);
-    howTick(dt);soldierWarTick(dt);wbTick(dt);wmpTick(dt);a10Tick(dt);
+    howTick(dt);soldierWarTick(dt);wbTick(dt);if(typeof keTick==='function')keTick(dt);wmpTick(dt);a10Tick(dt);
     mortarTick(dt);siegeTick(dt);heroTick(dt);morphTick(dt);if(typeof tickCamp==='function')tickCamp(dt);tickNukeTimers(dt);timberTick(dt);spawnTpTick(dt);tickFurnaces(dt);tickBrews(dt);tickSpawners(dt);tickTrials(dt);tickShriekers(dt);if(typeof beaconTick==='function')beaconTick();if(MP.active)mpTick(dt);
     updateMusic(dt);
     if(player.sleeping>0&&player.sleeping>2.2)$('sleepfade').style.opacity=1;
@@ -16977,6 +16980,416 @@ function hbHud(){if(HB.btn)return;HB.btn=true;const b=document.createElement('bu
     for(let i=HB.bots.length-1;i>=0;i--)if(HB.bots[i].dead)HB.bots.splice(i,1)},400)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hbHud);else setTimeout(hbHud,0);
 
+/* ===================== killExpandModV1: 3x3 Kill-to-Expand Challenge Mod (1-10-50-100) ===================== */
+const KE_SURF_Y = 64;
+const KE_BOSS = new Set(['warden','wither','ender_dragon','grok','magma_king','iron_colossus','cartoon_cat']);
+const KE_STRONG = new Set(['creeper','enderman','witch','iron_golem','ravager','piglin_brute','obsidian_golem','gem_golem','magma_brute','guardian','breeze','stalker','shulker','pillager','evoker','vindicator','cinder_hound']);
+const KE_RT = { spawnT: 2.5, hudEl: null, bannerEl: null, bannerT: 0, initialized: false };
+
+function keBoostForMob(m){
+  const hp=Math.max(m.maxHp||0,(m.def&&m.def.hp)||10);
+  if(m instanceof Dragon||m instanceof Wither||m.wbBoss||(m.def&&m.def.boss)||KE_BOSS.has(m.type)||hp>=150)return {add:100,tier:'BOSS'};
+  if(KE_STRONG.has(m.type)||(hp>=25&&!(m.def&&(m.def.passive||m.def.animal))))return {add:50,tier:'STRONG'};
+  if(!(m.def&&(m.def.passive||m.def.animal))&&!(typeof FRIENDLY_MOBS!=='undefined'&&FRIENDLY_MOBS.has(m.type)))return {add:10,tier:'HOSTILE'};
+  return {add:1,tier:'WEAK'};
+}
+
+function keBounds(ke,sz){
+  const s=Math.max(1,(sz||ke.size||3)|0);
+  const minX=(ke.cx|0)-Math.floor((s-1)/2), maxX=minX+s-1;
+  const minZ=(ke.cz|0)-Math.floor((s-1)/2), maxZ=minZ+s-1;
+  return {minX,maxX,minZ,maxZ};
+}
+
+function keInBounds(wx,wz,b){return wx>=b.minX&&wx<=b.maxX&&wz>=b.minZ&&wz<=b.maxZ}
+
+function keSave(){
+  if(!game.ke||!game.ke.active)return null;
+  return {active:true,cx:game.ke.cx|0,cz:game.ke.cz|0,size:game.ke.size|0,kills:game.ke.kills|0,surfY:game.ke.surfY||KE_SURF_Y};
+}
+
+function keColHeight(wx,wz,ke,seed){
+  const dist=Math.max(Math.abs(wx-ke.cx),Math.abs(wz-ke.cz));
+  const base=ke.surfY||KE_SURF_Y;
+  if(dist<=3)return base;
+  const rng=mulberry32(hashInt(wx,wz,319,seed));
+  return clamp(base+(rng()<0.25?1:rng()>0.82?-1:0),48,80);
+}
+
+function keFillColumnIntoChunk(c,lx,lz,wx,wz,ke,seed){
+  const bl=c.blocks,mt=c.meta;
+  const dist=Math.max(Math.abs(wx-ke.cx),Math.abs(wz-ke.cz));
+  const surf=keColHeight(wx,wz,ke,seed);
+  const rng=mulberry32(hashInt(wx,wz,313,seed));
+  bl[cidx(lx,0,lz)]=7;mt[cidx(lx,0,lz)]=0; // bedrock at y=0
+  for(let y=1;y<=surf-4;y++){
+    let id=1; // stone
+    if(dist>2&&y>=12&&y<=surf-10&&rng()<0.035){id=0}
+    else{
+      const r=rng();
+      if(y<=14&&r<0.035)id=33;       // diamond_ore
+      else if(y<=18&&r<0.06)id=69;   // redstone_ore
+      else if(y<=30&&r<0.045)id=12;  // gold_ore
+      else if(y<=50&&r<0.08)id=13;   // iron_ore
+      else if(y<=surf-5&&r<0.10)id=14; // coal_ore
+    }
+    bl[cidx(lx,y,lz)]=id;mt[cidx(lx,y,lz)]=0;
+  }
+  for(let y=surf-3;y<surf;y++){bl[cidx(lx,y,lz)]=3;mt[cidx(lx,y,lz)]=0} // dirt
+  bl[cidx(lx,surf,lz)]=2;mt[cidx(lx,surf,lz)]=0; // grass_block
+  for(let y=surf+1;y<CH;y++){bl[cidx(lx,y,lz)]=0;mt[cidx(lx,y,lz)]=0}
+  let top=surf;
+  if(dist>=3){
+    const sr=rng();
+    if(dist>=4&&sr<0.024&&((wx+wz)&3)===0&&surf+6<CH){
+      for(let ty=1;ty<=4;ty++){bl[cidx(lx,surf+ty,lz)]=15;mt[cidx(lx,surf+ty,lz)]=0}
+      bl[cidx(lx,surf+5,lz)]=16;top=surf+5;
+    }else if(sr<0.085&&surf+1<CH){
+      bl[cidx(lx,surf+1,lz)]=rng()<0.5?21:22;top=surf+1;
+    }else if((dist===5||dist===12)&&wx===ke.cx+dist&&wz===ke.cz+dist&&surf+1<CH){
+      bl[cidx(lx,surf+1,lz)]=39;top=surf+1;
+      const items=new Array(27).fill(null);
+      items[0]={id:I.bread||272,count:6};
+      items[1]={id:I.apple||273,count:4};
+      items[2]={id:B.torch||32,count:12};
+      items[3]={id:I.iron_sword||I.stone_sword||I.wooden_sword||268,count:1};
+      c.bents.set(cidx(lx,surf+1,lz),{type:'chest',items});
+    }
+  }
+  c.heights[lx*16+lz]=surf;
+  if(top>(c.topY||0))c.topY=top;
+}
+
+Object.assign(World.prototype,{
+  generateKillExpandChunk(c){ // killExpandModV1: void outside [minX..maxX, minZ..maxZ], full terrain down to bedrock inside
+    const cx=c.cx,cz=c.cz,bl=c.blocks,mt=c.meta;
+    const ke=game.ke||{active:true,cx:0,cz:0,size:3,kills:0,surfY:KE_SURF_Y};
+    const b=keBounds(ke);
+    c.topY=0;
+    for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){
+      c.biomes[lx*16+lz]=BI.plains;c.heights[lx*16+lz]=0;
+      const wx=cx*16+lx,wz=cz*16+lz;
+      if(keInBounds(wx,wz,b))keFillColumnIntoChunk(c,lx,lz,wx,wz,ke,this.seed);
+    }
+    c.generated=true;
+    const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);
+    if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0)continue;bl[i]=id;mt[i]=meta}}
+    this.applyPendingLoot(c);
+    if(this.savedMods){
+      const sm=this.savedMods[cx+','+cz];
+      if(sm){for(const [i,v] of sm){bl[i]=v&255;mt[i]=v>>8;c.mods.set(i,v)}}
+      const sb=this.savedBents&&this.savedBents[cx+','+cz];
+      if(sb)for(const [i,be] of sb)c.bents.set(+i,be);
+    }
+    this.lightChunk(c);this.relightDirty();return c;
+  }
+});
+
+function keSpawnSpot(){
+  const ke=game.ke;
+  if(!ke||!world)return [0.5,KE_SURF_Y+1.05,0.5];
+  const cx=ke.cx,cz=ke.cz;
+  ensureChunks(cx+0.5,cz+0.5,1);
+  for(let y=CH-2;y>=1;y--){
+    const b=world.getBlock(cx,y,cz);
+    if(b&&BLOCKS[b]&&BLOCKS[b].solid)return [cx+0.5,y+1.05,cz+0.5];
+  }
+  return [cx+0.5,(ke.surfY||KE_SURF_Y)+1.05,cz+0.5];
+}
+
+function keGiveStarterKit(){
+  const p=player;if(!p||!p.inv)return;
+  const hasTool=(id)=>p.inv.some(s=>s&&s.id===id);
+  const addHotbar=(id,count)=>{
+    if(!id||hasTool(id))return;
+    for(let i=0;i<9;i++){if(!p.inv[i]){p.inv[i]={id,count:count||1,dur:(ITEMS[id]&&ITEMS[id].dur)||undefined};return}}
+  };
+  if(I.wooden_sword)addHotbar(I.wooden_sword,1);
+  if(I.wooden_pickaxe)addHotbar(I.wooden_pickaxe,1);
+  if(B.torch)addHotbar(B.torch,8);
+  updateHotbar();
+}
+
+function keRebuildAreaForVoid(ke){
+  if(!world)return;
+  world.killExpand=true;
+  ensureChunks(ke.cx+0.5,ke.cz+0.5,3);
+  const b=keBounds(ke);
+  const touched=[];
+  for(const c of world.chunks.values()){
+    c.blocks.fill(0);c.meta.fill(0);c.mods.clear();c.bents.clear();c.topY=0;
+    for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){
+      c.biomes[lx*16+lz]=BI.plains;c.heights[lx*16+lz]=0;
+      const wx=c.cx*16+lx,wz=c.cz*16+lz;
+      if(keInBounds(wx,wz,b))keFillColumnIntoChunk(c,lx,lz,wx,wz,ke,world.seed);
+    }
+    c.generated=true;
+    touched.push(c);
+  }
+  for(const c of touched){world.lightChunk(c);c.dirty=true}
+  world.relightDirty();
+  for(let i=entities.length-1;i>=0;i--){
+    const e=entities[i];
+    if(e instanceof Mob&&!e.helperBot){
+      if(!keInBounds(floor(e.x),floor(e.z),{minX:b.minX-3,maxX:b.maxX+3,minZ:b.minZ-3,maxZ:b.maxZ+3}))e.dead=true;
+    }
+  }
+}
+
+function keExpandLoadedChunks(oldSize,newSize){
+  const ke=game.ke;if(!ke||!world||newSize<=oldSize)return;
+  const oldB=keBounds(ke,oldSize), newB=keBounds(ke,newSize);
+  const dirtySet=new Set();
+  const markChunk=(ccx,ccz)=>{
+    const k=chunkKey(ccx,ccz);
+    if(!dirtySet.has(k)){
+      const ch=world.getChunk(ccx,ccz);
+      if(ch&&ch.generated)dirtySet.add(k);
+    }
+  };
+  for(const c of world.chunks.values()){
+    if(!c||!c.generated)continue;
+    const x0=c.cx*16, x1=x0+15, z0=c.cz*16, z1=z0+15;
+    if(x1<newB.minX||x0>newB.maxX||z1<newB.minZ||z0>newB.maxZ)continue;
+    let changed=false;
+    for(let lx=0;lx<16;lx++){
+      const wx=x0+lx;
+      if(wx<newB.minX||wx>newB.maxX)continue;
+      for(let lz=0;lz<16;lz++){
+        const wz=z0+lz;
+        if(wz<newB.minZ||wz>newB.maxZ)continue;
+        if(keInBounds(wx,wz,oldB))continue;
+        keFillColumnIntoChunk(c,lx,lz,wx,wz,ke,world.seed);
+        changed=true;
+        if(lx===0)markChunk(c.cx-1,c.cz);
+        if(lx===15)markChunk(c.cx+1,c.cz);
+        if(lz===0)markChunk(c.cx,c.cz-1);
+        if(lz===15)markChunk(c.cx,c.cz+1);
+      }
+    }
+    if(changed)dirtySet.add(chunkKey(c.cx,c.cz));
+  }
+  for(const k of dirtySet){
+    const c=world.chunks.get(k);
+    if(c){world.lightChunk(c);c.dirty=true}
+  }
+  world.relightDirty();
+}
+
+function kePickMobType(size){
+  const pool=size<=4?['pig','sheep','cow','zombie','skeleton']
+    :size<=16?['pig','sheep','cow','chicken','zombie','skeleton','spider','creeper']
+    :['pig','cow','zombie','skeleton','spider','creeper','enderman','witch','husk','stray'];
+  return pool[floor(Math.random()*pool.length)];
+}
+
+function keSpawnIslandMob(forceType){
+  const ke=game.ke;if(!ke||!ke.active||!world||typeof Mob==='undefined')return null;
+  const p=player;const b=keBounds(ke);
+  const px=floor(p.x),pz=floor(p.z);
+  const sMinX=Math.max(b.minX,px-14), sMaxX=Math.min(b.maxX,px+14);
+  const sMinZ=Math.max(b.minZ,pz-14), sMaxZ=Math.min(b.maxZ,pz+14);
+  let best=null,bestD=-1;
+  for(let tries=0;tries<24;tries++){
+    const wx=sMinX+floor(Math.random()*(sMaxX-sMinX+1));
+    const wz=sMinZ+floor(Math.random()*(sMaxZ-sMinZ+1));
+    if(!world.hasChunk(wx,wz))continue;
+    let sy=-1;
+    for(let y=CH-3;y>=1;y--){
+      const blk=world.getBlock(wx,y,wz);
+      if(blk&&BLOCKS[blk]&&BLOCKS[blk].solid){
+        if(world.getBlock(wx,y+1,wz)===0&&world.getBlock(wx,y+2,wz)===0)sy=y+1;
+        break;
+      }
+    }
+    if(sy<0)continue;
+    const d=Math.hypot(wx+0.5-p.x,wz+0.5-p.z);
+    if(d>bestD){bestD=d;best=[wx+0.5,sy,wz+0.5]}
+    if(d>=1.4)break;
+  }
+  if(!best)best=[b.maxX+0.5,(ke.surfY||KE_SURF_Y)+1,ke.cz+0.5];
+  const type=forceType||kePickMobType(ke.size);
+  if(!MOBDEF[type])return null;
+  const m=new Mob(type,best[0],best[1],best[2]);
+  m._keMob=true;
+  entities.push(m);
+  if(typeof spawnParticles==='function')spawnParticles('happy',best[0],best[1]+0.8,best[2],6);
+  return m;
+}
+
+function keEnsureHud(){
+  if(!KE_RT.hudEl){
+    const el=document.createElement('div');
+    el.id='keHud';
+    el.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;padding:5px 12px;background:rgba(12,26,18,.82);color:#eaffef;border:2px solid #49e680;border-radius:8px;font:bold 13px/1.25 inherit;text-align:center;pointer-events:none;display:none;box-shadow:0 2px 10px rgba(0,0,0,.45)';
+    document.body.appendChild(el);
+    KE_RT.hudEl=el;
+  }
+  if(!KE_RT.bannerEl){
+    const bn=document.createElement('div');
+    bn.id='keBanner';
+    bn.style.cssText='position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:22;padding:7px 16px;background:rgba(20,60,30,.92);color:#fff8a8;border:2px solid #ffd54f;border-radius:8px;font:bold 15px/1.2 inherit;text-align:center;pointer-events:none;display:none;box-shadow:0 4px 16px rgba(0,0,0,.55)';
+    document.body.appendChild(bn);
+    KE_RT.bannerEl=bn;
+  }
+}
+
+function keUpdateHud(){
+  keEnsureHud();
+  const ke=game.ke;
+  const show=!!(ke&&ke.active&&game.state==='playing'&&!game.paused&&!game.gui);
+  KE_RT.hudEl.style.display=show?'block':'none';
+  if(show){
+    const sz=ke.size|0;
+    KE_RT.hudEl.innerHTML='<div>3\u00d73 EXPAND | Size: <span style="color:#7fffa0">'+sz+'\u00d7'+sz+'</span> | Kills: <span style="color:#ffd54f">'+ke.kills+'</span></div>'
+      +'<div style="font-size:10px;font-weight:normal;color:#bfe8cb;margin-top:2px">Scale: Weak +1 \u2022 Hostile +10 \u2022 Strong +50 \u2022 Boss +100</div>';
+  }
+  const pb=$('btnKillExpandP');
+  if(pb)pb.textContent='3×3 Kill-to-Expand: '+(ke&&ke.active?'ON (Stop)':'OFF (Start)');
+}
+
+function keHideHud(){
+  if(KE_RT.hudEl)KE_RT.hudEl.style.display='none';
+  if(KE_RT.bannerEl)KE_RT.bannerEl.style.display='none';
+}
+
+function keFlashBanner(text){
+  keEnsureHud();
+  KE_RT.bannerEl.textContent=text;
+  KE_RT.bannerEl.style.display='block';
+  KE_RT.bannerT=3.2;
+}
+
+function keStart(say){
+  say=say||showMessage;
+  if(!world||game.state!=='playing')return false;
+  const cx=floor(player.x),cz=floor(player.z);
+  game.ke={active:true,cx,cz,size:3,kills:0,surfY:KE_SURF_Y};
+  keRebuildAreaForVoid(game.ke);
+  const sp=keSpawnSpot();
+  player.x=sp[0];player.y=sp[1];player.z=sp[2];
+  player.vx=player.vy=player.vz=0;player.fallStart=player.y;
+  keGiveStarterKit();
+  keSpawnIslandMob('pig');
+  KE_RT.spawnT=4.5;
+  keUpdateHud();
+  keFlashBanner('3×3 KILL-TO-EXPAND STARTED! Scale: +1 / +10 / +50 / +100');
+  say('3×3 Kill-to-Expand started! Weak +1, Hostile +10, Strong +50, Boss (Wither/Warden/Ender Dragon) +100 blocks.');
+  return true;
+}
+
+function keStop(say){
+  say=say||showMessage;
+  if(game.ke)game.ke.active=false;
+  if(world)world.killExpand=false;
+  keHideHud();
+  keUpdateHud();
+  say('3×3 Kill-to-Expand stopped.');
+  return true;
+}
+
+function keReset(say){
+  say=say||showMessage;
+  if(!game.ke||!game.ke.active)return keStart(say);
+  game.ke.size=3;game.ke.kills=0;
+  keRebuildAreaForVoid(game.ke);
+  const sp=keSpawnSpot();
+  player.x=sp[0];player.y=sp[1];player.z=sp[2];
+  player.vx=player.vy=player.vz=0;player.fallStart=player.y;
+  keSpawnIslandMob('pig');
+  KE_RT.spawnT=4.5;
+  keUpdateHud();
+  keFlashBanner('3×3 KILL-TO-EXPAND RESET → 3×3');
+  say('3×3 Kill-to-Expand reset back to 3×3!');
+  return true;
+}
+
+function keOnMobKill(m){
+  if(!m||m._keCounted||m.helperBot||(m.def&&m.def.vehicle))return;
+  if(m.y<-2&&!(m.lastHit>game.time-8))return;
+  const ke=game.ke;if(!ke||!ke.active||!world)return;
+  m._keCounted=true;
+  const info=keBoostForMob(m);
+  const oldSize=ke.size|0;
+  const newSize=oldSize+info.add;
+  ke.kills=(ke.kills|0)+1;
+  ke.size=newSize;
+  keExpandLoadedChunks(oldSize,newSize);
+  const mobName=(m instanceof Dragon?'ENDER DRAGON':m instanceof Wither?'WITHER':(m.def&&m.def.name)||m.type||'MOB').toUpperCase().replace(/_/g,' ');
+  const banner=mobName+' SLAIN! +'+info.add+' → '+newSize+'×'+newSize+' ('+info.tier+')';
+  keFlashBanner(banner);
+  showMessage('WORLD EXPANDED! '+banner+' (Kills: '+ke.kills+')');
+  if(typeof playSound==='function'){try{playSound('levelup')}catch(e){try{playSound('xp')}catch(e2){}}}
+  keUpdateHud();
+}
+
+function keTick(dt){
+  const ke=game.ke;
+  if(KE_RT.bannerT>0){
+    KE_RT.bannerT-=dt;
+    if(KE_RT.bannerT<=0&&KE_RT.bannerEl)KE_RT.bannerEl.style.display='none';
+  }
+  if(!ke||!ke.active||!world||game.state!=='playing')return;
+  keUpdateHud();
+  const p=player;
+  if(p&&!p.dead&&!p.flying&&p.y<-6){
+    const sp=keSpawnSpot();
+    p.x=sp[0];p.y=sp[1];p.z=sp[2];
+    p.vx=p.vy=p.vz=0;p.fallStart=p.y;
+    showMessage('Fell into the void! Teleported back onto your '+ke.size+'×'+ke.size+' island.');
+  }
+  KE_RT.spawnT-=dt;
+  if(KE_RT.spawnT<=0){
+    KE_RT.spawnT=6.5;
+    let live=0;
+    for(const e of entities){
+      if(e instanceof Mob&&!e.dead&&!e.dying&&!e.helperBot&&!(e.def&&e.def.vehicle)&&e.y>0){
+        const d=Math.hypot(e.x-p.x,e.z-p.z);
+        if(d<=24)live++;
+      }
+    }
+    if(live<3)keSpawnIslandMob();
+  }
+}
+
+function keCmd(args,say){
+  say=say||showMessage;
+  const sub=(args[0]||'').toLowerCase();
+  if(!sub){
+    if(!game.ke||!game.ke.active)return keStart(say);
+    say('3×3 Expand: '+game.ke.size+'×'+game.ke.size+' ('+game.ke.kills+' kills) | Weak +1, Hostile +10, Strong +50, Boss +100 | /expand start|stop|reset|size');
+    return;
+  }
+  if(sub==='start'||sub==='on')return keStart(say);
+  if(sub==='stop'||sub==='off')return keStop(say);
+  if(sub==='reset')return keReset(say);
+  if(sub==='size'||sub==='status'){
+    if(!game.ke||!game.ke.active){say('3×3 Kill-to-Expand is OFF. Type /expand start to begin!');return}
+    say('Current size: '+game.ke.size+'×'+game.ke.size+' (kills: '+game.ke.kills+'). Tiers: Weak +1, Hostile +10, Strong +50, Boss +100.');
+    return;
+  }
+  say('/expand  |  /expand start|stop|reset|size');
+}
+
+function keBindMenus(){
+  if(KE_RT.initialized)return;KE_RT.initialized=true;
+  const b=$('btnKillExpand');
+  if(b){
+    window._keOn=!!window._keOn;
+    const sync=()=>{b.textContent='3×3 Kill-to-Expand: '+(window._keOn?'ON':'OFF')};
+    b.onclick=()=>{window._keOn=!window._keOn;sync()};
+    sync();
+  }
+  setInterval(()=>{
+    if(game.state==='playing'&&game.ke&&game.ke.active){
+      if(!world.killExpand)world.killExpand=true;
+      keUpdateHud();
+    }else if(KE_RT.hudEl&&KE_RT.hudEl.style.display!=='none'){
+      keHideHud();
+    }
+  },400);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',keBindMenus);else setTimeout(keBindMenus,0);
 boot();
 </script>
 </body>
