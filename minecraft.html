@@ -6137,11 +6137,11 @@ function updatePlayer(dt){if(player&&player.lungeCd>0)player.lungeCd-=dt; /* spe
   if(mouseR&&!guiOpen){const st=heldStack();const hd=st?ITEMS[st.id]:null;
     if(hd&&hd.mhUse&&mhOn()&&mhUse(st,hd)){/* manhuntCampaignV1: compass and Hunter Computer */}else if(hd&&(hd.food||hd.potion)&&!campHold(hd)&&(p.hunger<20||creative||hd.golden||hd.alwaysEat||hd.potion)){p.eating+=dt;if(Math.random()<dt*8)playSound('eat',0.4);if(p.eating>=1.6){eatFood(st,hd);p.eating=0}}
     else if(hd&&hd.tool==='bow'){if(hasArrow()){const st=heldStack();p.bowCharge+=dt*(1+0.25*enchLevel(st,'quick_charge'))}}
-    else if(hd&&(hd.tool==='trident'||hd.tool==='spear')){const st=heldStack();p.bowCharge+=dt*(1+0.25*enchLevel(st,'quick_charge'))}
+    else if(hd&&hd.tool==='trident'){const st=heldStack();p.bowCharge+=dt*(1+0.25*enchLevel(st,'quick_charge'))}
     else if(hd&&hd.gun){fireGun(st,hd,dt)}
     else if((hd&&hd.shield)||(shieldInHands()&&!(hd&&(hd.isBlock||hd.food||hd.potion||hd.splash||hd.plants||hd.placesLiquid||hd.spawnMob||hd.gun||hd.tool==='bow'||hd.tool==='trident'||hd.tool==='spear')))){p.blocking=true}
     else{p.eating=0}
-  } else {p.blocking=false;if(p.bowCharge>0){const hs0=heldStack();if(hs0&&(ITEMS[hs0.id].tool==='trident'||ITEMS[hs0.id].tool==='spear'))throwTrident();else shootBow();p.bowCharge=0}p.eating=0;p.gunHeld=false}
+  } else {p.blocking=false;if(p.bowCharge>0){const hs0=heldStack();if(hs0&&ITEMS[hs0.id].tool==='trident')throwTrident(); /* spearThrustV1: spears are no longer thrown */else shootBow();p.bowCharge=0}p.eating=0;p.gunHeld=false}
   if(p.sneaking&&!p.riding&&shieldInHands()&&!p.eating&&!(p.bowCharge>0))p.blocking=true; // sneaking brings the shield up in front of you
   if(p.gunCd>0)p.gunCd-=dt;
 }
@@ -6248,13 +6248,13 @@ function enchOnImpact(ar,target){if(ar._enchHit)return;ar._enchHit=true;if(ar.st
 function enchOnMeleeHit(st,e,hit){const b=enchBag(st);if(!enchBagHas(b))return;if(b.blast)enchExplode(e.x,e.y+e.h*0.4,e.z,1+b.blast*0.6,'player');if(b.frost){freezeRadius(e.x,e.y,e.z,b.frost+1,3+b.frost*2);frostMob(e,b.frost)}if(b.channeling&&stormNow()&&typeof lightningStrike==='function')lightningStrike(e.x,e.z);if(b.wind){const p=player;p.vy=9+b.wind*3.5;p.onGround=false;p.fallDist=0;if(typeof windBurst==='function')windBurst(e.x,e.y+0.5,e.z,true,true)}}
 function enchArrowDmg(ar,t){const b=ar.enchBag||enchBag(ar.stack);let dmg=ar.dmg||0;if(enchBagHas(b))dmg=enchThrownDmg(ar.dmg||0,b,t);else if(ar.impale&&t&&((t.def&&t.def.aquatic)||(world&&world.getBlock(floor(t.x),floor(t.y),floor(t.z))===8)))dmg+=2.5*ar.impale;if(ar.vehMul&&t&&t.def&&t.def.vehicle)dmg*=ar.vehMul;return dmg}
 
-function throwTrident(){const p=player;if(p.bowCharge<0.25)return;const st=heldStack();if(!st)return;const it=ITEMS[st.id];if(!it||(it.tool!=='trident'&&it.tool!=='spear'))return;const bag=enchBag(st);
+function throwTrident(){const p=player;if(p.bowCharge<0.25)return;const st=heldStack();if(!st)return;const it=ITEMS[st.id];if(!it||it.tool!=='trident')return;const bag=enchBag(st); /* spearThrustV1 */
   if(bag.riptide&&enchInWaterOrRain(p)){enchRiptideLaunch(st,bag);return}
-  const isSpear=it.tool==='spear';const base=isSpear?(it.dmg||5):(it.godTrident?it.dmg:8);const sp=isSpear?38:45;const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();
-  const make=function(dx,dy,dz,extra){const ar=new Arrow(e[0]+dx*0.6,e[1]+dy*0.6-0.1,e[2]+dz*0.6,dx*sp,dy*sp,dz*sp,'player',base);ar.trident=!isSpear;ar.spear=isSpear;enchStampProjectile(ar,st,extra?{extra:true}:null);ar.kb=Math.max(ar.kb||0,5);if(p.mode==='creative')ar.noPickup=true;return ar};
+  const base=it.godTrident?it.dmg:8;const sp=45;const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();
+  const make=function(dx,dy,dz,extra){const ar=new Arrow(e[0]+dx*0.6,e[1]+dy*0.6-0.1,e[2]+dz*0.6,dx*sp,dy*sp,dz*sp,'player',base);ar.trident=true;enchStampProjectile(ar,st,extra?{extra:true}:null);ar.kb=Math.max(ar.kb||0,5);if(p.mode==='creative')ar.noPickup=true;return ar};
   const ar=make(d[0],d[1],d[2],false);entities.push(ar);
   if(bag.multishot){const yaw=Math.atan2(-d[0],-d[2]);for(const side of[-1,1]){const a=yaw+side*0.15;const dx=-Math.sin(a),dz=-Math.cos(a);entities.push(make(dx,d[1],dz,true))}}
-  if(p.mode!=='creative'){p.inv[p.sel]=null;updateHotbar()}playSound('bow',0.8,isSpear?0.9:0.7);p.swing=0;p.exh+=0.1}
+  if(p.mode!=='creative'){p.inv[p.sel]=null;updateHotbar()}playSound('bow',0.8,0.7);p.swing=0;p.exh+=0.1}
 /* ---- breaking ---- */
 const SILK_OK=new Set([1,2,14,13,12,33,69,18,71,70,85,17,41,29,53,40,80,16,45,47,23,87,91,92,93,95,124]);
 const FORTUNE_ORES=new Set([14,33,69,18,71,70,85,12,13,95,124]);
@@ -6457,18 +6457,21 @@ class NukeMissile extends Entity{constructor(x,y,z,tx,tz,remote){super(x,y,z);th
       EB.box(tf,-0.24,-0.24,1.0,0.24,0.24,1.35,T,RD,l,true);EB.box(tf,-0.16,-0.16,1.35,0.16,0.16,1.65,T,RD,l,true);EB.box(tf,-0.07,-0.07,1.65,0.07,0.07,1.9,T,RD,l,true);EB.box(tf,-0.24,-0.24,-1.5,0.24,0.24,-1.3,T,DK,l,true)}
     EB.box(tfs[0],-0.8,-0.03,-1.5,0.8,0.03,-0.8,T,RD,l,true);EB.box(tfs[0],-0.03,-0.8,-1.5,0.03,0.8,-0.8,T,RD,l,true);
     const fl=0.7+Math.random()*0.5;EB.box(tfs[0],-0.16,-0.16,-1.5-1.1*fl,0.16,0.16,-1.5,T,[1,0.7,0.2],[1,1],true);EB.box(tfs[1],-0.16,-0.16,-1.5-0.8*fl,0.16,0.16,-1.5,T,[1,0.95,0.7],[1,1],true)}}
-/* spearLungeV1: Lunge enchantment (spears only, Lunge I-V). Jabbing (left click) with a Lunge spear dashes you
-   forward along your look direction, farther at higher levels, with a small hop so you clear flat ground. ~0.7 s cooldown. */
+/* spearLungeV1 + spearThrustV1: Thrust enchantment (spears only, Thrust I-V; saved as 'lunge', and old 'thrust' keys are read too).
+   Jabbing (left click) or right-clicking with a Thrust spear dashes you forward along your look direction, farther at higher levels,
+   with a small hop so you clear flat ground. ~0.7 s cooldown. Spears can no longer be thrown. */
 const LUNGE_CD=0.7;
-function spearLunge(){const p=player;if(!p||p.riding)return;const st=heldStack();const it=st?ITEMS[st.id]:null;if(!it||it.tool!=='spear')return;
-  const lvl=Math.min(5,enchLevel(st,'lunge'));if(!lvl)return;if(p.lungeCd>0)return;
-  if(!p.targetEntity&&p.target&&p.target.block)return; // mining a block with the spear is not a jab
+function spearThrustLevel(st){if(!st||!st.ench)return 0;return Math.max(st.ench.lunge||0,st.ench.thrust||0)} /* spearThrustV1 */
+function spearThrust(rightClick){const p=player;if(!p||p.riding)return;const st=heldStack();const it=st?ITEMS[st.id]:null;if(!it||it.tool!=='spear')return;
+  const lvl=Math.min(5,spearThrustLevel(st));if(!lvl)return;if(p.lungeCd>0)return;
+  if(!rightClick&&!p.targetEntity&&p.target&&p.target.block&&p.target.t<=3.2)return; // mining a nearby block with the spear is not a jab (looking down at far ground still thrusts)
   p.lungeCd=LUNGE_CD;const d=eyeDir();const hl=Math.hypot(d[0],d[2]);
   const fx=hl>0.05?d[0]/hl:-Math.sin(p.yaw),fz=hl>0.05?d[2]/hl:-Math.cos(p.yaw);
-  const boost=5+lvl*4.5; // Lunge I: 9.5 ... Lunge V: 27.5 blocks/s
+  const boost=5+lvl*4.5; // Thrust I: 9.5 ... Thrust V: 27.5 blocks/s
   p.vx=fx*boost;p.vz=fz*boost;p.vy=Math.max(p.vy,4.2+lvl*0.8+(d[1]>0?d[1]*(1.5+lvl*0.6):0));p.onGround=false;p.fallDist=0;
   playSound('bow',0.7,1.3+lvl*0.08);for(let i=1;i<=3+lvl;i++)spawnParticles('crit',p.x+fx*(0.6+i*0.45),p.y+0.55+(i%2)*0.3,p.z+fz*(0.6+i*0.45),2); // whoosh trail just ahead, in view
   if(p.mode!=='creative'&&it.dur)damageItem(st,1)}
+const spearLunge=spearThrust;
 function attack(){const p=player;if(p.dead||game.gui||game.paused||p.koT>0)return;p.swing=0;if(typeof spearLunge==='function')spearLunge(); /* spearLungeV1 */if(typeof ctfAttackHook==='function'&&ctfAttackHook())return;if(typeof siegeAttackHook==='function'&&siegeAttackHook())return;if(typeof howAttackHook==='function'&&howAttackHook())return;if(typeof subAttackHook==='function'&&subAttackHook())return;if(typeof warAttackHook==='function'&&warAttackHook())return;if(typeof flakAttackHook==='function'&&flakAttackHook())return;if(typeof a10AttackHook==='function'&&a10AttackHook())return;if(typeof mortarAttackHook==='function'&&mortarAttackHook())return;if(typeof tankAttackHook==='function'&&tankAttackHook())return;if(typeof siloAttack==='function'&&siloAttack())return;if(typeof nukeTimerHook==='function'&&nukeTimerHook())return;
   const e=p.targetEntity;if(!e)return;const st=heldStack();const it=st?ITEMS[st.id]:null;let dmg=(it&&it.dmg?it.dmg:1)+(p.effects.strength>0?3*effLvl('strength'):0);if(game.hero)dmg=heroMeleeDmg(dmg);if(p.morph)dmg=morphMeleeDmg(dmg,it);const spd=it&&it.atkSpd?it.atkSpd:4;
   const t=Math.min(1,(game.time-p.lastAtk)*spd);p.lastAtk=game.time;dmg*=0.2+0.8*t*t;let crit=false;if(it&&it.mhKnife)dmg=mhKnifeDmg(e,dmg); // manhuntCampaignV1: knife backstab
@@ -6623,7 +6626,8 @@ function useItem(){
     for(const [ax,az] of [[1,0],[0,1]]){if(iron(bx+ax,by,bz+az)&&iron(bx-ax,by,bz-az)&&iron(bx,by-1,bz)&&world.getBlock(bx,by+1,bz)===0){for(const [x,y,z] of [[bx,by,bz],[bx+ax,by,bz+az],[bx-ax,by,bz-az],[bx,by-1,bz]])world.setBlock(x,y,z,0,0);consumeHeld();const g=new Mob('iron_golem',bx+0.5,by-1,bz+0.5);entities.push(g);spawnParticles('happy',bx+0.5,by+1,bz+0.5,14);playSound('golem',1,0.7);showMessage('An Iron Man rises to protect you');p.swing=0;return}}}
   if(hd.spawnMob&&t&&t.block){if(typeof noMobsOn==='function'&&noMobsOn()&&hostileMobType(hd.spawnMob)){showMessage('No Hostile Mobs is on, so this cannot spawn');p.swing=0;return}const n=FACE_DIR[t.face];const m=new Mob(hd.spawnMob,t.bx+n[0]+0.5,t.by+(n[1]<0?-2:n[1]),t.bz+n[2]+0.5);entities.push(m);consumeHeld();playSoundAt('pop',m.x,m.y,m.z);p.swing=0;return}
   if(hd.id===265&&t&&t.block){if(placeDust(t)){consumeHeld();p.swing=0}return}
-  if(hd.isBlock&&t&&t.block){placeHeldBlock(hd,st,t)}
+  if(hd.isBlock&&t&&t.block){placeHeldBlock(hd,st,t);return}
+  if(hd.tool==='spear'&&typeof spearThrust==='function')spearThrust(true); /* spearThrustV1: right-click thrusts (only reached when the click did nothing else, e.g. no door/chest/mob) */
 }
 function consumeHeld(){if(player.mode==='creative')return;const st=heldStack();if(!st)return;st.count--;if(st.count<=0)player.inv[player.sel]=null;updateHotbar()}
 // leaves and plants give way to a bed or a door, so you can sleep in a tree house
@@ -9033,7 +9037,7 @@ const ENCH={
   quick_charge:{n:'Quick Charge',max:3,w:2,min:l=>12+(l-1)*8,on:['bow']},
   luck_of_the_sea:{n:'Luck of the Sea',max:3,w:2,min:l=>15+(l-1)*9,on:['rod']},
   lure:{n:'Lure',max:3,w:2,min:l=>15+(l-1)*9,on:['rod']},
-  lunge:{n:'Lunge',max:5,w:2,min:l=>5+(l-1)*7,on:['spear']}, // spearLungeV1: spear-only dash on a jab, Lunge I-V
+  lunge:{n:'Thrust',max:5,w:2,min:l=>5+(l-1)*7,on:['spear']}, // spearLungeV1: spear-only dash on a jab, Lunge I-V
 };
 const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X'];
 const ENCH_PUB_MAX=10; // public worlds: same idea as the 20 HP morph cap — Density V and Sharpness 10 are allowed, absurd levels are not
@@ -9041,7 +9045,7 @@ const ENCH_PRIV_MAX=255;
 function enchLevelCap(){return (typeof onPublicServer==='function'&&onPublicServer())?ENCH_PUB_MAX:ENCH_PRIV_MAX}
 function capEnchLevel(k,l){return clamp(l|0,1,enchLevelCap())}
 function romanNum(n){n=n|0;if(n<=0)return '';if(n>=4000)return String(n);const t=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];let s='';for(const [v,r] of t){while(n>=v){s+=r;n-=v}}return s}
-function enchName(k,l){if(!ENCH[k])return k;return ENCH[k].n+((ENCH[k].max>1||(l|0)>1)?' '+romanNum(l):'')}
+function enchName(k,l){if(k==='thrust')k='lunge'; /* spearThrustV1 */if(!ENCH[k])return k;return ENCH[k].n+((ENCH[k].max>1||(l|0)>1)?' '+romanNum(l):'')}
 function enchLevel(st,k){return st&&st.ench&&st.ench[k]||0}
 function enchApplies(id,k){const it=ITEMS[id];if(!it)return false;if(id===378||id===379)return true;const on=ENCH[k].on;
   if(on==='durable')return !!it.dur;if(on==='armor')return it.armor!==undefined;if(typeof on[0]==='number')return it.armor!==undefined&&on.includes(it.armor);return !!(it.tool&&on.includes(it.tool))}
@@ -9082,9 +9086,10 @@ const anvilSlots=[null,null,null];let anvilCost=0;
 function anvilResult(a,b){if(!a||!b)return null;const ita=ITEMS[a.id];let out=null,cost=(a.work||0)+(b.work||0);
   const book=b.id===379;if(!book&&b.id!==a.id)return null;if(!book&&!ita.dur)return null;
   out={id:a.id,count:1,dur:a.dur||0,ench:Object.assign({},a.ench||{})};
+  const bEnch=Object.assign({},b.ench||{});for(const e of [out.ench,bEnch])if(e.thrust){e.lunge=Math.max(e.lunge||0,e.thrust);delete e.thrust} /* spearThrustV1: old saves may store Thrust as 'thrust' */
   if(!book&&ita.dur){const max=ita.dur;const left=max-(b.dur||0);const nd=Math.max(0,(a.dur||0)-left-floor(max*0.12));if(nd<(a.dur||0)){out.dur=nd;cost+=2}}
-  let changed=false;for(const k in (b.ench||{})){if(!ENCH[k]){cost+=1;continue}
-    const la=out.ench[k]||0,lb=b.ench[k];const raw=la===lb?la+1:Math.max(la,lb);let nl=capEnchLevel(k,raw);if(k==='lunge')nl=Math.min(nl,ENCH.lunge.max);if(nl!==la) /* spearLungeV1 */{out.ench[k]=nl;changed=true}const mult=(ENCH[k].w>=10?1:ENCH[k].w>=5?2:ENCH[k].w>=2?4:8)*(book?0.5:1);cost+=Math.max(1,Math.ceil(nl*mult))}
+  let changed=false;for(const k in bEnch){if(!ENCH[k]){cost+=1;continue}
+    const la=out.ench[k]||0,lb=bEnch[k];const raw=la===lb?la+1:Math.max(la,lb);let nl=capEnchLevel(k,raw);if(k==='lunge')nl=Math.min(nl,ENCH.lunge.max);if(nl!==la) /* spearLungeV1 */{out.ench[k]=nl;changed=true}const mult=(ENCH[k].w>=10?1:ENCH[k].w>=5?2:ENCH[k].w>=2?4:8)*(book?0.5:1);cost+=Math.max(1,Math.ceil(nl*mult))}
   if(!changed&&out.dur===(a.dur||0))return null;if(!Object.keys(out.ench).length)delete out.ench;out.work=Math.max(a.work||0,b.work||0)*2+1;return {out,cost:Math.max(1,cost)}}
 function updateAnvil(){const r=anvilResult(anvilSlots[0],anvilSlots[1]);const p=player;const hint=$('anvilHint');
   if(!r){anvilSlots[2]=null;anvilCost=0;hint.textContent='Combine an item with an enchanted book, or two of the same item, to merge enchantments and repair.';hint.style.color='';return}
@@ -12193,7 +12198,7 @@ function findItemId0(name){if(!name)return null;if(/^\d+$/.test(name)){const id=
   for(const id in ITEMS){const d=ITEMS[id];if(d&&d.name&&(d.name.startsWith(n)||d.name.includes(n)))return +id}
   for(const id in ITEMS){const d=ITEMS[id];if(d&&d.label){const l=d.label.toLowerCase().replace(/[\s-]+/g,'_');if(l.startsWith(n)||l.includes(n))return +id}}return null}
 function giveItems(id,count,ench){const def=ITEMS[id];let left=count;while(left>0){const k=Math.min(left,def.stack||64);const st={id,count:k};if(ench)st.ench=ench;const rest=addToInventory(st);if(rest>0){spawnItem(player.x,player.y+1,player.z,{id,count:rest,ench})}left-=k}updateHotbar();if(game.gui)renderAllSlots()}
-function parseEnch(tokens){const ench={};let any=false;for(const t of tokens){const m=t.match(/^([a-z_]+)(?::|=)?(\d+)?$/i);if(!m)continue;let key=m[1].toLowerCase();if(!ENCH[key]){const k=Object.keys(ENCH).find(k=>k.startsWith(key));if(!k)continue;key=k}ench[key]=m[2]?Math.max(1,+m[2]):ENCH[key].max;any=true}return any?ench:null}
+function parseEnch(tokens){const ench={};let any=false;for(const t of tokens){const m=t.match(/^([a-z_]+)(?::|=)?(\d+)?$/i);if(!m)continue;let key=m[1].toLowerCase();if(key==='thrust')key='lunge';if(!ENCH[key]){const k=Object.keys(ENCH).find(k=>k.startsWith(key));if(!k)continue;key=k}ench[key]=m[2]?Math.max(1,+m[2]):ENCH[key].max;any=true}return any?ench:null}
 function buildEnchantingRoom(){ // an enchanting table two blocks ahead of the player with 15 bookshelves around it
   const p=player;const d=eyeDir();const fx=Math.round(-Math.sin(p.yaw)),fz=Math.round(-Math.cos(p.yaw));let tx=floor(p.x)+fx*3,tz=floor(p.z)+fz*3,ty=floor(p.y);
   const ok=(x,y,z)=>{const b=world.getBlock(x,y,z);return b===0||BLOCKS[b].replaceable||BLOCKS[b].plant||b===23||b===21||b===22};
@@ -14456,13 +14461,14 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
       const id=findItemId(nm.join('_'));if(id===null){say('Unknown item: '+nm.join(' '));return}
       const cnt=args.slice(i).find(a=>/^\d+$/.test(a));const ench=parseEnch(args.slice(i).filter(isEnch));giveItems(id,cnt?clamp(+cnt,1,2304):1,ench);say('Gave '+(cnt||1)+' x '+ITEMS[id].label+(ench?' ('+Object.keys(ench).map(k=>enchName(k,ench[k])).join(', ')+')':''));return}
     case 'enchant':case 'ench':{ /* spearLungeV1 */ const st=heldStack();if(!st){say('Hold the item you want to enchant first.');return}
-      const nm=(args[0]||'').toLowerCase().replace(/ /g,'_');if(!nm){say('Usage: /enchant <enchantment> [level]   e.g. /enchant lunge 5 (enchants the item you are holding)');return}
+      let nm=(args[0]||'').toLowerCase().replace(/ /g,'_');if(!nm){say('Usage: /enchant <enchantment> [level]   e.g. /enchant thrust 5 (enchants the item you are holding)');return}
+      if(nm==='thrust'||nm.startsWith('thrust'))nm='lunge'; /* spearThrustV1: 'thrust' is the new name, 'lunge' still works */
       let key=ENCH[nm]?nm:Object.keys(ENCH).find(k=>k.startsWith(nm)||ENCH[k].n.toLowerCase().replace(/ /g,'_')===nm);if(!key&&nm.length>=4)key=Object.keys(ENCH).find(k=>k.startsWith(nm.slice(0,4)));
       if(!key){say('Unknown enchantment: '+args[0]);return}
       let lv=args[1]!==undefined?parseInt(args[1],10):1;if(!(lv>=1))lv=1;const mx=ENCH[key].max;
       if(lv>mx){say(ENCH[key].n+' only goes up to '+romanNum(mx)+', so it was set to '+romanNum(mx)+'.');lv=mx}
-      if(key==='lunge'&&!(ITEMS[st.id]&&ITEMS[st.id].tool==='spear')&&st.id!==378&&st.id!==379){say('Lunge only goes on spears. Hold a spear and try again.');return}
-      if(!st.ench)st.ench={};st.ench[key]=lv;if(st.id===378)st.id=379;updateHotbar();if(game.gui)renderAllSlots();playSound('enchant');say('Enchanted '+stackName(st)+' with '+enchName(key,lv));return}
+      if(key==='lunge'&&!(ITEMS[st.id]&&ITEMS[st.id].tool==='spear')&&st.id!==378&&st.id!==379){say('Thrust only goes on spears. Hold a spear and try again.');return}
+      if(!st.ench)st.ench={};if(key==='lunge'&&st.ench.thrust)delete st.ench.thrust;st.ench[key]=lv;if(st.id===378)st.id=379;updateHotbar();if(game.gui)renderAllSlots();playSound('enchant');say('Enchanted '+stackName(st)+' with '+enchName(key,lv));return}
     case 'kit':case 'kits':{const kn=(args[0]||'').toLowerCase().replace(/s$/,'');const key=KITS[kn]?kn:Object.keys(KITS).find(k=>k.startsWith(kn)&&kn.length>=2);const k=key&&KITS[key];if(k)args[0]=key;if(!k){say('Kits: '+Object.keys(KITS).map(k=>k+' ('+KITS[k].label+')').join(' | '));return}for(const [id,n] of k.items)giveItems(id,n);say('Kit '+args[0]+': '+k.label);return}
     case 'build':case 'place':case 'structure':{if((args[0]||'').toLowerCase().startsWith('ench')){if(buildEnchantingRoom()){giveItems(264,100);giveItems(378,8);say('Plus 100 lapis and 8 books in your inventory')}}else if(!spawnStructureAt(args.join('_'),say))say('Usage: /build <structure>: '+Object.keys(SPAWN_STRUCT).map(k=>k.replace(/_/g,' ')).join(', ')+', or /build enchanting. It appears where you are looking.');return}
     case 'tp':{if(mhTpCmd(args,say))return; /* manhuntCampaignV1: /tp storage facility */ if(args.length&&!(args.length===1&&(args[0]==='spawn'||args[0]==='home'))&&!/^[-~\d.]/.test(args[0])){if(!tpNamed(args.join('_'),say))say('Unknown place. You can /tp to any block (diamonds, chest, lava...), any mob (hisser, villager, dragon...), any biome (desert, jungle...), any structure (village, stronghold, end portal, mineshaft, mansion, temple, igloo, hut, cabin, portal, monument, shipwreck, jungle temple, dungeon, outpost, fortress, end city, trial chamber, ancient city) or nether / the end / overworld');return}
