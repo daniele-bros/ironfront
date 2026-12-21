@@ -6961,6 +6961,129 @@ Object.assign(World.prototype,{
       }
     }
     this._cabinSpot=best?{x:best.x,z:best.z}:null;return this._cabinSpot},
+  /* ==== randomStructuresV1: five small random Overworld structures that generate as you explore ====
+     Ruined Watchtower (watchtower), Ancient Stone Shrine (shrine), Abandoned Campsite (campsite),
+     Desert Oasis Shrine (oasis) and Mountain Lookout (lookout). Each sits on one chunk per region
+     (regionOrigin), so /locate can find the nearest one without generating chunks. */
+  rsGround(x,z){ // top solid ground block of a column (trees, plants and snow layers ignored), from the noise so unloaded chunks are fine
+    const ci=this.columnInfo(x,z);let y=ci.height;
+    return {y,biome:ci.biome,top:y}},
+  rsSpot(kind,cx,cz){ // is the origin chunk (cx,cz) home to this structure? returns {x,z,y,r} or null
+    const D=RS_DEF[kind];const r=this.regionOrigin(cx,cz,D.size,D.salt);if(!r)return null;
+    const x=cx*16+8,z=cz*16+8;if(Math.hypot(x,z)<RS_SPAWN_GAP)return null;
+    const mid=this.columnInfo(x,z);if(!D.biomes.includes(mid.biome))return null;
+    let hs=[],lo=1e9,hi=-1e9;
+    for(let dx=-D.rad;dx<=D.rad;dx+=2)for(let dz=-D.rad;dz<=D.rad;dz+=2){const ci=this.columnInfo(x+dx,z+dz);if(ci.height<=SEA+1||ci.biome===BI.ocean||ci.biome===BI.deep_ocean||ci.biome===BI.beach)return null;hs.push(ci.height);lo=Math.min(lo,ci.height);hi=Math.max(hi,ci.height)}
+    if(hi-lo>D.slope)return null;
+    hs.sort((a,b)=>a-b);const y=hs[hs.length>>1];
+    if(y+D.tall+3>=CH)return null;
+    if(this.keepClear&&this.keepClear.some(b=>x+D.rad+2>=b[0]&&x-D.rad-2<=b[2]&&z+D.rad+2>=b[1]&&z-D.rad-2<=b[3]))return null;
+    for(const k of RS_KINDS){if(k===kind)continue;const E=RS_DEF[k]; // keep the five apart: skip if another kind's origin is within 40 blocks
+      for(let ox=(cx-4);ox<=cx+4;ox++)for(let oz=cz-4;oz<=cz+4;oz++){if(!this.regionOrigin(ox,oz,E.size,E.salt))continue;if(Math.hypot((ox-cx)*16,(oz-cz)*16)<40){const m2=this.columnInfo(ox*16+8,oz*16+8);if(E.biomes.includes(m2.biome))return null}}}
+    return {x,z,y,r}},
+  placeRandomStructures(c){const cx=c.cx,cz=c.cz;
+    for(const k of RS_KINDS){const s=this.rsSpot(k,cx,cz);if(!s)continue;
+      // make sure every chunk the footprint touches has its terrain, so foundations can read the ground
+      const R=RS_DEF[k].rad+2;for(let ax=(s.x-R)>>4;ax<=(s.x+R)>>4;ax++)for(let az=(s.z-R)>>4;az<=(s.z+R)>>4;az++)if(ax!==cx||az!==cz)this.generateChunk(ax,az);
+      this._rsKeep=this.keepClear;this.keepClear=null; // the spot already avoids keep-clear zones; don't let them punch holes in the build
+      try{this['rs_'+k](s.x,s.z,s.y,s.r)}catch(e){console.error('randomStructuresV1 '+k+' failed',e)}finally{this.keepClear=this._rsKeep}}},
+  rsPrep(x,z,y,rad,found,clearH){ // clear trees/plants above the floor and fill foundations down to the ground so nothing floats
+    const cr=rad+(arguments[6]||0); // randomStructuresV1: extra clearing radius for overhanging trees
+    for(let dx=-cr;dx<=cr;dx++)for(let dz=-cr;dz<=cr;dz++){const X=x+dx,Z=z+dz;const inside=abs(dx)<=rad&&abs(dz)<=rad;
+      for(let yy=y+1;yy<=y+clearH+(inside?0:8);yy++){const b=this.getGen(X,yy,Z);if(b===0)continue;if(!inside&&!(BLOCKS[b].log||BLOCKS[b].leaves||b===40))continue;this.setGen(X,yy,Z,0,0,false)}
+      if(!inside)continue;
+      for(let yy=y;yy>1;yy--){const b=this.getGen(X,yy,Z);const B=BLOCKS[b];
+        if(b!==0&&B&&!B.replaceable&&!B.leaves&&!B.log&&b!==40&&b!==8&&b!==23)break;
+        this.setGen(X,yy,Z,found,0,false)}}},
+  rsGuard(type,x,y,z,key){if(typeof Mob==='undefined')return;if(this.populated.has(key)&&!this.forceMobs)return;this.populated.add(key);try{entities.push(new Mob(type,x+0.5,y+0.05,z+0.5))}catch(e){}},
+  /* ---- Ruined Watchtower: weathered cobble and stone brick tower, ladder inside, battlements, top-floor chest ---- */
+  rs_watchtower(x,z,g,rng){
+    const y=g+1,H=10+floor(rng()*3),hw=3;this.rsPrep(x,z,y-1,hw+1,4,H+3);
+    const wall=()=>{const q=rng();return q<0.22?30:q<0.5?168:q<0.62?167:q<0.82?4:52};
+    for(let dx=-hw;dx<=hw;dx++)for(let dz=-hw;dz<=hw;dz++){const edge=abs(dx)===hw||abs(dz)===hw,corner=abs(dx)===hw&&abs(dz)===hw;
+      this.setGen(x+dx,y-1,z+dz,rng()<0.3?30:4,0,false);
+      if(!edge)continue;
+      for(let dy=0;dy<H;dy++){let id=corner?52:wall();
+        if(!corner&&(dy===3||dy===7)&&(dx===0||dz===0))id=0; // arrow slits
+        if(dz===hw&&dx===0&&dy<3)id=0; // doorway on the south side
+        if(!corner&&dy>H-5&&rng()<0.08)id=0; // crumbled gaps near the top
+        this.setGen(x+dx,y+dy,z+dz,id,0,false)}
+      if((dx+dz+ (corner?1:0))%2===0||corner)this.setGen(x+dx,y+H,z+dz,corner?52:(rng()<0.3?30:52),0,false)} // battlements
+    for(let dx=-hw+1;dx<=hw-1;dx++)for(let dz=-hw+1;dz<=hw-1;dz++){this.setGen(x+dx,y+H-2,z+dz,(dx===0&&dz===-hw+1)?0:51,0,false);for(let dy=0;dy<H-2;dy++)this.setGen(x+dx,y+dy,z+dz,0,0,false)}
+    for(let dy=0;dy<H-2;dy++)this.setGen(x,y+dy,z-hw+1,38,2,false); // ladder up the inside of the north wall, through a hole in the top floor
+    this.setGen(x-1,y+H-1,z+1,32,0,false);this.setGen(x+1,y+H-1,z-1,32,0,false);
+    this.setChest(x+hw-1,y+H-1,z-hw+1,1,'rs_watchtower',rng,4+floor(rng()*3));
+    this.rsGuard(rng()<0.5?'skeleton':'pillager',x-1,y+H-1,z,'rsW:'+(x>>4)+','+(z>>4));
+    for(let i=0;i<6;i++){const dx=floor(rng()*11)-5,dz=floor(rng()*11)-5;if(abs(dx)<=hw&&abs(dz)<=hw)continue;const gy=this.surfaceY(x+dx,z+dz);if(this.getGen(x+dx,gy+1,z+dz)===0)this.setGen(x+dx,gy+1,z+dz,rng()<0.5?4:30,0,false)}},
+  /* ---- Ancient Stone Shrine: ring of standing stones and arches around a glowing altar, treasure buried under it ---- */
+  rs_shrine(x,z,g,rng){
+    const y=g+1;this.rsPrep(x,z,y-1,6,3,7);
+    for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++){const d=Math.hypot(dx,dz);if(d>6.2)continue;this.setGen(x+dx,y-1,z+dz,d<2?52:(rng()<0.35?168:rng()<0.5?30:4),0,false);if(d>4.2&&d<5.8&&rng()<0.3)this.setGen(x+dx,y,z+dz,rng()<0.5?23:0,0,false)}
+    const n=8;
+    for(let k=0;k<n;k++){const a=k*PI*2/n,px=Math.round(Math.cos(a)*5),pz=Math.round(Math.sin(a)*5);const h=3+(k%2);
+      for(let dy=0;dy<h;dy++)this.setGen(x+px,y+dy,z+pz,dy===h-1?168:(rng()<0.25?30:52),0,false);
+      if(k%2===0){const a2=(k+1)*PI*2/n,qx=Math.round(Math.cos(a2)*5),qz=Math.round(Math.sin(a2)*5); // stone lintel arch to the next stone
+        const steps=Math.max(abs(qx-px),abs(qz-pz));for(let s=1;s<steps;s++){const lx=Math.round(px+(qx-px)*s/steps),lz=Math.round(pz+(qz-pz)*s/steps);this.setGen(x+lx,y+3,z+lz,rng()<0.3?167:52,0,false)}
+        this.setGen(x+px,y+3,z+pz,52,0,false);this.setGen(x+qx,y+3,z+qz,52,0,false)}}
+    // central altar
+    this.setGen(x,y,z,168,0,false);for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])this.setGen(x+dx,y,z+dz,57,0,false);
+    this.setGen(x,y+1,z,53,0,false);
+    for(const [dx,dz] of [[2,2],[-2,2],[2,-2],[-2,-2]])this.setGen(x+dx,y,z+dz,32,0,false);
+    // hidden treasure: a chest buried two blocks under the altar, with a stone lid
+    this.setChest(x,y-3,z,0,'rs_shrine',rng,4+floor(rng()*3));this.setGen(x,y-2,z,52,0,false);this.setGen(x,y-1,z,168,0,false);},
+  /* ---- Abandoned Campsite: wool tent, campfire, log seats and a supply chest ---- */
+  rs_campsite(x,z,g,rng){
+    const y=g+1;this.rsPrep(x,z,y-1,5,3,5);
+    for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)if(Math.hypot(dx,dz)<4.6)this.setGen(x+dx,y-1,z+dz,rng()<0.25?3:2,0,false);
+    const f=floor(rng()*4);const mx=x-4,mz=z-1; // 2x2 tent on the west side
+    for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let k=0;k<2;k++){const rc=tentRot(a,b,f);this.setGen(mx+rc[0],y+k,mz+rc[1],157,f|(a<<2)|(b<<3)|(k<<4),false)}
+    this.setGen(x+1,y,z,156,0,false);
+    for(const [dx,dz,id] of [[1,-2,15],[3,0,15],[1,2,46],[-1,2,15]])this.setGen(x+dx,y,z+dz,id,4,false); // logs lying on their sides as seats
+    this.setChest(x+3,y,z-2,1,'rs_campsite',rng,4+floor(rng()*3));
+    this.setGen(x+3,y,z+2,34,0,false);
+    if(rng()<0.5)this.setGen(x-1,y,z+3,158,0,false);},
+  /* ---- Desert Oasis Shrine: a small pool ringed with grass, sandstone pillars, an archway and a loot chest ---- */
+  rs_oasis(x,z,g,rng){
+    const y=g+1;this.rsPrep(x,z,y-1,7,19,8);
+    for(let dx=-7;dx<=7;dx++)for(let dz=-7;dz<=7;dz++){const d=Math.hypot(dx,dz);if(d>7.3)continue;
+      if(d<2.6){this.setGen(x+dx,y-1,z+dz,8,0,false);this.setGen(x+dx,y-2,z+dz,19,0,false)}
+      else if(d<4.6)this.setGen(x+dx,y-1,z+dz,2,0,false);
+      else this.setGen(x+dx,y-1,z+dz,rng()<0.2?19:10,0,false)}
+    for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if(Math.hypot(dx,dz)<2.6)this.setGen(x+dx,y,z+dz,0,0,false);
+    for(const [px,pz] of [[-5,-5],[5,-5],[-5,5],[5,5]]){for(let dy=0;dy<4;dy++)this.setGen(x+px,y+dy,z+pz,19,0,false);this.setGen(x+px,y+4,z+pz,57,0,false);this.setGen(x+px,y+5,z+pz,32,0,false)}
+    // sandstone archway on the south side with the chest beneath it
+    for(const px of [-2,2])for(let dy=0;dy<4;dy++)this.setGen(x+px,y+dy,z+6,19,0,false);
+    for(let px=-2;px<=2;px++)this.setGen(x+px,y+4,z+6,19,0,false);this.setGen(x,y+5,z+6,20,0,false);
+    this.setChest(x,y,z+6,2,'rs_oasis',rng,4+floor(rng()*3));
+    for(const [dx,dz] of [[-4,0],[4,1],[0,-4]])if(rng()<0.7)this.setGen(x+dx,y,z+dz,42,0,false);
+    this.setGen(x+3,y,z-3,63,0,false);},
+  /* ---- Mountain Lookout: stone-and-spruce shelter with a deep foundation, furnace, lanterns and an explorer's chest ---- */
+  rs_lookout(x,z,g,rng){
+    const y=g+1,hw=3,hl=3;this.rsPrep(x,z,y-1,hw+1,4,8,3);
+    for(let dx=-hw-1;dx<=hw+1;dx++)for(let dz=-hl-1;dz<=hl+1;dz++)this.setGen(x+dx,y-1,z+dz,abs(dx)>hw||abs(dz)>hl?4:(rng()<0.3?30:4),0,false);
+    for(let dx=-hw;dx<=hw;dx++)for(let dz=-hl;dz<=hl;dz++){const edge=abs(dx)===hw||abs(dz)===hl,corner=abs(dx)===hw&&abs(dz)===hl;
+      for(let dy=0;dy<4;dy++){let id;
+        if(!edge){this.setGen(x+dx,y+dy,z+dz,0,0,false);continue}
+        if(corner)id=46;else if(dy===0)id=rng()<0.3?30:4;else id=51;
+        if(dz===hl&&dx===0&&dy<2)id=0; // doorway south
+        if(!corner&&dy===2&&((dx===0&&dz===-hl)||(dz===0)))id=17; // windows
+        this.setGen(x+dx,y+dy,z+dz,id,0,false)}}
+    // roofFixV1: pitched roof, ridge along X. Stair meta = side the tall half faces: 0 south, 2 north, so each slope's tall half faces the ridge.
+    // k = distance from the ridge (z); the ridge row k=0 is a solid spruce plank cap.
+    for(let k=0;k<=hl+1;k++){const yy=y+4+(hl+1-k);
+      for(let dx=-hw-1;dx<=hw+1;dx++){
+        if(k===0){this.setGen(x+dx,yy,z,51,0,false);continue}
+        this.setGen(x+dx,yy,z-k,181,0,false);   // north slope: tall half toward the ridge (south)
+        this.setGen(x+dx,yy,z+k,181,2,false);   // south slope: tall half toward the ridge (north)
+        if(k===hl+1){this.setGen(x+dx,yy-1,z-k,181,0|4,false);this.setGen(x+dx,yy-1,z+k,181,2|4,false)}} // upside-down eave trim
+      // roofFixV1: gable ends (east/west walls): under each roof stair, fill from the wall top up to the stair, using that stair's own height
+      for(const dz of [-(k-1),k-1]){if(k===0)break;const kk=abs(dz),ry=y+4+(hl+1-kk);for(let gy=y+4;gy<ry;gy++){this.setGen(x-hw,gy,z+dz,dz===0?46:51,0,false);this.setGen(x+hw,gy,z+dz,dz===0?46:51,0,false)}}
+      if(k===1)for(let gy=y+4;gy<y+4+(hl+1);gy++){this.setGen(x-hw,gy,z,46,0,false);this.setGen(x+hw,gy,z,46,0,false)} // log post under the ridge
+    }
+    for(let dx=-hw+1;dx<=hw-1;dx++)this.setGen(x+dx,y+4+hl+1-1,z,46,4,false); // ridge beam just under the plank cap, inside
+    this.setGen(x-hw+1,y,z-hl+1,37,3,false);this.setChest(x+hw-1,y,z-hl+1,1,'rs_lookout',rng,4+floor(rng()*3));
+    this.setGen(x+hw-1,y,z+hl-1,34,0,false);this.setGen(x-hw+1,y+3,z,158,0,false);
+    this.setGen(x+1,y,z+1,158,0,false);},
   placeStructures(c,infos,rng){
     const cx=c.cx,cz=c.cz;const mid=infos[8*16+8];const wx=cx*16,wz=cz*16;
     let r;
@@ -6990,6 +7113,7 @@ Object.assign(World.prototype,{
     if((r=this.regionOrigin(cx,cz,9,106))&&r()<0.55)this.placeMineshaft(wx+8,wz+8,r);
     if(rng()<0.12)this.placeDungeon(wx+2+floor(rng()*12),8+floor(rng()*42),wz+2+floor(rng()*12),rng);
     this.citadelFillChunk(cx,cz);
+    this.placeRandomStructures(c); // randomStructuresV1
   },
   placeNetherStructures(c,rng){if(typeof lifeOn==='function'&&lifeOn())return;const r=this.regionOrigin(c.cx,c.cz,14,107);if(r)this.placeFortress(c.cx*16+8,c.cz*16+8,r);const rb=this.regionOrigin(c.cx,c.cz,16,140);if(rb)this.placeBastion(c.cx*16+8,c.cz*16+8,rb)},
   // Bastion remnant: a blackstone keep three floors high around a treasure pit full of gold, held by piglins and their brutes
@@ -7224,7 +7348,7 @@ Object.assign(World.prototype,{
     this.setGen(x,y+1,z+4,54,2,false);this.setGen(x,y+2,z+4,54,2|8,false);this.fill(x,y+1,z+5,x,y+2,z+6,0);this.setGen(x,y,z+5,80,0,false);
     this.setGen(x-2,y+1,z-1,62,0,false);this.setGen(x-2,y+1,z,62,4,false);this.setGen(x+2,y+1,z-1,37,0,false);this.setGen(x+2,y+1,z+1,34,0,false);this.setGen(x,y+2,z-3,32,1,false);this.setChest(x-2,y+1,z+2,0,'igloo',rng,2+floor(rng()*3));
   },
-  /* ---- abandoned spruce cabin: log posts, cobble foundation, pitched roof with a few weathered holes, a wide porch ---- */
+  /* ---- abandoned spruce cabin: log posts, cobble foundation, pitched roof, a wide porch ---- */
   placeCabin(x,z,rng){
     const SL=46,SP=51,ST=181,SS=182,SF=183,COB=4,CS=59,SB=52,MS=30,GL=17,BARS=170;
     const DOOR=54,BED=62,CRAFT=34,FURN=37,CHEST=39,BOOK=29,LAN=158,TORCH=32,CAMP=156,POT=179;
@@ -7340,10 +7464,11 @@ Object.assign(World.prototype,{
           if(dz>=-4&&dz<=2)set(x,ry-1,z+dz,SL,2); // log ridge beam inside
         }else{
           const west=x-ad,east=x+ad;
-          set(west,ry,z+dz,ST,1);
-          set(east,ry,z+dz,ST,3);
-          if(ad===5){set(west,ry-1,z+dz,ST,1|4);set(east,ry-1,z+dz,ST,3|4)} // eave soffit / trim
-          else if(ad<4){set(west,ry-1,z+dz,ST,1|4);set(east,ry-1,z+dz,ST,3|4)}
+          // roofFixV1: tall half of each stair faces the ridge (east slope faces west = 1, west slope faces east = 3); they were swapped, so both slopes faced outward
+          set(west,ry,z+dz,ST,3);
+          set(east,ry,z+dz,ST,1);
+          if(ad===5){set(west,ry-1,z+dz,ST,3|4);set(east,ry-1,z+dz,ST,1|4)} // eave soffit / trim
+          else if(ad<4){set(west,ry-1,z+dz,ST,3|4);set(east,ry-1,z+dz,ST,1|4)}
         }
       }
     }
@@ -7362,18 +7487,7 @@ Object.assign(World.prototype,{
     fill(x-5,y+4,z+3,x+5,y+4,z+5,SP);
     gable(7,5);
 
-    // a few deliberate weathered roof holes (light shafts) over the main room, not the porch
-    const holes=[[3,-2],[3,-1],[-3,0],[-2,-3]];
-    for(const [dx,dz] of holes){
-      const ad=abs(dx),ry=roofY(ad);
-      air(x+dx,ry,z+dz);
-      if(ad<5)air(x+dx,ry-1,z+dz); // punch the soffit too
-      // ragged edge: a neighbour becomes a slab, as if a stair slipped
-      if(abs(dx)===3&&W.getBlock(x+dx+(dx>0?1:-1),ry,z+dz)===ST)set(x+dx+(dx>0?1:-1),ry,z+dz,SS,0);
-      if(snowy)set(x+dx,y,z+dz,SNOW,0);
-      set(x+dx,ry-1,z+dz,VINE,0);
-      if(W.getBlock(x+dx,ry-2,z+dz)===0)set(x+dx,ry-2,z+dz,VINE,0);
-    }
+    // roofFixV1: the weathered roof holes are gone; the roof is solid
     if(snowy){
       for(let dz=roofZ0;dz<=roofZ1;dz++){
         if(rng()>0.5)continue;
@@ -7777,6 +7891,22 @@ Object.assign(World.prototype,{
     for(let i=0;i<4;i++)this.setGen(x-3+(i%2)*6,y+3,z-3+floor(i/2)*6,32,0,false);
     if(typeof Mob!=='undefined'){for(let i=0;i<3;i++)entities.push(new Mob('blaze',x+(rng()-0.5)*6,y+2,z+(rng()-0.5)*6));for(let i=0;i<5;i++){const m=new Mob('wither_skeleton',x+(i-2)*6+0.5,y+1.1,z+0.5+(i%2?3:-3));entities.push(m)}}
   },
+});
+const RS_KINDS=['watchtower','shrine','campsite','oasis','lookout'];
+const RS_SPAWN_GAP=40;
+const RS_DEF={ // randomStructuresV1
+  watchtower:{size:11,salt:181,rad:4,slope:6,tall:13,biomes:[BI.plains,BI.forest,BI.taiga,BI.mountains],label:'Ruined Watchtower'},
+  shrine:{size:13,salt:182,rad:6,slope:4,tall:6,biomes:[BI.plains,BI.forest,BI.birch_forest],label:'Ancient Stone Shrine'},
+  campsite:{size:9,salt:183,rad:5,slope:3,tall:4,biomes:[BI.forest,BI.taiga,BI.plains,BI.birch_forest],label:'Abandoned Campsite'},
+  oasis:{size:13,salt:184,rad:7,slope:4,tall:6,biomes:[BI.desert],label:'Desert Oasis Shrine'},
+  lookout:{size:11,salt:185,rad:4,slope:9,tall:8,biomes:[BI.mountains,BI.snowy_taiga],label:'Mountain Lookout'},
+};
+Object.assign(LOOT,{ // randomStructuresV1 loot
+  rs_watchtower:[[284,4,12,12],[283,1,4,8],[301,1,1,6],[260,1,4,8],[32,2,8,8],[257,2,6,6],[272,1,4,6],[I.iron_sword,1,1,3],[I.iron_helmet,1,1,2],[263,1,1,2],[308,1,1,1]],
+  rs_shrine:[[262,2,6,12],[263,1,3,6],[266,1,3,6],[379,1,1,8],[260,2,5,6],[308,1,1,3],[24,1,1,1],[264,2,6,6],[168,2,6,5]],
+  rs_campsite:[[272,2,5,12],[273,1,4,10],[277,1,3,8],[32,2,8,12],[257,2,6,10],[I.stone_axe,1,1,5],[I.stone_pickaxe,1,1,5],[256,2,6,6],[156,1,1,3],[299,1,1,3],[289,1,3,4]],
+  rs_oasis:[[262,2,5,10],[266,1,2,5],[263,1,2,4],[297,1,1,4],[628,1,3,8],[272,1,4,8],[19,3,8,6],[379,1,1,4],[308,1,1,2],[260,1,3,5]],
+  rs_lookout:[[277,2,4,10],[257,3,8,10],[32,3,10,10],[158,1,3,6],[260,1,4,8],[I.iron_pickaxe,1,1,4],[46,2,6,6],[263,1,2,3],[489,1,1,2],[308,1,1,1],[51,3,8,5]],
 });
 /* ---- trial spawners: wake when you come close, spawn a trial, pay out a key when it is beaten ---- */
 function tickTrials(dt){if(typeof noMobsOn==='function'&&noMobsOn())return;if(typeof lifeOn==='function'&&lifeOn())return;const p=player;for(const [k,s] of world.trials){if(world.getBlock(s.x,s.y,s.z)!==111){world.trials.delete(k);continue}const dx=s.x+0.5-p.x,dy=s.y+0.5-p.y,dz=s.z+0.5-p.z;const d2=dx*dx+dy*dy+dz*dz;
@@ -14308,6 +14438,7 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
   if(noCheatOn()){noCheatSay(say);return}
   if(cmd==='locate'&&mhLocate(args,say))return; // manhuntCampaignV1: /locate storage
   if(cmd==='locate'&&citadelLocate(args,say))return;
+  if(cmd==='locate'&&rsLocate(args,say))return; // randomStructuresV1: /locate watchtower|shrine|campsite|oasis|lookout
   if(cmd==='locate'&&ancientRuinsLocate(args,say))return; // ancientRuinsV1: /locate ruins
   if(publicCheatBlocked(cmd,args)){say('Cheats are off on public servers: no /'+cmd+(cmd==='spawn'&&args.length?' '+args.join(' '):'')+' here'+(/^(build|place|structure)$/.test(cmd)?' (use /spawn <structure> instead: one every 30 s)':'')+'. You can still /spawn, /spawn <mob or structure>, /tp spawn, /tp home and /seed. Host a private room or play solo to use cheats.');playSound('hurt',0.4,0.7);return}
   if(cmd==='grok'){grokCmd(args);return} // grokShowdownV1
@@ -15422,7 +15553,19 @@ function ancientRuinsUseHook(st,hd,t){ // right-click with flint and steel or a 
   const n=FACE_DIR[t.face]||[0,0,0];const fx=t.bx+n[0],fy=t.by+n[1],fz=t.bz+n[2];
   if(!isAncientFrame(t.bx,t.by,t.bz)&&!(ancientFrameNear(fx,fy,fz,3)&&ancientInsideFrame(fx,fy,fz)))return false;
   ancientPortalFizzle(isAncientFrame(t.bx,t.by,t.bz)?t.bx:fx,isAncientFrame(t.bx,t.by,t.bz)?t.by:fy,isAncientFrame(t.bx,t.by,t.bz)?t.bz:fz);player.swing=0.4;return true}
-function ancientRuinsLocate(args,say){const n=(args[0]||'').toLowerCase().replace(/[\s-]+/g,'_');if(!/^(ruins|ancient_ruins|ancient_ruin|ancientruins|netherite_portal)$/.test(n)){say('Usage: /locate ruins');return true}
+function rsLocate(args,say){ // randomStructuresV1
+  const raw=args.join('_').toLowerCase().replace(/[\s-]+/g,'_');
+  const AL={watchtower:'watchtower',watchtowers:'watchtower',ruined_watchtower:'watchtower',watch_tower:'watchtower',shrine:'shrine',stone_shrine:'shrine',ancient_shrine:'shrine',standing_stones:'shrine',ancient_stone_shrine:'shrine',campsite:'campsite',camp:'campsite',abandoned_campsite:'campsite',abandoned_camp:'campsite',oasis:'oasis',desert_oasis:'oasis',oasis_shrine:'oasis',desert_oasis_shrine:'oasis',lookout:'lookout',mountain_lookout:'lookout',look_out:'lookout'};
+  const kind=AL[raw];if(!kind)return false;
+  if(!world)return true;
+  if(onPublicServer()){say('/locate is off on public servers');return true}
+  if(world.dimKey!=='over'){say('Random structures are in the Overworld');return true}
+  const D=RS_DEF[kind],p=player,pcx=floor(p.x)>>4,pcz=floor(p.z)>>4;let best=null;
+  for(let R=0;R<=220&&!best;R++){for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++){if(Math.max(abs(dx),abs(dz))!==R)continue;const s=world.rsSpot(kind,pcx+dx,pcz+dz);if(!s)continue;const d=Math.hypot(s.x-p.x,s.z-p.z);if(!best||d<best.d)best={x:s.x,z:s.z,y:s.y,d}}}
+  if(!best){say('No '+D.label+' found within about 3500 blocks');return true}
+  const wx=best.x-p.x,wz=best.z-p.z,dirs=['east','south-east','south','south-west','west','north-west','north','north-east'],dir=dirs[(Math.round(Math.atan2(wz,wx)/(PI/4))+8)%8];
+  say(D.label+' at X '+best.x+', Y '+(best.y+1)+', Z '+best.z+' ('+Math.round(best.d)+' blocks '+dir+' of you)');return true}
+function ancientRuinsLocate(args,say){const n=(args[0]||'').toLowerCase().replace(/[\s-]+/g,'_');if(!/^(ruins|ancient_ruins|ancient_ruin|ancientruins|netherite_portal)$/.test(n))return false; // randomStructuresV1: other /locate names fall through
   if(onPublicServer()){say('/locate is off on public servers');return true}
   goDim('lava');const hit=findStructureNear(TP_STRUCT.ancient_ruins,player.x,player.z,250);
   if(!hit){say('No Ancient Ruins found nearby');return true}
