@@ -263,6 +263,9 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <div id="info" style="display:none"></div>
   <div id="effects"></div>
   <div id="waveHud" style="position:absolute;top:8px;left:50%;transform:translateX(-50%);font-size:18px;font-weight:700;color:#f55;text-shadow:2px 2px 0 #000;display:none;pointer-events:none;letter-spacing:1px"></div>
+  <div id="wbHud" style="display:none;position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:20;background:linear-gradient(180deg,rgba(24,14,18,.92),rgba(14,10,16,.88));border:2px solid #e0a84b;border-radius:8px;padding:6px 14px;color:#fff;font-size:13px;text-shadow:1px 1px 0 #000;box-shadow:0 4px 16px rgba(0,0,0,.55);pointer-events:auto;min-width:340px;max-width:92vw;text-align:center"></div>
+  <button id="wbHudBtn" type="button" title="Open War Picker (/war)" style="position:absolute;top:10px;right:12px;z-index:18;pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,#8c2828,#5b1616);color:#ffe7b0;border:2px solid #e0a84b;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:700;letter-spacing:.5px;text-shadow:1px 1px 0 #000;box-shadow:0 2px 8px rgba(0,0,0,.45)">⚔ Wars</button>
+  <div id="wbBanner" style="position:absolute;top:24%;left:50%;transform:translateX(-50%);z-index:22;text-align:center;pointer-events:none;opacity:0;transition:opacity .45s;text-shadow:3px 3px 0 #000,0 0 20px rgba(255,190,60,.8)"></div>
   <div id="nukeHud"></div><div id="pvpHud"></div><div id="ctfHud"></div><div id="heroHud"></div><div id="morphHud"></div><div id="enchToast"></div><div id="enchHud"></div><div id="chat"></div>
   <input id="cmd" placeholder="/help" autocomplete="off" spellcheck="false">
   <div id="itemname" class="sh"></div>
@@ -765,6 +768,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn" id="btnChatP">Chat...</button>
   <button class="btn" id="btnModeP">Game Mode: Survival</button>
   <button class="btn" id="btnGuideP">Crafting Guide...</button>
+  <button class="btn" id="btnWarBattleP">War Battles...</button>
   <button class="btn" id="btnModMakerP">Mod Maker...</button>
   <button class="btn" id="btnSaveQuit">Save and Quit to Title</button>
 </div>
@@ -5060,7 +5064,7 @@ class Mob extends Entity{
     if(o.elite){this.elite=true;this.hp=this.maxHp=Math.round(this.def.hp*1.6)}if(o.march)this.march=true;return this}
   soldierPickTarget(){const me=this,en=this.team==='enemy';let best=null,bd=1600;const p=player;
     const see=(e,ex,ey,ez)=>{const dx=ex-me.x,dz=ez-me.z,dy=(ey-me.y)*0.5;const d=dx*dx+dz*dz+dy*dy;if(d<bd){bd=d;best=e}};
-    if(en){if(game.difficulty>0&&!p.dead&&!playerHidden()&&!(p.riding&&p.riding.def&&p.riding.def.vehicle))see(p,p.x,p.y,p.z);
+    if(en){if((game.difficulty>0||this.wbWar)&&!p.dead&&!playerHidden()&&!(p.riding&&p.riding.def&&p.riding.def.vehicle))see(p,p.x,p.y,p.z);
       if(MP.active&&MP.host)for(const r of MP.remote.values())if(!r.hidden&&r.hasTarget)see(r,r.x,r.y,r.z)}
     for(const e of entities){if(!(e instanceof Mob)||e===me||e.dead||e.dying)continue;const d=e.def;
       if(en){if(d.soldier?e.team==='player':(d.vehicle&&!d.ship?(e.rider||e.remoteRider||Math.hypot(e.x-p.x,e.z-p.z)<30):false))see(e,e.x,e.y,e.z)}
@@ -5075,11 +5079,11 @@ class Mob extends Entity{
   soldierShoot(ap){const sn=this.kind==='sniper',gd=ITEMS[this.gunId],g=gd&&gd.gun;const ox=this.x,oy=this.y+1.45,oz=this.z;let dx=ap[0]-ox,dy=ap[1]-oy,dz=ap[2]-oz;const L=Math.hypot(dx,dy,dz)||1;dx/=L;dy/=L;dz/=L;
     const spread=sn?0.02:0.06,sx=dx+(Math.random()-0.5)*spread*2,sy=dy+(Math.random()-0.5)*spread*2,sz=dz+(Math.random()-0.5)*spread*2,N=Math.hypot(sx,sy,sz),spd=sn?110:90;
     const dm=(sn?14:4)*(this.team==='enemy'?[0,0.7,1,1.25][game.difficulty|0]||1:1)*(this.mhK||1);
-    const b=new Arrow(ox+dx*0.7,oy+dy*0.7-0.05,oz+dz*0.7,sx/N*spd,sy/N*spd,sz/N*spd,this,dm);b.bullet=true;b.noGravity=true;b.kb=2;b.skip=this;b.crit=false;if(this.mhBreach)b.breach=this.mhBreach;entities.push(b);
+    const wbAr=this.wbStyle==='ancient'||this.wbStyle==='medieval';const wbSpd=wbAr?30:spd;const wbDy=wbAr?(sy/N+0.12):sy/N;const b=new Arrow(ox+dx*0.7,oy+dy*0.7-0.05,oz+dz*0.7,sx/N*wbSpd,wbDy*wbSpd,sz/N*wbSpd,this,dm*(this.wbDmgMul||1));b.bullet=!wbAr;b.noGravity=!wbAr;b.kb=2;b.skip=this;b.crit=false;if(this.wbStyle==='scifi'){b.col=this.team==='player'?[0.2,0.9,1]:[1,0.2,0.8];b.big=true}if(this.mhBreach)b.breach=this.mhBreach;entities.push(b);
     spawnParticles('flash',ox+dx*1.1,oy+dy*1.1-0.1,oz+dz*1.1,3);playSoundAt(g?g.snd:'pop',this.x,this.y,this.z,0.9+Math.random()*0.25,sn?1:0.75);this.shotT=0.14}
   // ---- reacting to fire: a hit or a near miss turns the soldier toward the shooter, who becomes its target when it is a valid foe ----
   soldierFoe(e){if(!e||e.dead||e.dying||e===this)return false;const en=this.team==='enemy';
-    if(e===player)return en&&game.difficulty>0&&!player.dead&&!playerHidden();
+    if(e===player)return en&&(game.difficulty>0||this.wbWar)&&!player.dead&&!playerHidden();
     if(e instanceof RemotePlayer)return en&&!e.hidden;
     if(!(e instanceof Mob))return false;const d=e.def;
     if(en)return d.soldier?e.team==='player':!!(d.vehicle&&!d.ship&&(e.rider||e.remoteRider));
@@ -5141,7 +5145,7 @@ class Mob extends Entity{
           if(dist>10)this.following=true;else if(dist<this.fol)this.following=false;
           if(dist>64&&p.onGround&&!p.riding)this.soldierJoin(p);
           else if(this.following){md=[dx/dist,dz/dist];const nv=this.soldierNav(p.x,p.z,dt);if(nv)md=nv;if(dist>20)spd*=1.42}}}
-      else if(this.team==='enemy'&&this.march&&!md&&!p.dead&&game.difficulty>0){const dx=p.x-this.x,dz=p.z-this.z,dist=Math.hypot(dx,dz)||0.01;if(dist>9&&dist<150){md=[dx/dist,dz/dist];spd*=0.9}}}
+      else if(this.team==='enemy'&&this.march&&!md&&!p.dead&&(game.difficulty>0||this.wbWar)){const dx=p.x-this.x,dz=p.z-this.z,dist=Math.hypot(dx,dz)||0.01;if(dist>9&&dist<150){md=[dx/dist,dz/dist];spd*=0.9}}}
     if(face===null&&this.alertT>0&&this.alertFrom){const af=this.alertFrom;face=Math.atan2(-(af[0]-this.x),-(af[2]-this.z));this.aimOn=true;this.aimE+=(Math.atan2(af[1]-(this.y+1.45),Math.hypot(af[0]-this.x,af[2]-this.z)||1)-this.aimE)*Math.min(1,dt*10);if(!this.tgt&&this.alertTurn>0&&this.coverT<=0)md=null}
     if(md&&face===null)face=Math.atan2(-md[0],-md[1]);
     if(face!==null){let da=face-this.yaw;da=Math.atan2(Math.sin(da),Math.cos(da));const rt=this.alertTurn>0?8.5:3;this.yaw+=clamp(da,-rt*dt,rt*dt)}
@@ -5869,7 +5873,7 @@ function renderSoldier(m,EB,part,s,roll,ex,ey,ez,swing,hp,hy,l,W){
   m._ak=(m._ak||0)+(((m.aimOn&&!dead)?1:0)-(m._ak||0))*Math.min(1,dt*8);const ak=m._ak;            // gun up 0..1 (has a target)
   const det=(ex-player.x)*(ex-player.x)+(ez-player.z)*(ez-player.z)<900; // small kit only when close
   const SK=[[0.97,0.78,0.62],[0.82,0.6,0.42],[0.55,0.38,0.27]][tone],FT=TEX['sol_face'+tone]!==undefined?TEX['sol_face'+tone]:W;
-  const PC=en?[0.9,0.15,0.12]:[0.25,0.55,1],VC=cam.vest,VC2=[VC[0]*0.8,VC[1]*0.8,VC[2]*0.8],DK=[0.14,0.14,0.15],BT=[0.12,0.1,0.08],WH=[1,1,1],G2=[0.85,0.85,0.85];
+  const PC=m.wbPatch||(en?[0.9,0.15,0.12]:[0.25,0.55,1]),VC=m.wbVest||cam.vest,VC2=[VC[0]*0.8,VC[1]*0.8,VC[2]*0.8],DK=[0.14,0.14,0.15],BT=[0.12,0.1,0.08],WH=m.wbCol||[1,1,1],G2=m.wbCol?[m.wbCol[0]*0.85,m.wbCol[1]*0.85,m.wbCol[2]*0.85]:[0.85,0.85,0.85];
   // torso space: x, y above the hip, z; leans forward when crouched
   const hipY=12-5.4*c,Lr=0.38*c,cl=Math.cos(Lr),sl=Math.sin(Lr);
   const Tt=(x,y,z)=>[x,hipY+y*cl+z*sl,-y*sl+z*cl];
@@ -5910,7 +5914,7 @@ function renderSoldier(m,EB,part,s,roll,ex,ey,ez,swing,hp,hy,l,W){
     HP([-4.85,5.8,-4.85,4.85,6.5,4.85],N,DK);HP([-4.2,-0.5,-4.2,4.2,0.3,-3.6],N,BT);HP([-4.25,0.3,-2.6,-3.7,5.0,-1.8],N,BT);HP([3.7,0.3,-2.6,4.25,5.0,-1.8],N,BT);
     if(det){HP([-5.0,6.0,-1.2,-4.8,7.4,1.2],W,PC);HP([4.8,6.0,-1.2,5.0,7.4,1.2],W,PC)}
     if(m.elite){HP([-4.95,6.6,-4.95,4.95,7.7,4.95],N,DK);HP([-3.8,6.2,-5.9,3.8,7.9,-4.9],N,DK);HP([-3.4,6.5,-6.1,-0.3,7.8,-5.8],W,[0.95,0.6,0.1]);HP([0.3,6.5,-6.1,3.4,7.8,-5.8],W,[0.95,0.6,0.1])}
-    if(hv){HP([-5.4,2.4,-1.5,-4.3,5.0,1.5],N,DK);HP([4.3,2.4,-1.5,5.4,5.0,1.5],N,DK);HP([-4.9,0.9,-4.4,-3.6,2.1,-3.6],N,DK)}}
+    if(hv){HP([-5.4,2.4,-1.5,-4.3,5.0,1.5],N,DK);HP([4.3,2.4,-1.5,5.4,5.0,1.5],N,DK);HP([-4.9,0.9,-4.4,-3.6,2.1,-3.6],N,DK)}if(m.wbBoss){HP([-1.2,8.4,-4.5,1.2,11.2,4.5],W,[1,0.82,0.18]);HP([-4.8,7.4,-4.8,4.8,8.4,4.8],W,[1,0.78,0.14])}}
   // ---- the gun: butt at the right shoulder, pivoting there with the aim pitch; recoil kicks it back and up ----
   const gid=m.gunId||461,GB=GUN_MODELS[gid]?soldierGunBox(gid):null,zx=GB?GB.zx:21,kk=sn?0.38:0.42,kick=m.shotT>0?Math.min(1,m.shotT/0.14):0,wa=m.walkAmp||0;
   const gp=dead?0.3:Math.max(-0.9,Math.min(0.9,m.aimE||0))*ak-0.45*(1-ak)+kick*0.07,cg=Math.cos(gp),sg=Math.sin(gp);
@@ -6206,7 +6210,7 @@ function shootBow(){const p=player;const c=Math.min(1,p.bowCharge/1);if(p.bowCha
   const ar=new Arrow(e[0]+d[0]*0.5,e[1]+d[1]*0.5-0.1,e[2]+d[2]*0.5,d[0]*sp,d[1]*sp,d[2]*sp,'player',dmg);ar.tipped=tipped;ar.kb=4+enchLevel(st,'punch')*4;if(enchLevel(st,'flame')||godB)ar.flame=true;ar.pierce=Math.max(enchLevel(st,'piercing'),godB?2:0);enchStampProjectile(ar,st);if(am)ar.ammoId=am.stack.id;if(inf||p.mode==='creative')ar.noPickup=true;entities.push(ar);
     const ms=enchLevel(st,'multishot');if(ms){const yaw=Math.atan2(-d[0],-d[2]);for(const side of[-1,1]){const a=yaw+side*0.15;const dx=-Math.sin(a),dz=-Math.cos(a);const ar2=new Arrow(e[0]+dx*0.5,e[1]+d[1]*0.5-0.1,e[2]+dz*0.5,dx*sp,d[1]*sp,dz*sp,'player',dmg);ar2.tipped=tipped;ar2.kb=ar.kb;ar2.flame=ar.flame;ar2.pierce=ar.pierce;enchStampProjectile(ar2,st,{extra:true});entities.push(ar2)}}
     playSound('bow');p.exh+=0.1}
-function fireGun(st,hd){const p=player;const g=hd.gun;if(g.needGuns&&!(game.mods&&game.mods.guns)){if(!p.gunHeld){showMessage('This gun needs the Guns mod');p.gunHeld=true}return}if(g.kind&&warFire(st,hd,g))return;if(p.gunCd>0)return;if(!g.auto&&p.gunHeld)return;
+function fireGun(st,hd){const p=player;const g=hd.gun;if(g.needGuns&&!(game.mods&&game.mods.guns)&&!(typeof wbActive==='function'&&wbActive())){if(!p.gunHeld){showMessage('This gun needs the Guns mod');p.gunHeld=true}return}if(g.kind&&warFire(st,hd,g))return;if(p.gunCd>0)return;if(!g.auto&&p.gunHeld)return;
   if(p.mode!=='creative'&&!g.free&&!hasItem(g.ammo)){if(!p.gunHeld){showMessage('Out of '+ITEMS[g.ammo].label+'s');playSound('pop',0.4,0.5)}p.gunHeld=true;return}
   p.gunHeld=true;p.gunCd=g.rate;const volley=(game.volley=(game.volley||0)+1);if(p.mode!=='creative'&&!g.free&&!(st.att&&st.att.extmag&&volley%2))removeItem(g.ammo,1);damageItem(st,1);
   const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();
@@ -6564,6 +6568,7 @@ function tickPlates(dt){if(!world||(MP.active&&!MP.host))return;const P=game.pla
 function useItem(){
   const p=player;if(p.dead||game.gui||game.paused||p.koT>0)return;const st=heldStack();const hd=st?ITEMS[st.id]:null;const t=p.target;const creative=p.mode==='creative';
   if(hd&&hd.id===TT_ITEM){ttOpen();return} // timeTravelModV1
+  if(hd&&hd.id===WB_ITEM){wbOpen();return} // warBattleModV1
   if(ancientRuinsUseHook(st,hd,t))return; // ancientRuinsV1: the ancient netherite portal fizzles instead of lighting
   if(hd&&hd.id===532){if(!p.gliding){showMessage('Light it while gliding with the Glider on');return}p.rocketT=1.5;consumeHeld();playSound('wind',0.6,1.6);spawnParticles('fire',p.x,p.y+0.8,p.z,6);p.swing=0;return}
   if(game.hero&&heroUseHook(st,hd,t))return;
@@ -8870,7 +8875,7 @@ function openGui(type,x,y,z,station){if(type==='fusion'&&MP.active){showMessage(
   if(type==='chest'){g.be=world.getBlockEntity(x,y,z,()=>({items:new Array(27).fill(null)}));$('chestTitle').textContent=(g.be&&g.be.label)||'Chest';if(!$('chestGrid')._done){mkSlots($('chestGrid'),g.be.items,0,27);$('chestGrid')._done=true}else{const els=$('chestGrid').children;for(let i=0;i<27;i++)els[i]._slot.arr=g.be.items}playSoundAt('chest',x,y,z)}
   if(type==='enchant'){if(!$('enchItem')._done){mkSlots($('enchItem'),enchSlots,0,1,'ench');mkSlots($('enchLapis'),enchSlots,1,1,'lapis');mkSlots($('enchMain'),player.inv,9,27);mkSlots($('enchHot'),player.inv,0,9);$('enchItem')._done=true}game.enchSeed=game.enchSeed||floor(Math.random()*1e9)}
   if(type==='anvil'){if(!$('anvilA')._done){mkSlots($('anvilA'),anvilSlots,0,1,'anvil');mkSlots($('anvilB'),anvilSlots,1,1,'anvil');mkSlots($('anvilOut'),anvilSlots,2,1,'aout','out');mkSlots($('anvilMain'),player.inv,9,27);mkSlots($('anvilHot'),player.inv,0,9);$('anvilA')._done=true}if(typeof fillAnvilPicker==='function')fillAnvilPicker()}
-  game.gui=g;$({inv:'invGui',table:'tableGui',furnace:'furnGui',chest:'chestGui',hopper:'hopperGui',enchant:'enchantGui',anvil:'anvilGui',brew:'brewGui',guide:'guideGui',uncraft:'uncraftGui',fusion:'fusionGui',attach:'attachGui',squad:'squadGui',warmap:'warMapGui',backpack:'backpackGui',silo:'siloGui',nukeTimer:'nukeTimerGui',hero:'heroGui',morph:'morphGui',godpick:'godPickGui',timemachine:'ttGui'}[type]).classList.add('show');document.exitPointerLock&&document.exitPointerLock();mouseL=false;mouseR=false;
+  game.gui=g;$({inv:'invGui',table:'tableGui',furnace:'furnGui',chest:'chestGui',hopper:'hopperGui',enchant:'enchantGui',anvil:'anvilGui',brew:'brewGui',guide:'guideGui',uncraft:'uncraftGui',fusion:'fusionGui',attach:'attachGui',squad:'squadGui',warmap:'warMapGui',backpack:'backpackGui',silo:'siloGui',nukeTimer:'nukeTimerGui',hero:'heroGui',morph:'morphGui',godpick:'godPickGui',timemachine:'ttGui',warbattle:'warBattleGui'}[type]).classList.add('show');document.exitPointerLock&&document.exitPointerLock();mouseL=false;mouseR=false;
   updateCraftOutput();renderAllSlots();if(type==='table'||type==='attach')renderRecipeBook();if(type==='inv')renderPalette();if(type==='enchant')renderEnchant();if(type==='anvil')updateAnvil();$('hud').style.display='none';syncMobileControls()}
 function closeGui(){const g=game.gui;if(!g)return;returnGrid(craft2);returnGrid(craft3);returnGrid(enchSlots);returnGrid(uncraftSlots);returnGrid(fuseSlots);uncraftOut.fill(null);anvilSlots[2]=null;returnGrid(anvilSlots);attachSlots[2]=null;returnGrid(attachSlots);if(cursor){if(addToInventory(cursor))spawnItem(player.x,player.y+1,player.z,cursor);cursor=null}
   if(g.type==='chest')playSoundAt('chest',g.x,g.y,g.z);for(const el of document.querySelectorAll('.gui'))el.classList.remove('show');$('invGui').classList.remove('full');game.gui=null;hideTip();renderAllSlots();$('hud').style.display='block';syncMobileControls();if(!game.paused)lockPointer()}
@@ -11120,7 +11125,7 @@ function migrateSaveHeight(save){if(!save)return save;const f=idxMapFor(save.ch)
   save.mods=oldLayoutMods(save.mods,f);save.bents=oldLayoutMods(save.bents,f);
   for(const d of ['nether','end','lava','sky','crystal','candy'])if(save[d]){save[d].mods=oldLayoutMods(save[d].mods,f);save[d].bents=oldLayoutMods(save[d].bents,f)}
   save.ch=CH;return save}
-function startWorld(meta,save){game.godOwner=null;fuseReset();fuseLoad(save&&save.fusions);morphReset();if(typeof modsPending==='function')modsPending();if(save)migrateSaveHeight(save);if(window.trackEvent)trackEvent('game_start',{game:'Ironcraft',multiplayer:!!(MP&&MP.active),mods:Object.keys(modsOf(meta)).filter(k=>modsOf(meta)[k]).join(',')||'none'});
+function startWorld(meta,save){if(typeof wbCleanup==='function')wbCleanup(true);game.godOwner=null;fuseReset();fuseLoad(save&&save.fusions);morphReset();if(typeof modsPending==='function')modsPending();if(save)migrateSaveHeight(save);if(window.trackEvent)trackEvent('game_start',{game:'Ironcraft',multiplayer:!!(MP&&MP.active),mods:Object.keys(modsOf(meta)).filter(k=>modsOf(meta)[k]).join(',')||'none'});
   game.mods=modsOf(meta);game.nocheatLock=!!(meta.nocheatLock||game.mods.nocheat);if(game.nocheatLock)game.mods.nocheat=true;if(save&&save.player&&save.player.morph)game.mods.morph=true;try{const list=worldList();const w=list.find(x=>x.id===meta.id);if(w){let changed=false;if(game.mods.morph&&!(w.mods&&Object.prototype.hasOwnProperty.call(w.mods,'morph'))){w.mods=Object.assign({},w.mods,{morph:true});changed=true}if(game.nocheatLock){if(!w.nocheatLock){w.nocheatLock=true;changed=true}if(!(w.mods&&w.mods.nocheat)){w.mods=Object.assign({},w.mods,{nocheat:true});changed=true}}if(changed)localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}game.baseDiff=meta.diff;game.noSave=false;game.wx=game.mods.weather?{storm:false,I:0,t:30+Math.random()*60,lt:4,flash:0,tornado:null}:null;game.hx=game.mods.horror?{amb:15,beat:0}:null;game.ax=game.mods.apocalypse?{wave:0,next:75,active:false,mobs:[],warned:{},left:0}:null;
   game.spawns={};game.mySpawn=null;game.mySpawnShown=false;game.wmpPvp=[];game.wmpPB={};game.pvpHud=null;game.wmpRB=null;game.war=null;game.hero=null;game.heroAsked=false;game.wmpBattle=null;game.wmpCounter=null;wmAsk=false;wmCd=null;game.dims={over:null,nether:null,end:null,lava:null};game.modDimStash={};game.tt=(save&&save.tt)||null; /* timeTravelModV1 */game.homeMsg=null;game.gen=meta.gen||(save&&save.gen)||1;game.ctfSize=[5,10,30,100].includes(+meta.ctfSize)?+meta.ctfSize:10;game.ctf=null;world=new World(meta.seed);game.seed=meta.seed;game.worldId=meta.id;game.worldName=meta.name;game.difficulty=game.mods.hardcore?3:(game.mods.apocalypse?Math.max(1,meta.diff):meta.diff);game.randomDrops=game.mods.random;entities.length=0;particles.length=0;activeFurnaces.clear();game.plates=new Map();game.nukeTimers=new Map();game.nukeTimerDim=new Map();if(MP.active)for(const r of MP.remote.values()){r.dead=false;entities.push(r)}
   {const dk=dimOnlyOf();if(!save&&dk){world=dimOnlyWorld(dk);game.dims.over=null}} // dimOnlyModsV1: a new dimension-only world IS that dimension
@@ -11218,7 +11223,7 @@ function setupMenus(){
   let optBack='titleMenu';$('btnOptionsT').onclick=()=>{optBack='titleMenu';showMenu('optionsMenu');showOptSeed()};$('btnOptionsP').onclick=()=>{optBack='pauseMenu';showMenu('optionsMenu');showOptSeed()};$('btnOptionsBack').onclick=()=>{saveOpts();showMenu(optBack)};
   $('btnControls').onclick=()=>showMenu('controlsMenu');$('btnControlsBack').onclick=()=>showMenu('moreMenu');$('btnMore').onclick=()=>showMenu('moreMenu');$('btnMoreBack').onclick=()=>showMenu('titleMenu');try{lobbySetup()}catch(e){}try{modShareSetup()}catch(e){}try{skinSetup()}catch(e){console.error(e)}
   $('btnResume').onclick=()=>resumeGame();$('pauseMenu').addEventListener('mousedown',ev=>{if(ev.target===ev.currentTarget&&game.paused&&game.state==='playing')resumeGame()});$('btnSaveQuit').onclick=()=>quitToTitle();
-  $('btnGuideP').onclick=()=>{resumeGame();openGui('guide')};$('btnGuideInv').onclick=ev=>{ev.stopPropagation();closeGui();openGui('guide')};$('btnGuideClose').onclick=()=>closeGui();$('guideSearch').addEventListener('input',renderGuide);$('guideSearch').addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')closeGui()});$('guideCat').addEventListener('change',renderGuide);
+  $('btnGuideP').onclick=()=>{resumeGame();openGui('guide')};if($('btnWarBattleP'))$('btnWarBattleP').onclick=()=>{resumeGame();wbOpen()};if($('wbHudBtn'))$('wbHudBtn').onclick=ev=>{ev.stopPropagation();wbOpen()};$('btnGuideInv').onclick=ev=>{ev.stopPropagation();closeGui();openGui('guide')};$('btnGuideClose').onclick=()=>closeGui();$('guideSearch').addEventListener('input',renderGuide);$('guideSearch').addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')closeGui()});$('guideCat').addEventListener('change',renderGuide);
   $('btnModeP').onclick=()=>{if(noCheatOn()){noCheatSay();return}if(onPublicServer()){showMessage('Game mode cannot be changed on a public server');return}if(MP.active&&!MP.host){showMessage('Only the host can change the game mode');return}const p=player;p.mode=p.mode==='creative'?'survival':'creative';if(p.mode==='survival')p.flying=false;refreshModeBtn();updateHUD();updateHotbar();showMessage('Game mode: '+p.mode)};
   migrateOldSaves();checkForUpdate();setInterval(checkForUpdate,5*60*1000);$('updateBanner').onclick=()=>{location.href=location.pathname+'?v='+Date.now()};
   $('btnModMaker').onclick=()=>openModMaker('moreMenu');$('btnModMakerP').onclick=()=>openModMaker('pauseMenu');setupModMaker();
@@ -14480,7 +14485,8 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'gamemode':case 'gm':{const a=(args[0]||'').toLowerCase();const m=a==='c'||a==='creative'||a==='1'?'creative':a==='s'||a==='survival'||a==='0'?'survival':null;if(!m){say('Usage: /gamemode survival|creative');return}p.mode=m;if(m==='survival')p.flying=false;say('Game mode: '+m);return}
     case 'map':{if(!(game.mods&&game.mods.war)){say('The world map needs the War fun mod (switch it on in Fun Mods from the pause menu)');return}if(!openWarMap())say('Close the open screen first');return}
     case 'target':case 'hitch':case 'unhitch':howCommand(cmd,args,say);return;
-    case 'war':{const on=!!(game.mods&&game.mods.war);say('War is '+(on?'ON':'OFF (switch it on in Fun Mods from the pause menu)')+'. It includes:');
+    case 'war':case 'wars':case 'battle':{if((args[0]||'').toLowerCase()!=='funmod'){wbCmd(args,say);return}const on=!!(game.mods&&game.mods.war); // warBattleModV1
+      say('War is '+(on?'ON':'OFF (switch it on in Fun Mods from the pause menu)')+'. It includes:');
       say('- Guns switched on, and every player starts with the war kit: rifle, shotgun, 128 bullets, 32 shells, iron armour, 16 TNT, a car egg, a jet egg and 8 steak (/kit war gives it again).');
       say('- Real-size vehicles: car x1.8 (4.5 m), tank x2.5 (9 m), jet x3 (15 m) and B-27 bomber x3 (20 m), with matching seats, cameras and guns.');
       say('- Ships on water: Patrol Boat (12 blocks, driver + twin machine gun, 14 blocks/s) and Destroyer (50 blocks, captain, two deck guns with explosive shells and an anti-air cannon that aims up to 85 degrees, 6 blocks/s). V changes seat, left click fires. /spawn patrol boat or /spawn destroyer near water, or craft their eggs from iron blocks, planks and diamonds.');
@@ -15484,7 +15490,7 @@ function loop(now){
     }
     tickPlates(dt);squadTick(dt);tickModKinds(dt);ctfTick(dt);
     supplyTick(dt);
-    howTick(dt);soldierWarTick(dt);wmpTick(dt);a10Tick(dt);
+    howTick(dt);soldierWarTick(dt);wbTick(dt);wmpTick(dt);a10Tick(dt);
     mortarTick(dt);siegeTick(dt);heroTick(dt);morphTick(dt);if(typeof tickCamp==='function')tickCamp(dt);tickNukeTimers(dt);timberTick(dt);spawnTpTick(dt);tickFurnaces(dt);tickBrews(dt);tickSpawners(dt);tickTrials(dt);tickShriekers(dt);if(typeof beaconTick==='function')beaconTick();if(MP.active)mpTick(dt);
     updateMusic(dt);
     if(player.sleeping>0&&player.sleeping>2.2)$('sleepfade').style.opacity=1;
@@ -16224,6 +16230,416 @@ function ttCmd(args,say){if(!ttOn()){say('Time Travel is off. Switch it on in Fu
   const k=ttAlias(args.join(''));if(!k){say('Unknown era "'+args.join(' ')+'". Try: '+TT_KEYS.join(', '));return}ttTravel(k,say)}
 function ttGrav(){const k=ttHere();return k&&TT_ERAS[k].grav||1}
 function ttJump(){const k=ttHere();return k&&TT_ERAS[k].jump||1}
+
+/* ===================== warBattleModV1: War Battle Mod ===================== */
+const WB_ITEM=772; // warBattleModV1
+defItem(WB_ITEM,'war_banner',{label:'War Banner',icon:'spear',iconPal:['spear',{b:[220,48,42],l:[255,215,95],h:[120,82,42],g:[175,32,32]}],stack:1});
+RECIPES.push({p:['WWW',' S ',' S '],k:{W:20,S:257},out:[WB_ITEM,1],shaped:true});
+
+const WB_ERA_STYLES={
+  ancient:{label:'Ancient',badge:'#d99b3c',fort:'ancient',allyCol:[0.88,0.68,0.38],allyVest:[0.58,0.22,0.16],allyPatch:[0.95,0.8,0.25],enemyCol:[0.76,0.36,0.32],enemyVest:[0.32,0.16,0.14],enemyPatch:[0.95,0.2,0.2],bossName:'Warlord'},
+  medieval:{label:'Medieval',badge:'#8aa2c8',fort:'medieval',allyCol:[0.52,0.62,0.84],allyVest:[0.22,0.32,0.58],allyPatch:[0.3,0.65,1],enemyCol:[0.58,0.28,0.28],enemyVest:[0.3,0.14,0.16],enemyPatch:[0.95,0.22,0.22],bossName:'Dark Knight'},
+  gunpowder:{label:'Gunpowder',badge:'#d46b45',fort:'gunpowder',allyCol:[0.36,0.5,0.82],allyVest:[0.2,0.28,0.48],allyPatch:[0.35,0.7,1],enemyCol:[0.86,0.26,0.24],enemyVest:[0.48,0.14,0.14],enemyPatch:[1,0.25,0.2],bossName:'General'},
+  modern:{label:'Modern',badge:'#6ca86c',fort:'modern',allyCol:[0.56,0.7,0.52],allyVest:[0.24,0.34,0.22],allyPatch:[0.28,0.78,0.42],enemyCol:[0.48,0.46,0.42],enemyVest:[0.24,0.22,0.22],enemyPatch:[0.92,0.22,0.18],bossName:'Field Commander'},
+  scifi:{label:'Sci-Fi',badge:'#4ad9ff',fort:'scifi',allyCol:[0.35,0.86,1],allyVest:[0.12,0.32,0.48],allyPatch:[0.2,0.95,1],enemyCol:[0.86,0.32,0.95],enemyVest:[0.34,0.12,0.42],enemyPatch:[1,0.2,0.85],bossName:'Cyber Overlord'}
+};
+
+const WB_WARS=[
+  {id:'trojan',name:'Trojan War',year:'~1200 BC',era:'ancient',allies:'Greek Heroes',enemies:'Trojan Guard',desc:'Bronze spears, shields, and wooden fort walls outside Troy.',allyCol:[0.9,0.76,0.42],allyVest:[0.22,0.42,0.72],enemyCol:[0.84,0.44,0.34],enemyVest:[0.55,0.16,0.16],boss:'Hector of Troy'},
+  {id:'punic',name:'Roman Punic Wars',year:'264-146 BC',era:'ancient',allies:'Roman Legions',enemies:'Carthage Force',desc:'Disciplined Roman legions clashing against Carthaginian raiders.',allyCol:[0.86,0.26,0.22],allyVest:[0.72,0.58,0.24],enemyCol:[0.62,0.52,0.76],enemyVest:[0.34,0.24,0.44],boss:'Hannibal Commander'},
+  {id:'hundred_years',name:"Hundred Years' War",year:'1337-1453',era:'medieval',allies:'Royal Knights',enemies:'Siege Army',desc:'Stone battlements, longbow volleys, and armored medieval knights.',allyCol:[0.44,0.58,0.86],allyVest:[0.26,0.36,0.58],enemyCol:[0.76,0.32,0.28],enemyVest:[0.36,0.16,0.16],boss:'Siege Captain'},
+  {id:'sengoku',name:'Sengoku Samurai War',year:'1467-1615',era:'medieval',allies:'Clan Samurai',enemies:'Rival Shogunate',desc:'Samurai swordsmen and archers storming a timber-and-stone fortress.',allyCol:[0.34,0.68,0.74],allyVest:[0.16,0.32,0.38],enemyCol:[0.78,0.26,0.26],enemyVest:[0.24,0.14,0.16],boss:'Rival Daimyo'},
+  {id:'revwar',name:'American Revolutionary War',year:'1775-1783',era:'gunpowder',allies:'Continental Army',enemies:'Redcoats',desc:'Continental blues holding a wooden palisade against Redcoat waves.',allyCol:[0.3,0.48,0.84],allyVest:[0.78,0.72,0.56],enemyCol:[0.9,0.22,0.22],enemyVest:[0.88,0.84,0.78],boss:'Redcoat Colonel'},
+  {id:'napoleonic',name:'Napoleonic Wars',year:'1803-1815',era:'gunpowder',allies:'Coalition Guard',enemies:'Imperial Army',desc:'Musket lines and stone fortifications across Europe.',allyCol:[0.34,0.52,0.8],allyVest:[0.72,0.66,0.46],enemyCol:[0.24,0.3,0.56],enemyVest:[0.72,0.22,0.22],boss:'Imperial Marshal'},
+  {id:'civilwar',name:'American Civil War',year:'1861-1865',era:'gunpowder',allies:'Union Troops',enemies:'Confederate Line',desc:'Union blue vs Confederate gray across trenches and rail fences.',allyCol:[0.26,0.42,0.78],allyVest:[0.18,0.24,0.44],enemyCol:[0.62,0.62,0.64],enemyVest:[0.38,0.38,0.4],boss:'Rebel General'},
+  {id:'ww1',name:'World War I',year:'1914-1918',era:'modern',allies:'Allied Trench Corps',enemies:'Central Forces',desc:'Muddy zigzag trenches, duckboards, and sandbag parapets.',allyCol:[0.64,0.58,0.42],allyVest:[0.34,0.3,0.2],enemyCol:[0.44,0.48,0.46],enemyVest:[0.24,0.26,0.26],boss:'Trench Commander'},
+  {id:'ww2',name:'World War II',year:'1939-1945',era:'modern',allies:'Allied Assault',enemies:'Axis Garrison',desc:'Concrete bunkers, sandbag lines, and heavy frontline combat.',allyCol:[0.52,0.66,0.46],allyVest:[0.26,0.34,0.22],enemyCol:[0.42,0.44,0.48],enemyVest:[0.22,0.24,0.26],boss:'Bunker Commander'},
+  {id:'vietnam',name:'Vietnam War',year:'1955-1975',era:'modern',allies:'Outpost Rangers',enemies:'Jungle Raiders',desc:'A timber watchtower and sandbag camp deep in the jungle.',allyCol:[0.42,0.62,0.38],allyVest:[0.2,0.32,0.18],enemyCol:[0.54,0.46,0.32],enemyVest:[0.28,0.24,0.18],boss:'Ambush Commander'},
+  {id:'scifi',name:'Future Sci-Fi War',year:'2280 AD',era:'scifi',allies:'Star Vanguard',enemies:'Cyber Dominion',desc:'Plasma firefights around an iron-and-energy frontier outpost.',allyCol:[0.28,0.88,1],allyVest:[0.12,0.34,0.52],enemyCol:[0.86,0.28,0.96],enemyVest:[0.34,0.12,0.44],boss:'Cyber Overlord'}
+];
+
+let WB_STATE=null; // warBattleModV1 active battle state
+function wbActive(){return !!(WB_STATE&&WB_STATE.active)}
+
+function wbFindWar(raw){
+  const q=String(raw||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(!q)return null;
+  for(const w of WB_WARS){
+    if(w.id.replace(/[^a-z0-9]/g,'')===q)return w;
+    if(w.name.toLowerCase().replace(/[^a-z0-9]/g,'')===q)return w;
+  }
+  const alias={trojanwar:'trojan',troy:'trojan',roman:'punic',rome:'punic',carthage:'punic',medieval:'hundred_years',knights:'hundred_years',hundredyears:'hundred_years',samurai:'sengoku',japan:'sengoku',revolutionary:'revwar',revolution:'revwar',americanrevolution:'revwar',napoleon:'napoleonic',civil:'civilwar',gettysburg:'civilwar',worldwar1:'ww1',worldwari:'ww1',worldwar2:'ww2',worldwarii:'ww2',future:'scifi',space:'scifi',laser:'scifi'};
+  if(alias[q])return WB_WARS.find(w=>w.id===alias[q])||null;
+  return WB_WARS.find(w=>w.id.includes(q)||w.name.toLowerCase().replace(/[^a-z0-9]/g,'').includes(q))||null;
+}
+
+function wbBanner(title,sub,col){
+  const el=document.getElementById('wbBanner');if(!el)return;
+  el.innerHTML='<div style="font-size:40px;font-weight:900;letter-spacing:2px;color:'+(col||'#ffd966')+'"></div><div style="font-size:18px;font-weight:700;color:#fff;margin-top:4px"></div>';
+  el.children[0].textContent=title;el.children[1].textContent=sub||'';
+  el.style.opacity='1';clearTimeout(wbBanner._t);wbBanner._t=setTimeout(()=>{el.style.opacity='0'},3600);
+}
+
+function wbSafeSet(x,y,z,id){
+  if(!world||y<2||y>=CH-2)return;
+  if(!world.hasChunk(x,z))return;
+  if(Math.hypot(x+0.5-player.x,z+0.5-player.z)<2.6)return;
+  world.setBlock(x,y,z,id);
+}
+
+function wbBuildBattlefield(bx,bz,era){
+  const gy=clamp(findGround(bx,bz)-1,10,CH-16);
+  const fill=(x0,y0,z0,x1,y1,z1,id)=>{for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)wbSafeSet(x,y,z,id)};
+  const floorId=era==='scifi'?25:era==='modern'?1:era==='medieval'?4:era==='ancient'?19:3;
+  const wallId=era==='scifi'?31:era==='modern'?72:era==='medieval'?52:era==='ancient'?19:46;
+  const trimId=era==='scifi'?53:era==='modern'?19:era==='medieval'?4:era==='ancient'?5:51;
+  fill(bx-7,gy,bz-5,bx+7,gy,bz+5,floorId);
+  fill(bx-7,gy+1,bz-5,bx+7,gy+6,bz+5,0);
+  for(let dx=-7;dx<=7;dx++){
+    if(Math.abs(dx)<=1)continue;
+    wbSafeSet(bx+dx,gy+1,bz+5,wallId);
+    wbSafeSet(bx+dx,gy+2,bz+5,wallId);
+    if((dx&1)===0)wbSafeSet(bx+dx,gy+3,bz+5,trimId);
+    wbSafeSet(bx+dx,gy+1,bz-5,wallId);
+    wbSafeSet(bx+dx,gy+2,bz-5,wallId);
+  }
+  for(let dz=-5;dz<=5;dz++){
+    wbSafeSet(bx-7,gy+1,bz+dz,wallId);wbSafeSet(bx-7,gy+2,bz+dz,wallId);
+    wbSafeSet(bx+7,gy+1,bz+dz,wallId);wbSafeSet(bx+7,gy+2,bz+dz,wallId);
+  }
+  for(const sx of [-7,7])for(const sz of [-5,5]){
+    fill(bx+sx-1,gy+1,bz+sz-1,bx+sx+1,gy+4,bz+sz+1,wallId);
+    wbSafeSet(bx+sx,gy+5,bz+sz,era==='scifi'?53:32);
+  }
+  if(era==='modern'){
+    fill(bx-4,gy+1,bz-3,bx+4,gy+3,bz+1,72);
+    fill(bx-3,gy+1,bz-2,bx+3,gy+2,bz,0);
+    fill(bx-5,gy+4,bz-4,bx+5,gy+4,bz+2,72);
+    fill(bx-2,gy+2,bz+1,bx+2,gy+2,bz+1,0);
+    for(let dx=-6;dx<=6;dx+=2)wbSafeSet(bx+dx,gy+1,bz+7,19);
+  }else if(era==='scifi'){
+    fill(bx-1,gy+1,bz-1,bx+1,gy+1,bz+1,25);
+    fill(bx,gy+2,bz,bx,gy+6,bz,53);
+    wbSafeSet(bx,gy+7,bz,24);
+  }else if(era==='medieval'){
+    fill(bx-3,gy+1,bz-3,bx+3,gy+5,bz-3,52);
+    for(let dx=-3;dx<=3;dx+=2)wbSafeSet(bx+dx,gy+6,bz-3,52);
+  }else{
+    fill(bx-3,gy+1,bz-2,bx-2,gy+2,bz-1,5);
+    fill(bx+2,gy+1,bz-2,bx+3,gy+2,bz-1,5);
+  }
+  for(const sx of [-5,5]){
+    fill(bx+sx,gy+1,bz+5,bx+sx,gy+6,bz+5,61);
+    wbSafeSet(bx+sx,gy+5,bz+4,era==='scifi'?53:20);
+    wbSafeSet(bx+sx,gy+6,bz+4,era==='ancient'||era==='gunpowder'?24:75);
+  }
+  return gy+1;
+}
+
+function wbEquipPlayer(era){
+  const p=player;
+  const equipArmor=(slot,id)=>{if(id&&ITEMS[id]&&!p.armor[slot])p.armor[slot]={id,count:1}};
+  const giveOnce=(id,n,ench)=>{if(!id||!ITEMS[id])return;const has=p.inv.some(s=>s&&s.id===id);if(!has)giveItems(id,n,ench)};
+  if(era==='ancient'){
+    equipArmor(0,I.golden_helmet||I.iron_helmet);equipArmor(1,I.iron_chestplate);equipArmor(2,I.iron_leggings);equipArmor(3,I.iron_boots);
+    giveOnce(I.iron_spear||369,1,{lunge:1});giveOnce(513,1);giveOnce(301,1,{power:1});giveItems(284,32);giveItems(277,8);
+  }else if(era==='medieval'){
+    equipArmor(0,I.iron_helmet);equipArmor(1,I.iron_chestplate);equipArmor(2,I.iron_leggings);equipArmor(3,I.iron_boots);
+    giveOnce(I.diamond_sword||I.iron_sword,1,{sharpness:2});giveOnce(301,1,{power:2});giveOnce(513,1);giveItems(284,48);giveItems(277,8);
+  }else if(era==='gunpowder'){
+    equipArmor(0,I.iron_helmet);equipArmor(1,I.iron_chestplate);equipArmor(2,I.iron_leggings);equipArmor(3,I.iron_boots);
+    giveOnce(461,1);giveItems(463,64);giveOnce(I.iron_sword,1,{sharpness:1});giveItems(277,8);
+  }else if(era==='modern'){
+    equipArmor(0,I.iron_helmet);equipArmor(1,I.diamond_chestplate||I.iron_chestplate);equipArmor(2,I.iron_leggings);equipArmor(3,I.iron_boots);
+    giveOnce(517,1);giveItems(463,96);giveOnce(I.iron_sword,1);giveItems(277,10);giveItems(308,1);
+  }else{
+    equipArmor(0,I.diamond_helmet);equipArmor(1,I.diamond_chestplate);equipArmor(2,I.diamond_leggings);equipArmor(3,I.diamond_boots);
+    giveOnce(519||517,1);giveItems(463,96);giveOnce(I.diamond_sword,1,{sharpness:3});giveItems(308,2);giveItems(277,8);
+  }
+  updateHotbar&&updateHotbar();renderAllSlots&&renderAllSlots();
+}
+
+function wbSpawnSoldier(war,team,x,z,opts){
+  const o=opts||{};
+  const st=WB_ERA_STYLES[war.era]||WB_ERA_STYLES.modern;
+  const y=findGround(x,z);
+  const m=new Mob('soldier',x,y,z);
+  m.soldierSetup({team,nation:team==='player'?'USA':'enemy',kind:o.kind||'rifle',elite:!!o.boss,march:team==='enemy'});
+  m.wbWar=WB_STATE.id;
+  m.wbRole=o.boss?'boss':(team==='player'?'ally':'enemy');
+  m.wbStyle=war.era;
+  m.wbCol=team==='player'?(war.allyCol||st.allyCol):(war.enemyCol||st.enemyCol);
+  m.wbVest=team==='player'?(war.allyVest||st.allyVest):(war.enemyVest||st.enemyVest);
+  m.wbPatch=team==='player'?st.allyPatch:st.enemyPatch;
+  m.noDespawn=true;
+  if(war.era==='ancient'||war.era==='medieval')m.rng=o.kind==='sniper'?18:9;
+  if(o.boss){
+    m.wbBoss=true;m.wbBossName=war.boss||st.bossName;
+    m.hp=m.maxHp=75;m.sHp=75;m.wbDmgMul=1.3;
+    m.wbCol=[0.95,0.78,0.22];m.wbVest=[0.48,0.12,0.12];m.wbPatch=[1,0.85,0.15];
+  }else if(team==='enemy'){
+    m.hp=m.maxHp=o.kind==='heavy'?34:24;m.sHp=m.hp;
+  }else{
+    m.hp=m.maxHp=32;m.sHp=m.hp;
+  }
+  m.onHurt=src=>{if(src&&(src.type==='player'||src.shooter==='player'||(typeof playerStruck==='function'&&playerStruck(src))))m._wbHitByPlayer=true};
+  m.onDeath=()=>{
+    if(!WB_STATE||WB_STATE.id!==m.wbWar)return;
+    if(m.team==='enemy'){
+      WB_STATE.enemiesKilled++;
+      if(m._wbHitByPlayer)WB_STATE.playerKills++;
+      if(m.wbBoss)showMessage('Enemy Commander '+m.wbBossName+' defeated!');
+    }
+    wbUpdateHud();
+  };
+  entities.push(m);
+  if(team==='player')WB_STATE.allies.push(m);else WB_STATE.enemies.push(m);
+  return m;
+}
+
+function wbSpawnWave(waveNum){
+  const S=WB_STATE;if(!S||!S.active)return;
+  S.wave=waveNum;
+  const war=S.war;
+  const fx=-Math.sin(S.dir),fz=-Math.cos(S.dir),rx=Math.cos(S.dir),rz=-Math.sin(S.dir);
+  S.allies=S.allies.filter(e=>e&&!e.dead&&!e.dying);
+  const wantAllies=waveNum===1?3:Math.min(4,S.allies.length+2);
+  const addAllies=Math.max(0,wantAllies-S.allies.length);
+  for(let i=0;i<addAllies;i++){
+    const side=(i-(addAllies-1)/2)*3.2;
+    const ax=S.px+fx*(5+Math.random()*2)+rx*side,az=S.pz+fz*(5+Math.random()*2)+rz*side;
+    wbSpawnSoldier(war,'player',ax,az,{kind:i===0&&waveNum>=2?'heavy':'rifle'});
+  }
+  const enemyCount=waveNum===1?4:waveNum===2?6:6;
+  for(let i=0;i<enemyCount;i++){
+    const side=(i-(enemyCount-1)/2)*2.6;
+    const ex=S.bx+rx*side+(Math.random()-0.5)*1.5,ez=S.bz+rz*side+(Math.random()-0.5)*1.5;
+    const kind=waveNum>=2&&i===0?'heavy':(waveNum>=2&&i===enemyCount-1?'sniper':'rifle');
+    wbSpawnSoldier(war,'enemy',ex,ez,{kind});
+  }
+  if(waveNum===3){
+    S.boss=wbSpawnSoldier(war,'enemy',S.bx,S.bz,{kind:'heavy',boss:true});
+    wbBanner('FINAL WAVE 3/3','Defeat '+(war.boss||'Enemy Commander')+' and the remaining forces!','#ff6b57');
+    playSound('thunder',0.7,0.8);
+  }else{
+    wbBanner(war.name,'Wave '+waveNum+' of 3 — '+(war.allies||'Allies')+' vs '+(war.enemies||'Enemies'),'#ffd966');
+    playSound('levelup',0.6,0.9+waveNum*0.1);
+  }
+  wbUpdateHud();
+}
+
+function wbStart(warOrCustom,say){
+  if(!world||game.state!=='playing'||player.dead){if(say)say('Enter a world first!');return false}
+  if(WB_STATE&&WB_STATE.active)wbCleanup(true);
+  if(game.gui)closeGui();
+  const war=warOrCustom;
+  const p=player;
+  const dir=p.yaw||0;
+  const bx=floor(p.x-Math.sin(dir)*18),bz=floor(p.z-Math.cos(dir)*18);
+  wbBuildBattlefield(bx,bz,war.era);
+  wbEquipPlayer(war.era);
+  WB_STATE={
+    id:'wb_'+Date.now()+'_'+Math.floor(Math.random()*9999),
+    active:true,
+    war,
+    wave:1,
+    maxWaves:3,
+    px:p.x,pz:p.z,bx,bz,dir,
+    allies:[],enemies:[],boss:null,
+    playerKills:0,enemiesKilled:0,
+    nextWaveT:0,victoryT:0
+  };
+  wbSpawnWave(1);
+  showMessage('War started: '+war.name+'! Fight alongside your allies through 3 waves. (/war leave to exit)');
+  if(say)say('Started '+war.name+' ('+WB_ERA_STYLES[war.era].label+' style) — Wave 1/3!');
+  return true;
+}
+
+function wbVictory(){
+  const S=WB_STATE;if(!S||!S.active)return;
+  S.active=false;S.victoryT=4;
+  const war=S.war;
+  wbBanner('⚔ VICTORY! ⚔',war.name+' Won! Kills: '+S.playerKills+' — War Spoils Awarded!','#ffe45e');
+  playSound('levelup',1,1.0);setTimeout(()=>playSound('totem',0.8,1.15),300);
+  spawnParticles('portal',player.x,player.y+1.2,player.z,36);
+  giveItems(263,4);
+  giveItems(266,6);
+  giveItems(260,12);
+  giveItems(308,2);
+  player.level=(player.level||0)+3;player.xpFrac=0;
+  updateHUD&&updateHUD();
+  showMessage('VICTORY in '+war.name+'! Earned 4 Diamonds, 6 Emeralds, 12 Iron, 2 Golden Apples + 3 XP levels!');
+  wbUpdateHud();
+}
+
+function wbCleanup(silent){
+  const wid=WB_STATE&&WB_STATE.id;
+  for(const e of entities){
+    if(e&&e.wbWar&&(!wid||e.wbWar===wid||silent)){e.dead=true;e.dying=true}
+  }
+  WB_STATE=null;
+  const hud=document.getElementById('wbHud');if(hud)hud.style.display='none';
+  if(!silent)showMessage('Left the war battle.');
+}
+
+function wbLeave(silent,msg){
+  if(!WB_STATE){if(!silent)showMessage('No active war battle.');return false}
+  wbCleanup(true);
+  if(msg)showMessage(msg);else if(!silent)showMessage('You left the War Battle. Battlefield cleared.');
+  return true;
+}
+
+function wbUpdateHud(){
+  const hud=document.getElementById('wbHud');if(!hud)return;
+  const S=WB_STATE;
+  if(!S||!S.active){hud.style.display='none';return}
+  const allies=S.allies.filter(e=>e&&!e.dead&&!e.dying).length;
+  const enemies=S.enemies.filter(e=>e&&!e.dead&&!e.dying).length;
+  const boss=S.boss&&!S.boss.dead&&!S.boss.dying?S.boss:null;
+  const st=WB_ERA_STYLES[S.war.era]||WB_ERA_STYLES.modern;
+  let bossHtml='';
+  if(boss){
+    const pct=Math.max(0,Math.min(100,Math.round(boss.hp/boss.maxHp*100)));
+    bossHtml='<div style="margin-top:5px;text-align:left"><div style="font-size:11px;color:#ffd966;font-weight:700;display:flex;justify-content:space-between"><span>★ '+boss.wbBossName+'</span><span>'+Math.ceil(boss.hp)+'/'+boss.maxHp+' HP</span></div><div style="height:6px;background:#321;border:1px solid #d9a038;border-radius:3px;overflow:hidden;margin-top:2px"><div style="height:100%;width:'+pct+'%;background:linear-gradient(90deg,#ff4433,#ffb833)"></div></div></div>';
+  }
+  hud.style.display='block';
+  hud.innerHTML=
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">' +
+      '<div style="font-weight:800;font-size:14px;color:#ffe699">⚔ <span id="wbHudTitle"></span> <span style="font-size:11px;padding:1px 6px;border-radius:4px;background:'+st.badge+';color:#111;margin-left:4px">'+st.label+'</span></div>' +
+      '<button id="wbLeaveBtn" type="button" style="cursor:pointer;background:#7a1f1f;color:#fff;border:1px solid #e08a7a;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:700">Leave Battle</button>' +
+    '</div>' +
+    '<div style="display:flex;justify-content:center;gap:14px;margin-top:4px;font-size:12px;font-weight:700">' +
+      '<span style="color:#ffd966">Wave '+S.wave+'/'+S.maxWaves+'</span>' +
+      '<span style="color:#78c8ff">Allies: '+allies+'</span>' +
+      '<span style="color:#ff7878">Enemies: '+enemies+'</span>' +
+      '<span style="color:#8cff9c">Kills: '+S.playerKills+'</span>' +
+    '</div>' + bossHtml;
+  const titleEl=hud.querySelector('#wbHudTitle');if(titleEl)titleEl.textContent=S.war.name;
+  const leaveBtn=hud.querySelector('#wbLeaveBtn');if(leaveBtn)leaveBtn.onclick=ev=>{ev.stopPropagation();wbLeave(false)};
+}
+
+function wbTick(dt){
+  const S=WB_STATE;if(!S)return;
+  if(S.victoryT>0){
+    S.victoryT-=dt;
+    if(S.victoryT<=0)wbCleanup(true);
+    return;
+  }
+  if(!S.active)return;
+  if(!world||game.state!=='playing'||player.dead){
+    wbLeave(true,'You fell in battle! War ended.');
+    return;
+  }
+  S._hudT=(S._hudT||0)-dt;
+  S.allies=S.allies.filter(e=>e&&!e.dead&&!e.dying);
+  S.enemies=S.enemies.filter(e=>e&&!e.dead&&!e.dying);
+  if(S.enemies.length===0){
+    if(S.wave<S.maxWaves){
+      if(S.nextWaveT<=0){
+        S.nextWaveT=2.5;
+        showMessage('Wave '+S.wave+' cleared! Next wave incoming...');
+      }else{
+        S.nextWaveT-=dt;
+        if(S.nextWaveT<=0){S.nextWaveT=0;wbSpawnWave(S.wave+1)}
+      }
+    }else{
+      wbVictory();
+      return;
+    }
+  }
+  if(S._hudT<=0){S._hudT=0.25;wbUpdateHud()}
+}
+
+function wbOpen(filterEra){
+  if(!world||game.state!=='playing'||player.dead)return false;
+  if(game.gui&&game.gui.type!=='warbattle')closeGui();
+  if(game.paused)return false;
+  let g=document.getElementById('warBattleGui');
+  if(!g){g=document.createElement('div');g.id='warBattleGui';g.className='gui';document.body.appendChild(g)}
+  const era=filterEra||'all';
+  wbOpen.era=era;
+  g.innerHTML=
+    '<div class="panel" style="display:flex;flex-direction:column;text-align:left;min-width:360px;width:min(96vw,720px);max-height:92vh;overflow:hidden;box-sizing:border-box;background:linear-gradient(180deg,#2b1b22,#18121a);color:#f5ede0;border:4px solid #e0a84b;border-radius:10px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">' +
+        '<div><h3 style="color:#ffd966;letter-spacing:1.5px;margin:0;font-size:20px">⚔ WAR BATTLE PICKER</h3><div style="font-size:12px;color:#cbbca6">Choose ANY war from world history or create your own custom war!</div></div>' +
+        '<button class="btn half" id="wbClose" style="width:82px;flex:0 0 82px">Close</button>' +
+      '</div>' +
+      '<div style="background:rgba(255,210,100,.1);border:2px solid rgba(224,168,75,.55);border-radius:8px;padding:8px 10px;margin-bottom:8px">' +
+        '<div style="font-size:12px;font-weight:700;color:#ffd966;margin-bottom:5px">★ CUSTOM WAR CREATOR — Fight literally ANY war!</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
+          '<input id="wbCustomName" type="text" maxlength="40" placeholder="Type any war (e.g. Battle of Hoth, Viking Raid, Mars War)" style="flex:1 1 220px;min-width:180px;padding:6px 8px;border-radius:5px;border:1px solid #d4a44f;background:#120e15;color:#fff;font-size:13px;outline:none" />' +
+          '<select id="wbCustomEra" style="padding:6px 8px;border-radius:5px;border:1px solid #d4a44f;background:#1d1522;color:#ffd966;font-size:13px;font-weight:700">' +
+            '<option value="ancient">Ancient</option><option value="medieval">Medieval</option><option value="gunpowder">Gunpowder</option><option value="modern" selected>Modern</option><option value="scifi">Sci-Fi</option>' +
+          '</select>' +
+          '<button class="btn half" id="wbCustomGo" style="flex:0 0 92px;width:92px;background:#b6342b;color:#fff;font-weight:800">Fight!</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="wbTabs" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px"></div>' +
+      '<div id="wbList" style="flex:1 1 auto;min-height:120px;overflow-y:auto;padding-right:4px"></div>' +
+      (wbActive()?'<div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;background:rgba(180,40,40,.25);padding:5px 8px;border-radius:6px"><span style="font-size:12px;color:#ffd0c0">Active Battle: <b>'+WB_STATE.war.name+'</b> (Wave '+WB_STATE.wave+'/3)</span><button class="btn half" id="wbModalLeave" style="width:120px;background:#8c2424">Leave Battle</button></div>':'') +
+    '</div>';
+
+  const tabs=g.querySelector('#wbTabs');
+  for(const [id,label] of [['all','All Wars (11)'],['ancient','Ancient'],['medieval','Medieval'],['gunpowder','Gunpowder'],['modern','Modern'],['scifi','Sci-Fi']]){
+    const b=document.createElement('button');b.className='btn half';b.dataset.wbEra=id;b.textContent=label;
+    b.style.cssText='flex:1 1 auto;padding:5px 6px;font-size:12px;font-weight:700;'+(id===era?'background:#e0a84b;color:#1b1116;':'opacity:.85');
+    b.onclick=()=>wbOpen(id);tabs.appendChild(b);
+  }
+
+  const list=g.querySelector('#wbList');
+  const rows=era==='all'?WB_WARS:WB_WARS.filter(w=>w.era===era);
+  for(const w of rows){
+    const st=WB_ERA_STYLES[w.era];
+    const row=document.createElement('div');row.dataset.war=w.id;
+    row.style.cssText='display:flex;align-items:center;gap:10px;padding:6px 9px;margin:3px 0;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)';
+    const info=document.createElement('div');info.style.cssText='flex:1;min-width:0';
+    const top=document.createElement('div');top.style.cssText='font-weight:800;font-size:14px;color:#fff;display:flex;align-items:center;gap:6px;flex-wrap:wrap';
+    const nm=document.createElement('span');nm.textContent=w.name;
+    const yr=document.createElement('span');yr.style.cssText='font-size:12px;color:#ffd966;font-weight:600';yr.textContent=w.year;
+    const bg=document.createElement('span');bg.style.cssText='font-size:10px;padding:1px 6px;border-radius:4px;background:'+st.badge+';color:#111;font-weight:800';bg.textContent=st.label;
+    top.appendChild(nm);top.appendChild(yr);top.appendChild(bg);
+    const desc=document.createElement('div');desc.style.cssText='font-size:12px;color:#d6c8b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';desc.textContent=w.desc;desc.title=w.desc;
+    info.appendChild(top);info.appendChild(desc);
+    const btn=document.createElement('button');btn.className='btn half';btn.dataset.fight=w.id;btn.textContent='Fight!';
+    btn.style.cssText='flex:0 0 86px;width:86px;background:#9e2a25;color:#fff;font-weight:800';
+    btn.onclick=()=>wbStart(w);
+    row.appendChild(info);row.appendChild(btn);list.appendChild(row);
+  }
+
+  const inp=g.querySelector('#wbCustomName'),sel=g.querySelector('#wbCustomEra'),go=g.querySelector('#wbCustomGo');
+  const launchCustom=()=>{
+    const name=(inp.value||'').trim()||'Custom War';
+    const eraKey=WB_ERA_STYLES[sel.value]?sel.value:'modern';
+    const st=WB_ERA_STYLES[eraKey];
+    wbStart({id:'custom',name,year:'Custom',era:eraKey,allies:'Allied Forces',enemies:'Enemy Forces',desc:'Custom war: '+name,boss:name+' Commander',allyCol:st.allyCol,allyVest:st.allyVest,enemyCol:st.enemyCol,enemyVest:st.enemyVest});
+  };
+  go.onclick=launchCustom;
+  inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();launchCustom()}else if(ev.key==='Escape'){closeGui()}else{ev.stopPropagation()}});
+  inp.addEventListener('keyup',ev=>ev.stopPropagation());
+  g.querySelector('#wbClose').onclick=()=>closeGui();
+  const ml=g.querySelector('#wbModalLeave');if(ml)ml.onclick=()=>{wbLeave(false);closeGui()};
+
+  openGui('warbattle');playSound('click');return true;
+}
+
+function wbCmd(args,say){
+  const a0=(args[0]||'').toLowerCase();
+  if(!a0){wbOpen();return}
+  if(a0==='leave'||a0==='stop'||a0==='end'||a0==='quit'){wbLeave(false);if(say)say('Exited War Battle.');return}
+  if(a0==='list'){if(say)say('Wars: '+WB_WARS.map(w=>w.id+' ('+w.name+')').join(', ')+' — or /war custom <any name>');return}
+  if(a0==='banner'){giveItems(WB_ITEM,1);if(say)say('Given War Banner — right-click it to open the War Picker!');return}
+  if(a0==='custom'){
+    const rest=args.slice(1).join(' ').trim()||'Custom War';
+    const st=WB_ERA_STYLES.modern;
+    wbStart({id:'custom',name:rest,year:'Custom',era:'modern',allies:'Allied Forces',enemies:'Enemy Forces',desc:'Custom war: '+rest,boss:rest+' Commander',allyCol:st.allyCol,allyVest:st.allyVest,enemyCol:st.enemyCol,enemyVest:st.enemyVest},say);
+    return;
+  }
+  const found=wbFindWar(args.join(' '));
+  if(found){wbStart(found,say);return}
+  const customName=args.join(' ').trim();
+  const st=WB_ERA_STYLES.modern;
+  wbStart({id:'custom',name:customName,year:'Custom',era:'modern',allies:'Allied Forces',enemies:'Enemy Forces',desc:'Custom war: '+customName,boss:customName+' Commander',allyCol:st.allyCol,allyVest:st.allyVest,enemyCol:st.enemyCol,enemyVest:st.enemyVest},say);
+}
 
 boot();
 </script>
