@@ -3284,6 +3284,7 @@ function renderFrame(dt){
   EB.clear();EBI.clear();
   {const rd2=(rd+24)*(rd+24),P=R.planes;for(const e of entities){if(e.dead)continue;if(e.x!==undefined&&!e.noCull){const ddx=e.x-ex,ddz=e.z-ez;if(ddx*ddx+ddz*ddz>rd2)continue;const m=Math.max(e.w||1,e.h||1,2)+1.5;if(P&&!aabbInFrustum(P,e.x-m,e.y-m,e.z-m,e.x+m,e.y+(e.h||1)+m,e.z+m))continue}e.render(EB,EBI,dt)}} // only entities within render distance and in view are tessellated
   if(typeof drawCitadelCannons==='function')drawCitadelCannons(EB);
+  if(typeof hbRenderTags==='function')hbRenderTags(); // helperBotsModV1 nametags
   if(world.war2)war2Wall(EB);
   if(game.mh||MH_TR.length)mhRender(EB); // manhuntModV1
   if(vehChaseOn()||(game.cam&&!(player.riding&&player.riding.def&&player.riding.def.vehicle)))renderAvatar(EB,EBI,dt);
@@ -6569,6 +6570,7 @@ function useItem(){
   const p=player;if(p.dead||game.gui||game.paused||p.koT>0)return;const st=heldStack();const hd=st?ITEMS[st.id]:null;const t=p.target;const creative=p.mode==='creative';
   if(hd&&hd.id===TT_ITEM){ttOpen();return} // timeTravelModV1
   if(hd&&hd.id===WB_ITEM){wbOpen();return} // warBattleModV1
+  if(hd&&hd.id===HB_REMOTE){hbOpen();p.swing=0;return} // helperBotsModV1: the Bot Remote opens the Helper Bots Control GUI
   if(ancientRuinsUseHook(st,hd,t))return; // ancientRuinsV1: the ancient netherite portal fizzles instead of lighting
   if(hd&&hd.id===532){if(!p.gliding){showMessage('Light it while gliding with the Glider on');return}p.rocketT=1.5;consumeHeld();playSound('wind',0.6,1.6);spawnParticles('fire',p.x,p.y+0.8,p.z,6);p.swing=0;return}
   if(game.hero&&heroUseHook(st,hd,t))return;
@@ -6583,6 +6585,7 @@ function useItem(){
   if(typeof campUseHook==='function'&&campUseHook(st,hd,t))return;
   if(typeof bomberUseHook==='function'&&bomberUseHook(st,hd,t))return;if(typeof siloUse==='function'&&siloUse(st,hd,t))return;if(hd&&hd.fuse&&fusionUseHook(st,hd,t))return;
   if(grokUseHook(st,hd,t))return; // grokShowdownV1: the vault card reader
+  if(p.targetEntity&&p.targetEntity.helperBot){hbOpen(p.targetEntity);p.swing=0;return} // helperBotsModV1: right-click a Helper Bot for its command menu
   if(p.targetEntity){const te=p.targetEntity;if((te instanceof Mob&&te.remote&&MP.active)?mpMobInteract(te,st):te.interact(st)){p.swing=0;updateHotbar();return}}
   if(t&&t.block&&!p.sneaking){const id=t.id;const d=BLOCKS[id];
     if(id===112){openVault(t.bx,t.by,t.bz);p.swing=0;return}if(id===113){showMessage('This vault has already been emptied');return}
@@ -8875,7 +8878,7 @@ function openGui(type,x,y,z,station){if(type==='fusion'&&MP.active){showMessage(
   if(type==='chest'){g.be=world.getBlockEntity(x,y,z,()=>({items:new Array(27).fill(null)}));$('chestTitle').textContent=(g.be&&g.be.label)||'Chest';if(!$('chestGrid')._done){mkSlots($('chestGrid'),g.be.items,0,27);$('chestGrid')._done=true}else{const els=$('chestGrid').children;for(let i=0;i<27;i++)els[i]._slot.arr=g.be.items}playSoundAt('chest',x,y,z)}
   if(type==='enchant'){if(!$('enchItem')._done){mkSlots($('enchItem'),enchSlots,0,1,'ench');mkSlots($('enchLapis'),enchSlots,1,1,'lapis');mkSlots($('enchMain'),player.inv,9,27);mkSlots($('enchHot'),player.inv,0,9);$('enchItem')._done=true}game.enchSeed=game.enchSeed||floor(Math.random()*1e9)}
   if(type==='anvil'){if(!$('anvilA')._done){mkSlots($('anvilA'),anvilSlots,0,1,'anvil');mkSlots($('anvilB'),anvilSlots,1,1,'anvil');mkSlots($('anvilOut'),anvilSlots,2,1,'aout','out');mkSlots($('anvilMain'),player.inv,9,27);mkSlots($('anvilHot'),player.inv,0,9);$('anvilA')._done=true}if(typeof fillAnvilPicker==='function')fillAnvilPicker()}
-  game.gui=g;$({inv:'invGui',table:'tableGui',furnace:'furnGui',chest:'chestGui',hopper:'hopperGui',enchant:'enchantGui',anvil:'anvilGui',brew:'brewGui',guide:'guideGui',uncraft:'uncraftGui',fusion:'fusionGui',attach:'attachGui',squad:'squadGui',warmap:'warMapGui',backpack:'backpackGui',silo:'siloGui',nukeTimer:'nukeTimerGui',hero:'heroGui',morph:'morphGui',godpick:'godPickGui',timemachine:'ttGui',warbattle:'warBattleGui'}[type]).classList.add('show');document.exitPointerLock&&document.exitPointerLock();mouseL=false;mouseR=false;
+  game.gui=g;$({inv:'invGui',table:'tableGui',furnace:'furnGui',chest:'chestGui',hopper:'hopperGui',enchant:'enchantGui',anvil:'anvilGui',brew:'brewGui',guide:'guideGui',uncraft:'uncraftGui',fusion:'fusionGui',attach:'attachGui',squad:'squadGui',warmap:'warMapGui',backpack:'backpackGui',silo:'siloGui',nukeTimer:'nukeTimerGui',hero:'heroGui',morph:'morphGui',godpick:'godPickGui',timemachine:'ttGui',warbattle:'warBattleGui',helperbots:'hbGui'} /* helperBotsModV1 */[type]).classList.add('show');document.exitPointerLock&&document.exitPointerLock();mouseL=false;mouseR=false;
   updateCraftOutput();renderAllSlots();if(type==='table'||type==='attach')renderRecipeBook();if(type==='inv')renderPalette();if(type==='enchant')renderEnchant();if(type==='anvil')updateAnvil();$('hud').style.display='none';syncMobileControls()}
 function closeGui(){const g=game.gui;if(!g)return;returnGrid(craft2);returnGrid(craft3);returnGrid(enchSlots);returnGrid(uncraftSlots);returnGrid(fuseSlots);uncraftOut.fill(null);anvilSlots[2]=null;returnGrid(anvilSlots);attachSlots[2]=null;returnGrid(attachSlots);if(cursor){if(addToInventory(cursor))spawnItem(player.x,player.y+1,player.z,cursor);cursor=null}
   if(g.type==='chest')playSoundAt('chest',g.x,g.y,g.z);for(const el of document.querySelectorAll('.gui'))el.classList.remove('show');$('invGui').classList.remove('full');game.gui=null;hideTip();renderAllSlots();$('hud').style.display='block';syncMobileControls();if(!game.paused)lockPointer()}
@@ -14498,6 +14501,7 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'hero':case 'avenger':case 'avengers':case 'villain':heroCmd(args,say);return;
     case 'morph':case 'unmorph':case 'disguise':morphCmd(cmd,args,say);return;
     case 'era':case 'timetravel':case 'timemachine':ttCmd(args,say);return; // timeTravelModV1
+    case 'bot':case 'bots':case 'helperbot':hbCmd(args,say);return; // helperBotsModV1
     case 'landmark':case 'scene':nsCommand(args,say);return;
     case 'portal':spawnNetherPortal(say);return;
     case 'stop':case 'cancel':if(game.tpSearch)cancelBlockSearch();else say('Nothing to stop');return;
@@ -16640,6 +16644,338 @@ function wbCmd(args,say){
   const st=WB_ERA_STYLES.modern;
   wbStart({id:'custom',name:customName,year:'Custom',era:'modern',allies:'Allied Forces',enemies:'Enemy Forces',desc:'Custom war: '+customName,boss:customName+' Commander',allyCol:st.allyCol,allyVest:st.allyVest,enemyCol:st.enemyCol,enemyVest:st.enemyVest},say);
 }
+
+
+/* ===================== helperBotsModV1: Helper Bots (spawn bots that mine, chop wood, build a 4-floor house, guard and follow) ===================== */
+// Pure client-side helpers. Bots are plain Entities (not Mobs), so mob saving, mob spawning rules and multiplayer mob sync never touch them.
+const HB_REMOTE=1020,HB_MAX=6,HB_SILENT={silent:true};
+defItem(HB_REMOTE,'bot_remote',{label:'Bot Remote',icon:'redstone',iconPal:['gem',{m:[70,150,230],l:[190,240,255]}],stack:1});
+RECIPES.push({s:[260,265],out:[HB_REMOTE,1],shaped:false}); // iron ingot + redstone
+RECIPES.push({s:[260,5],out:[HB_REMOTE,1],shaped:false});   // iron ingot + planks
+const HB={bots:[],n:0,houses:[],guiT:0,btn:false};
+const HB_TASK={idle:'Idle',mine:'Mining',chop:'Chopping Wood',house:'Building House',guard:'Guarding',follow:'Following',stay:'Staying'};
+const HB_ORE_PRI={33:0,71:1,12:2,13:3,69:4,18:5,14:6,70:7}; // diamond, emerald, gold, iron, redstone, lapis, coal, copper
+const HB_STONE=new Set([1,4,66,67,68,72,116]);
+const HB_LOGS=new Set([15,44,46,130,239,242,245]);
+const HB_DIG=new Set([1,2,3,4,10,11,12,13,14,18,19,30,43,66,67,68,69,70,71,72,116,15,44,46,5,50,51]);
+const HB_KEY=(x,y,z)=>x+','+y+','+z;
+function hbInHouse(x,y,z){for(const h of HB.houses){if(x>=h.x0-1&&x<=h.x0+h.W&&z>=h.z0-1&&z<=h.z0+h.D&&y>=h.gy-9&&y<=h.gy+14)return true}return false}
+function hbSolid(x,y,z){const id=world.getBlockPhys(x,y,z);return id!==0&&!!(BLOCKS[id]&&BLOCKS[id].solid)}
+function hbPass(x,y,z){const id=world.getBlock(x,y,z);if(id===0)return true;const b=BLOCKS[id];return !b||!b.solid||!!b.liquid}
+function hbStandY(x,z,nearY){ // feet y of a standable spot in column x,z close to nearY (or null)
+  let best=null,bd=1e9;const top=Math.min(CH-3,floor(nearY)+4),bot=Math.max(1,floor(nearY)-5);
+  for(let y=bot;y<=top;y++){if(hbSolid(x,y-1,z)&&hbPass(x,y,z)&&hbPass(x,y+1,z)){const d=Math.abs(y-nearY);if(d<bd){bd=d;best=y}}}
+  return best}
+function hbGive(id,n){if(!ITEMS[id]||n<=0)return;const left=addToInventory({id,count:n});if(left>0)spawnItem(player.x,player.y+1,player.z,{id,count:left});updateHotbar();if(game.gui)renderAllSlots()}
+function hbHostile(e){if(!(e instanceof Mob)||e.dead||e.dying||e.remote&&false)return false;const d=e.def;if(!d||d.passive||d.animal)return false;if(d.soldier)return e.team!=='player';if(e.type==='wolf'&&e.tamed)return false;if(e.type==='iron_golem')return false;
+  try{return hostileMobType(e.type,e)}catch(err){return !!d.dmg}}
+
+class HelperBot extends Entity{
+  constructor(x,y,z,name){super(x,y,z);this.helperBot=true;this.hittable=true;this.invulnerable=true;this.hp=100;this.maxHp=100;this.def={sound:'stone'};
+    this.w=0.6;this.h=1.75;this.name=name;this.task='idle';this.walkT=0;this.walkAmp=0;this.swing=0;this.target=null;this.stand=null;this.path=null;
+    this.workT=0;this.scanT=0;this.stuckT=0;this.lastX=x;this.lastZ=z;this.got={};this.reportT=20;this.atkCd=0;this.house=null;this.dim=world.dimKey;this.skip=new Set();this.noTargetT=0}
+  interact(){hbOpen(this);return true}
+  say(s){showMessage(this.name+': '+s)}
+  setTask(t){this.task=t;this.target=null;this.stand=null;this.path=null;this.workT=0;this.scanT=0;this.stuckT=0;this.noTargetT=0;if(t!=='house')this.house=null}
+  label(){let s=HB_TASK[this.task]||'Idle';if(this.task==='house'&&this.house)s='Building House '+Math.min(100,Math.floor(this.house.done/Math.max(1,this.house.steps.length)*100))+'%';return this.name+' ['+s+']'}
+  update(dt){if(this.dead)return;if(!world||world.dimKey!==this.dim){this.dead=true;return}
+    if(!world.hasChunk(floor(this.x),floor(this.z)))return;
+    this.age+=dt;this.atkCd-=dt;this.swing=Math.max(0,this.swing-dt*3.5);
+    let moving=false;
+    try{
+      if(this.task==='mine'||this.task==='chop')moving=this.workBlocks(dt,this.task);
+      else if(this.task==='house')moving=this.workHouse(dt);
+      else if(this.task==='guard'||this.task==='follow')moving=this.workGuard(dt,this.task==='guard');
+      else if(this.task==='stay'){this.vx*=0.5;this.vz*=0.5;this.fightNear(dt,4)}
+    }catch(e){console.error('helperBotsModV1 bot update',e);this.target=null;this.stand=null}
+    this.physics(dt,{step:1.05,friction:0.6});
+    const sp=Math.hypot(this.x-this.lastX,this.z-this.lastZ);this.lastX=this.x;this.lastZ=this.z;
+    this.walkAmp+=((sp>0.01?1:0)-this.walkAmp)*Math.min(1,dt*8);this.walkT+=sp*4;
+    if(this.task==='mine'||this.task==='chop'){this.reportT-=dt;if(this.reportT<=0){this.reportT=20;this.report()}}
+  }
+  report(){const ks=Object.keys(this.got);if(!ks.length)return;showMessage(this.name+' collected: '+ks.map(k=>this.got[k]+' '+ITEMS[k].label).join(', '));this.got={}}
+  // walk toward a point; returns true when close
+  goTo(tx,tz,dt,speed){const dx=tx-this.x,dz=tz-this.z,d=Math.hypot(dx,dz);if(d<0.35){this.vx*=0.4;this.vz*=0.4;return true}
+    speed=speed||3.6;this.yaw=Math.atan2(-dx,-dz);this.vx=dx/d*speed;this.vz=dz/d*speed;
+    if(this.collidedH&&this.onGround){this.vy=7.2}
+    return false}
+  checkStuck(dt,wantMove){if(!wantMove){this.stuckT=0;return false}const moved=Math.hypot(this.x-this.lastX,this.z-this.lastZ);
+    if(moved<0.015)this.stuckT+=dt;else this.stuckT=Math.max(0,this.stuckT-dt*2);return this.stuckT>2.5}
+  // ---------- mining / chopping ----------
+  findBlock(kind){const R=kind==='mine'?18:22,cx=floor(this.x),cz=floor(this.z),cy=floor(this.y);let best=null,bs=1e9;
+    const y0=kind==='mine'?Math.max(2,cy-14):Math.max(1,cy-3),y1=kind==='mine'?Math.min(CH-2,cy+6):Math.min(CH-2,cy+14);
+    for(let x=cx-R;x<=cx+R;x++)for(let z=cz-R;z<=cz+R;z++){if(!world.hasChunk(x,z))continue;for(let y=y0;y<=y1;y++){const id=world.getBlock(x,y,z);let pri;
+      if(kind==='mine'){if(HB_ORE_PRI[id]!==undefined)pri=HB_ORE_PRI[id];else if(HB_STONE.has(id))pri=10;else continue}
+      else{if(!HB_LOGS.has(id))continue;pri=0}
+      if(hbInHouse(x,y,z)||this.skip.has(HB_KEY(x,y,z)))continue;
+      const dx=x+0.5-this.x,dy=y-this.y,dz=z+0.5-this.z,dist=Math.hypot(dx,dy,dz);if(dist>R)continue;
+      const s=pri*40+dist+(kind==='chop'?Math.max(0,y-cy)*0.5:0);if(s<bs){bs=s;best={x,y,z,id}}}}
+    return best}
+  standNear(t){ // a spot next to the block where the bot can stand and reach it
+    let best=null,bd=1e9;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1],[0,0]]){const x=t.x+dx,z=t.z+dz;
+      for(let y=t.y-1;y<=t.y+1;y++){if(dx===0&&dz===0&&y===t.y)continue;if(!hbSolid(x,y-1,z)||!hbPass(x,y,z)||!hbPass(x,y+1,z))continue;const d=Math.hypot(x+0.5-this.x,y-this.y,z+0.5-this.z)+Math.abs(y-t.y)*0.5;if(d<bd){bd=d;best={x:x+0.5,y,z:z+0.5}}}}
+    return best}
+  reachable(t){const d=Math.hypot(t.x+0.5-this.x,t.y+0.5-(this.y+1),t.z+0.5-this.z);return d<3.6}
+  workBlocks(dt,kind){let moving=false;
+    if(this.target){const id=world.getBlock(this.target.x,this.target.y,this.target.z);if(id!==this.target.id){this.target=null;this.stand=null;this.path=null}}
+    if(!this.target){this.scanT-=dt;if(this.scanT>0){this.vx*=0.5;this.vz*=0.5;return false}this.scanT=1.0;
+      this.target=this.findBlock(kind);if(!this.target){this.noTargetT+=1;if(this.noTargetT===3)this.say(kind==='mine'?'No more stone or ore nearby.':'No more trees nearby.');this.vx*=0.5;this.vz*=0.5;return false}
+      this.noTargetT=0;this.stand=this.standNear(this.target);this.path=null;this.stuckT=0}
+    const t=this.target;
+    if(this.reachable(t)){this.vx*=0.5;this.vz*=0.5;this.yaw=Math.atan2(-(t.x+0.5-this.x),-(t.z+0.5-this.z));this.swing=1;this.workT+=dt;
+      if(this.workT>=(kind==='chop'?0.45:0.4)){this.workT=0;this.harvest(t,kind);this.target=null;this.stand=null;this.path=null}
+      return false}
+    // move toward a standing spot next to the block, digging through soft ground if needed
+    let goal=this.stand;
+    if(!goal){goal={x:t.x+0.5,y:t.y,z:t.z+0.5}}
+    const horiz=Math.hypot(goal.x-this.x,goal.z-this.z);
+    if(horiz>0.6){moving=true;this.goTo(goal.x,goal.z,dt,3.6);
+      if(this.collidedH){this.swing=1;this.digT=(this.digT||0)+dt;if(this.digT>0.35){this.digT=0;this.digAhead(kind,goal.x,goal.z)}}}
+    else{ // standing over / under it
+      if(t.y<this.y-0.5){this.swing=1;this.workT+=dt;if(this.workT>0.4){this.workT=0;if(!this.digDown(kind)){this.skip.add(HB_KEY(t.x,t.y,t.z));this.target=null}}} // shaft down toward buried ore
+      else if(!this.reachable(t)){this.skip.add(HB_KEY(t.x,t.y,t.z));this.target=null}}
+    if(this.checkStuck(dt,true)){this.stuckT=0; // blocked: try digging toward the target, otherwise pick a new target
+      let dug=this.digAhead(kind,t.x+0.5,t.z+0.5);if(!dug&&t.y<this.y-0.5)dug=this.digDown(kind);
+      if(!dug){this.skip.add(HB_KEY(t.x,t.y,t.z));this.target=null;this.stand=null}}
+    return moving}
+  digDown(kind){ // mine the ground under the bot's feet (checks every column its body overlaps) so it can shaft down to buried ore
+    const w=this.w/2,y=floor(this.y-0.05);
+    for(let x=floor(this.x-w+0.01);x<=floor(this.x+w-0.01);x++)for(let z=floor(this.z-w+0.01);z<=floor(this.z+w-0.01);z++){const id=world.getBlock(x,y,z);
+      if(id&&HB_DIG.has(id)&&id!==7&&!hbInHouse(x,y,z)){this.harvest({x,y,z,id},kind,true);return true}}
+    return false}
+  digAhead(kind,tx,tz){const fx=tx-this.x,fz=tz-this.z,fl=Math.hypot(fx,fz)||1;const bx=floor(this.x+fx/fl*0.8),bz=floor(this.z+fz/fl*0.8);
+    for(const yy of [floor(this.y+1),floor(this.y)]){const id=world.getBlock(bx,yy,bz);if(id&&HB_DIG.has(id)&&!hbInHouse(bx,yy,bz)){this.harvest({x:bx,y:yy,z:bz,id},kind,true);return true}}return false}
+  harvest(t,kind,dig){const id=world.getBlock(t.x,t.y,t.z);if(!id)return;const def=BLOCKS[id];if(!def||id===7)return;
+    let drops;try{drops=def.drop?def.drop(Math.random,kind==='chop'?'axe':'pickaxe',world.getMeta(t.x,t.y,t.z)).filter(d=>d[0]&&d[1]>0):[[id,1]]}catch(e){drops=[[id,1]]}
+    if(kind==='mine'&&HB_STONE.has(id)&&id!==4)drops=[[4,1]];
+    spawnParticles('block',t.x+0.5,t.y+0.5,t.z+0.5,6,id);playSoundAt('break_'+(def.sound||'stone'),t.x,t.y,t.z,0.5);
+    world.setBlock(t.x,t.y,t.z,0,0);
+    for(const d of drops){if(!ITEMS[d[0]])continue;hbGive(d[0],d[1]);this.got[d[0]]=(this.got[d[0]]||0)+d[1]}
+    if(kind==='chop'&&!dig){ // take the rest of the trunk above too, so tall trees come down
+      for(let y=t.y+1;y<t.y+12;y++){const up=world.getBlock(t.x,y,t.z);if(!HB_LOGS.has(up))break;spawnParticles('block',t.x+0.5,y+0.5,t.z+0.5,4,up);world.setBlock(t.x,y,t.z,0,0);hbGive(up,1);this.got[up]=(this.got[up]||0)+1}}}
+  // ---------- guard / follow ----------
+  fightNear(dt,range){let best=null,bd=range;for(const e of entities){if(!hbHostile(e))continue;const d=Math.hypot(e.x-this.x,e.y-this.y,e.z-this.z);if(d<bd){bd=d;best=e}}
+    if(!best)return false;this.foe=best;return true}
+  workGuard(dt,fight){const p=player;let moving=false;
+    if(fight){let best=null,bd=14;for(const e of entities){if(!hbHostile(e))continue;const d=Math.hypot(e.x-p.x,e.z-p.z);if(d<bd&&Math.abs(e.y-p.y)<8){bd=d;best=e}}
+      if(best){const d=Math.hypot(best.x-this.x,best.z-this.z);this.yaw=Math.atan2(-(best.x-this.x),-(best.z-this.z));
+        if(d>1.7){moving=true;this.goTo(best.x,best.z,dt,4.6)}else{this.vx*=0.4;this.vz*=0.4}
+        if(d<2.4&&Math.abs(best.y-this.y)<2.5&&this.atkCd<=0){this.atkCd=0.8;this.swing=1;damageEntity(best,4,{type:'mob',x:this.x,y:this.y,z:this.z,kb:5});spawnParticles('crit',best.x,best.y+best.h*0.6,best.z,4)}
+        if(this.checkStuck(dt,moving)&&this.stuckT>5){this.stuckT=0;this.x=best.x+1;this.z=best.z;this.y=best.y+0.1}
+        return moving}}
+    const d=Math.hypot(p.x-this.x,p.z-this.z);
+    if(d>40||Math.abs(p.y-this.y)>30){this.x=p.x+1.2;this.z=p.z+1.2;this.y=p.y+0.1;this.vx=this.vy=this.vz=0;return false}
+    if(d>2.6){moving=true;this.goTo(p.x,p.z,dt,d>7?5.4:3.8)}else{this.vx*=0.5;this.vz*=0.5;this.yaw=Math.atan2(-(p.x-this.x),-(p.z-this.z))}
+    if(this.checkStuck(dt,moving)&&this.stuckT>4){this.stuckT=0;this.x=p.x+1;this.z=p.z+1;this.y=p.y+0.1}
+    return moving}
+  // ---------- build a house ----------
+  workHouse(dt){const p=player;
+    if(!this.house){const h=hbPlanHouse(this);if(!h){this.say('Could not find a spot for a house here.');this.setTask('idle');return false}this.house=h;HB.houses.push(h);this.say('Building a 4-floor house (2 floors, basement and bunker) at '+h.x0+', '+h.gy+', '+h.z0+'!');
+      // stand just outside the front door
+      this.bx=h.x0+Math.floor(h.W/2)+2.5;this.bz=h.z0+h.D+2.5}
+    const h=this.house;
+    if(h.done>=h.steps.length&&!h.finished)hbFinishHouse(h);
+    if(h.done>=h.steps.length){if(!h.finished){h.finished=true;this.say('House finished! 2 floors, a basement and an underground bunker with an armory.');playSound('levelup',0.8,1.1);spawnParticles('happy',h.x0+h.W/2,h.gy+2,h.z0+h.D+1,20)}this.setTask('idle');return false}
+    // walk to the build spot first
+    const d=Math.hypot(this.bx-this.x,this.bz-this.z);
+    if(d>2.2&&!h.started){this.goTo(this.bx,this.bz,dt,4.2);if(this.checkStuck(dt,true)&&this.stuckT>4||d>30){this.x=this.bx;this.z=this.bz;this.y=h.gy+1.1;this.stuckT=0}return true}
+    h.started=true;this.vx*=0.5;this.vz*=0.5;
+    // face the house and walk slowly along the front while building
+    this.swing=1;this.buildT=(this.buildT||0)+dt;
+    const look=Math.atan2(-(h.x0+h.W/2-this.x),-(h.z0+h.D/2-this.z));this.yaw=look;
+    if(this.buildT<0.07)return false;this.buildT=0;
+    let placed=0,tries=0;
+    while(placed<h.batch&&h.done<h.steps.length&&tries<40){const s=h.steps[h.done];tries++;
+      const x=h.x0+s[0],y=h.gy+s[1],z=h.z0+s[2];
+      if(!world.hasChunk(x,z))return false;
+      if(s[3]!==0&&hbPlayerInBlock(x,y,z)){break} // never build a block into the player
+      world.setBlock(x,y,z,s[3],s[4]||0);
+      if(s[5])hbFillChest(x,y,z,s[5]);
+      h.done++;placed++}
+    if(placed){h.snd=(h.snd||0)+1;if(h.snd%3===0)playSoundAt('place_wood',this.x,this.y,this.z,0.35,1.1)}
+    // stroll along the front so it looks like the bot is working around the house
+    h.stroll=(h.stroll||0)+0.07;const sx=h.x0+h.W/2+Math.sin(h.stroll*0.5)*(h.W/2+1.5);if(Math.abs(sx-this.x)>0.5&&Math.abs(this.z-(h.z0+h.D+2.5))<4)this.goTo(sx,h.z0+h.D+2.5,0.07,1.6);
+    return false}
+  render(EB,EBI,dt){hbDrawBot(this,EB)}
+}
+function hbPlayerInBlock(x,y,z){const p=player;return p.x+0.3>x&&p.x-0.3<x+1&&p.z+0.3>z&&p.z-0.3<z+1&&p.y+1.8>y&&p.y<y+1}
+
+// ---- voxel robot model ----
+function hbDrawBot(b,EB){const li=lightAt(b.x,b.y+1,b.z);const sw=Math.sin(b.walkT)*0.7*b.walkAmp;
+  const base=makeTF(b.x,b.y,b.z,b.yaw,0,0,0,0,0,1);
+  const metal=[0.62,0.68,0.78],dark=[0.28,0.31,0.38],accent=b.task==='mine'?[0.95,0.7,0.2]:b.task==='chop'?[0.45,0.8,0.35]:b.task==='house'?[0.95,0.55,0.2]:b.task==='guard'?[0.9,0.3,0.3]:[0.35,0.75,0.95];
+  const T=TEX.iron_block,bob=Math.abs(Math.sin(b.walkT))*0.04*b.walkAmp;
+  // legs (swing opposite)
+  const leg=(sx,ph)=>{const tf=makeTF(b.x,b.y+0.62+bob,b.z,b.yaw,ph,0,sx,0,0,1);EB.box(tf,-0.11,-0.62,-0.11,0.11,-0.08,0.11,T,dark,li,false);EB.box(tf,-0.13,-0.66,-0.17,0.13,-0.56,0.12,T,metal,li,false)};
+  leg(-0.15,sw);leg(0.15,-sw);
+  const body=makeTF(b.x,b.y+bob,b.z,b.yaw,0,0,0,0,0,1);
+  EB.box(body,-0.3,0.62,-0.2,0.3,1.22,0.2,T,metal,li,false); // torso
+  EB.box(body,-0.31,0.84,-0.21,-0.3+0.62,0.92,0.21,T,accent,li,false); // belt stripe in task colour
+  EB.box(body,-0.12,0.98,-0.215,0.12,1.12,-0.2,TEX.white,[0.2,0.9,1],li,true); // chest light
+  // head + visor + antenna
+  EB.box(body,-0.25,1.26,-0.22,0.25,1.7,0.22,T,metal,li,false);
+  EB.box(body,-0.2,1.42,-0.235,0.2,1.58,-0.215,TEX.white,[0.1,0.15,0.2],li,true);
+  const blink=(Math.sin(b.age*2.2)>-0.95)?1:0.2;
+  EB.box(body,-0.15,1.46,-0.245,-0.05,1.54,-0.23,TEX.white,[0.2*blink,1*blink,0.9*blink],li,true);
+  EB.box(body,0.05,1.46,-0.245,0.15,1.54,-0.23,TEX.white,[0.2*blink,1*blink,0.9*blink],li,true);
+  EB.box(body,-0.02,1.7,-0.02,0.02,1.92,0.02,T,dark,li,false);EB.box(body,-0.05,1.92,-0.05,0.05,2.0,0.05,TEX.white,[1,0.3,0.25],li,true);
+  // arms: swing when walking, big swing when working
+  const work=b.swing>0?(Math.sin(b.age*22)*0.6-0.9):0;
+  const arm=(sx,ph,tool)=>{const tf=makeTF(b.x,b.y+1.16+bob,b.z,b.yaw,tool?work:ph,0,sx,0,0,1);
+    EB.box(tf,-0.08,-0.5,-0.08,0.08,-0.04,0.08,T,dark,li,false);EB.box(tf,-0.09,-0.6,-0.09,0.09,-0.48,0.09,T,metal,li,false);
+    if(tool){if(b.task==='chop'){EB.box(tf,-0.025,-0.95,-0.025,0.025,-0.55,0.025,TEX.oak_planks||T,[0.55,0.38,0.2],li,false);EB.box(tf,-0.03,-1.0,-0.2,0.03,-0.86,-0.02,T,[0.8,0.82,0.86],li,false)}
+      else if(b.task==='house'){EB.box(tf,-0.03,-0.9,-0.03,0.03,-0.55,0.03,TEX.oak_planks||T,[0.55,0.38,0.2],li,false);EB.box(tf,-0.1,-0.96,-0.06,0.1,-0.86,0.06,T,metal,li,false)}
+      else{EB.box(tf,-0.025,-0.95,-0.025,0.025,-0.55,0.025,TEX.oak_planks||T,[0.55,0.38,0.2],li,false);EB.box(tf,-0.035,-0.98,-0.2,0.035,-0.9,0.2,T,[0.75,0.78,0.84],li,false)}}};
+  arm(-0.39,-sw,false);arm(0.39,sw,true)}
+
+// ---- nametags ----
+function hbRenderTags(){let box=document.getElementById('hbTags');
+  if(!box){box=document.createElement('div');box.id='hbTags';box.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5';const o=document.getElementById('overlay');(o||document.body).appendChild(box)}
+  const m=R.vp,live=new Set();
+  if(m&&game.state==='playing'&&world&&!game.gui){const W=R.canvas.clientWidth,H=R.canvas.clientHeight;
+    for(const b of HB.bots){if(b.dead)continue;live.add(b.id);let el=box.querySelector('[data-hb="'+b.id+'"]');
+      if(!el){el=document.createElement('div');el.dataset.hb=b.id;el.className='nametag';el.style.background='rgba(10,40,70,.6)';el.style.border='1px solid #6cf';box.appendChild(el)}
+      const x=b.x,y=b.y+2.35,z=b.z;const cw=m[3]*x+m[7]*y+m[11]*z+m[15];const d=Math.hypot(x-player.x,z-player.z);
+      if(cw<=0.1||d>48){el.style.display='none';continue}
+      const cx=(m[0]*x+m[4]*y+m[8]*z+m[12])/cw,cy=(m[1]*x+m[5]*y+m[9]*z+m[13])/cw;if(abs(cx)>1.1||abs(cy)>1.1){el.style.display='none';continue}
+      el.style.display='block';el.textContent=b.label();el.style.left=((cx+1)/2*W)+'px';el.style.top=((1-cy)/2*H)+'px';el.style.fontSize=Math.max(9,15-d/4)+'px'}}
+  for(const el of Array.from(box.children))if(!live.has(+el.dataset.hb))el.remove()}
+
+// finishing pass: sand/gravel can fall in while the pit is open, and ladders/doors are re-hung once every wall is in place
+function hbFinishHouse(h){const X=h.x0,Z=h.z0,Y=h.gy;
+  for(let x=1;x<h.W-1;x++)for(let z=1;z<h.D-1;z++)for(let y=-7;y<=12;y++){const id=world.getBlock(X+x,Y+y,Z+z);if(id===10||id===11)world.setBlock(X+x,Y+y,Z+z,0,0)}
+  for(let y=-7;y<=6;y++)world.setBlock(X+1,Y+y,Z+1,38,3);
+  world.setBlock(X+4,Y+1,Z+h.D-1,54,2,HB_SILENT);world.setBlock(X+4,Y+2,Z+h.D-1,54,2|8,HB_SILENT); // silent: a door half checks for its other half, so neither may trigger support checks alone
+  for(const [x,y,z,l] of [[3,-7,7,HB_ARMORY_A],[5,-7,7,HB_ARMORY_B],[7,-7,2,HB_ARMORY_B],[7,-3,5,HB_STORE]]){if(world.getBlock(X+x,Y+y,Z+z)!==39)world.setBlock(X+x,Y+y,Z+z,39,z===7?2:1);hbFillChest(X+x,Y+y,Z+z,l)}}
+// ---- house blueprint: 4 floors (bunker, basement, ground floor, top floor + pitched roof) ----
+function hbChestItems(list){const items=new Array(27).fill(null);let i=0;for(const [id,n] of list){if(ITEMS[id]&&i<27)items[i++]={id,count:n}}return items}
+function hbFillChest(x,y,z,list){const be=world.getBlockEntity(x,y,z,()=>({items:new Array(27).fill(null)}));if(be)be.items=hbChestItems(list)}
+const HB_ARMORY_A=[[461,1],[462,1],[466,1],[460,1],[478,1],[517,1],[521,1],[483,1],[451,1],[522,1],[526,1],[479,1],[463,64],[464,32],[452,8],[527,6],[541,32],[358,1],[359,1],[360,1],[361,1],[513,1],[277,16],[308,2],[284,32],[301,1]];
+const HB_ARMORY_B=[[518,1],[519,1],[520,1],[523,1],[524,1],[525,1],[482,1],[539,1],[540,1],[462,1],[463,64],[464,32],[527,4],[362,1],[363,1],[364,1],[365,1],[538,1],[272,16],[308,1],[322,1],[327,1],[332,1],[28,4],[32,32]];
+const HB_STORE=[[15,16],[4,32],[17,8],[32,16],[260,6],[257,8],[272,6],[5,32]];
+function hbBlueprint(){const S=[];const W=9,D=9;const put=(x,y,z,id,m,loot)=>S.push([x,y,z,id,m||0,loot||null]);
+  const perim=(x,z)=>x===0||x===W-1||z===0||z===D-1;
+  const ladder=(x,z)=>x===1&&z===1;
+  const clear=(x0,x1,y0,y1,z0,z1)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)put(x,y,z,0)};
+  // 1) site prep: clear the space above ground and dig out the basement + bunker
+  clear(-1,W,0,13,-1,D);
+  for(let y=-8;y<=-1;y++)for(let x=0;x<W;x++)for(let z=0;z<D;z++)put(x,y,z,0);
+  // 2) bunker (floor -2): floor at -8, room -7..-5
+  for(let x=0;x<W;x++)for(let z=0;z<D;z++)put(x,-8,z,(x===0||z===0||x===W-1||z===D-1)?31:117);
+  for(let y=-7;y<=-5;y++)for(let x=0;x<W;x++)for(let z=0;z<D;z++)if(perim(x,z)){const corner=(x===0||x===W-1)&&(z===0||z===D-1);put(x,y,z,corner?25:y===-7?31:52)}
+  // 3) basement (floor -1): floor at -4 (also bunker ceiling), room -3..-1
+  for(let x=0;x<W;x++)for(let z=0;z<D;z++)if(!ladder(x,z))put(x,-4,z,52);
+  for(let y=-3;y<=-1;y++)for(let x=0;x<W;x++)for(let z=0;z<D;z++)if(perim(x,z))put(x,y,z,52);
+  // 4) ground floor: floor at 0, room 1..3
+  for(let x=0;x<W;x++)for(let z=0;z<D;z++)if(!ladder(x,z))put(x,0,z,perim(x,z)?4:5);
+  for(let y=1;y<=3;y++)for(let x=0;x<W;x++)for(let z=0;z<D;z++)if(perim(x,z)){const corner=(x===0||x===W-1)&&(z===0||z===D-1);put(x,y,z,corner?15:5)}
+  // 5) top floor: floor at 4, room 5..7
+  for(let x=0;x<W;x++)for(let z=0;z<D;z++)if(!ladder(x,z))put(x,4,z,5);
+  for(let y=5;y<=7;y++)for(let x=0;x<W;x++)for(let z=0;z<D;z++)if(perim(x,z)){const corner=(x===0||x===W-1)&&(z===0||z===D-1);put(x,y,z,corner?15:5)}
+  // windows
+  for(const y of [2,6]){for(const x of [2,6]){put(x,y,0,17);put(x,y,D-1,17)}for(const z of [3,5]){put(0,y,z,17);put(W-1,y,z,17)}}
+  // front doorway + oak door on the south wall
+  put(4,1,D-1,54,2);put(4,2,D-1,54,2|8);
+  // 6) pitched roof, ridge along X at z=4 (stair meta: tall half faces the ridge)
+  for(let k=0;k<=5;k++){const yy=13-k;for(let x=-1;x<=W;x++){if(k===0){put(x,yy,4,5);continue}
+      put(x,yy,4-k,58,0);put(x,yy,4+k,58,2)}
+    for(const dz of [4-(k-1),4+(k-1)]){if(k===0)break;const kk=Math.abs(dz-4),ry=13-kk;for(let gy=8;gy<ry;gy++){put(0,gy,dz,5);put(W-1,gy,dz,5)}}}
+  // 7) ladders: bunker -> basement -> ground -> top floor, on the west wall
+  for(let y=-7;y<=6;y++)put(1,y,1,38,3); // meta 3: the ladder hangs on the west wall (x=0)
+  // 8) lights + furniture
+  put(6,-7,1,158);put(2,-7,7,158);put(7,-6,4,158);
+  put(3,-7,7,39,2,HB_ARMORY_A);put(5,-7,7,39,2,HB_ARMORY_B);put(7,-7,2,39,1,HB_ARMORY_B);
+  put(4,-3,1,158);put(7,-2,7,32);
+  put(6,-3,1,34);put(7,-3,3,37,0);put(7,-3,5,39,1,HB_STORE);
+  put(2,3,7,32);put(6,3,1,32);put(7,2,4,32);
+  put(2,7,7,32);put(6,7,1,32);put(6,5,6,62,0);
+  return {steps:S,W,D}}
+function hbPlanHouse(bot){const p=player;const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);const B=hbBlueprint();const W=B.W,D=B.D;
+  const cands=[];for(let dist=9;dist<=18;dist+=3)for(const a of [0,0.5,-0.5,1,-1,1.6,-1.6,2.2,-2.2,3.14]){const ang=Math.atan2(fx,fz)+a;cands.push([p.x+Math.sin(ang)*dist,p.z+Math.cos(ang)*dist])}
+  let best=null,bs=1e9;
+  for(const [cx,cz] of cands){const x0=floor(cx)-4,z0=floor(cz)-4;let ok=true,hs=[],water=false;
+    for(let x=x0-1;x<=x0+W&&ok;x++)for(let z=z0-1;z<=z0+D;z++){if(!world.hasChunk(x,z)){ok=false;break}const g=findGround(x+0.5,z+0.5);hs.push(g);for(let y=g-1;y<g+1;y++){const id=world.getBlock(x,y,z);if(id===8||id===9)water=true}}
+    if(!ok||water)continue;hs.sort((a,b)=>a-b);const gy=hs[Math.floor(hs.length/2)]-1;if(gy-9<2)continue;
+    // keep away from the player and other houses
+    if(p.x>x0-2&&p.x<x0+W+2&&p.z>z0-2&&p.z<z0+D+3)continue;
+    let clash=false;for(const h of HB.houses)if(Math.abs(h.x0-x0)<W+3&&Math.abs(h.z0-z0)<D+3)clash=true;if(clash)continue;
+    let rough=0;for(const g of hs)rough+=Math.abs(g-1-gy);if(rough<bs){bs=rough;best={x0,z0,gy}}}
+  if(!best){ // fallback: a spot in front of the player
+    const x0=floor(p.x+fx*12)-4,z0=floor(p.z+fz*12)-4;if(!world.hasChunk(x0,z0))return null;best={x0,z0,gy:findGround(x0+4.5,z0+4.5)-1}}
+  // flatten the pad around the house: fill gaps below, clear bumps above (ground level = gy)
+  const {x0,z0,gy}=best;const S=[];
+  for(let x=-2;x<=W+1;x++)for(let z=-2;z<=D+1;z++){if(x>=-1&&x<=W&&z>=-1&&z<=D)continue;const wx=x0+x,wz=z0+z;if(!world.hasChunk(wx,wz))continue;
+    for(let y=gy-1;y>=gy-4;y--){if(!hbSolid(wx,y,wz))S.push([x,y,z,3,0,null]);else break}
+    const id=world.getBlock(wx,gy,wz);if(id===0||BLOCKS[id]&&!BLOCKS[id].solid)S.push([x,gy,z,2,0,null]);
+    for(let y=gy+1;y<=gy+4;y++){const t=world.getBlock(wx,y,wz);if(t&&BLOCKS[t]&&(BLOCKS[t].plant||BLOCKS[t].leaves||t===15||t===44||t===46||t===40))S.push([x,y,z,0,0,null])}}
+  // level the ground under the house footprint top: columns above gy inside the pad get cleared by the blueprint's clear step
+  for(let x=0;x<W;x++)for(let z=0;z<D;z++){for(let y=gy-9;y>=gy-11;y--){if(!hbSolid(x0+x,y,z0+z))S.push([x,y,z,3,0,null]);else break}}
+  const steps=S.concat(B.steps);
+  return {x0,z0,gy,W,D,steps,done:0,batch:Math.max(4,Math.ceil(steps.length/(4.5/0.07)))}}
+
+// ---- managing bots ----
+function hbList(){HB.bots=HB.bots.filter(b=>!b.dead&&entities.includes(b));return HB.bots}
+function hbSpawn(name,say){say=say||showMessage;if(!world||game.state!=='playing')return null;const list=hbList();
+  if(list.length>=HB_MAX){say('You already have '+HB_MAX+' Helper Bots (the max). Dismiss one first.');return null}
+  const p=player,fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);const off=(list.length%3-1)*1.3;let x=p.x+fx*2.4-fz*off,z=p.z+fz*2.4+fx*off;if(!world.hasChunk(floor(x),floor(z))){x=p.x+1;z=p.z}
+  let y=hbStandY(floor(x),floor(z),p.y);if(y===null)y=p.y;
+  HB.n++;const nm=(name&&String(name).replace(/[^\w\-]/g,'').slice(0,14))||('Bot-'+HB.n);
+  const b=new HelperBot(x,y+0.05,z,nm);b.yaw=p.yaw+PI;entities.push(b);HB.bots.push(b);spawnParticles('happy',x,y+1,z,10);playSound('pop',0.8,1.3);
+  say(nm+' is ready! Right-click it, use the Bot Remote, or type /bot to give it jobs.');hbHud();return b}
+function hbNearest(){let best=null,bd=1e9;for(const b of hbList()){const d=Math.hypot(b.x-player.x,b.z-player.z);if(d<bd){bd=d;best=b}}return best}
+function hbFind(name){if(!name)return null;const n=String(name).toLowerCase();return hbList().find(b=>b.name.toLowerCase()===n)||null}
+function hbDismiss(b){if(!b)return;b.dead=true;if(b.house&&!b.house.finished&&b.task==='house'){}spawnParticles('smoke',b.x,b.y+1,b.z,8);HB.bots=HB.bots.filter(x=>x!==b)}
+function hbOrder(task,which,say){say=say||showMessage;const list=hbList();if(!list.length){say('No Helper Bots yet. Type /bot spawn or use the Bot Remote.');return}
+  let targets;if(which==='all')targets=list;else if(which&&hbFind(which))targets=[hbFind(which)];else targets=[hbNearest()];
+  for(const b of targets){if(task==='dismiss'){hbDismiss(b);continue}b.setTask(task)}
+  const names=targets.map(b=>b.name).join(', ');
+  say(task==='dismiss'?names+' dismissed.':names+': '+({mine:'Mining stone and ores for you!',chop:'Chopping wood for you!',house:'Going to build a house!',guard:'Following and guarding you!',follow:'Following you!',stay:'Staying here.'}[task]||task));
+  if(game.gui&&game.gui.type==='helperbots')hbOpen(hbOpen.sel)}
+function hbCmd(args,say){const a=(args[0]||'').toLowerCase();
+  if(!a){hbOpen();return}
+  if(a==='spawn'||a==='summon'){hbSpawn(args[1],say);return}
+  const map={mine:'mine',mining:'mine',chop:'chop',wood:'chop',house:'house',build:'house',guard:'guard',follow:'follow',stay:'stay',stop:'stay',dismiss:'dismiss',remove:'dismiss'};
+  if(a==='dismissall'||(a==='dismiss'&&(args[1]||'').toLowerCase()==='all')){hbOrder('dismiss','all',say);return}
+  if(a==='list'){const l=hbList();say(l.length?l.map(b=>b.label()).join(', '):'No Helper Bots yet.');return}
+  if(map[a]){hbOrder(map[a],(args[1]||'').toLowerCase()||null,say);return}
+  if(hbFind(a)){hbOpen(hbFind(a));return}
+  say('/bot  |  /bot spawn [name]  |  /bot mine|chop|house|guard|follow|stay|dismiss [all|name]')}
+
+// ---- Helper Bots Control GUI ----
+function hbOpen(sel){if(!world||game.state!=='playing'||player.dead)return false;if(game.gui&&game.gui.type!=='helperbots')closeGui();if(game.paused)return false;
+  hbOpen.sel=sel&&!sel.dead?sel:null;
+  let g=document.getElementById('hbGui');if(!g){g=document.createElement('div');g.id='hbGui';g.className='gui';document.body.appendChild(g)}
+  const list=hbList();const one=hbOpen.sel;
+  g.innerHTML='<div class="panel" style="display:flex;flex-direction:column;text-align:center;min-width:340px;width:min(96vw,620px);max-height:96vh;overflow:auto;box-sizing:border-box;background:linear-gradient(#1f3b52,#12222f);color:#eef;border:4px solid #5fd0ff">'
+   +'<h3 style="color:#8fe3ff;letter-spacing:2px;margin:4px 0">🤖 Helper Bots Control</h3>'
+   +'<div style="font-size:12px;color:#cde;margin-bottom:6px">'+(one?'Commanding <b style="color:#ff8">'+one.name+'</b>':'Bots: <b>'+list.length+'</b> / '+HB_MAX+'  ·  buttons without a bot picked command the nearest bot')+' &nbsp; <span id="hbSpawnName"></span></div>'
+   +'<div id="hbTop" style="display:flex;gap:6px;justify-content:center;margin-bottom:6px"></div>'
+   +'<div id="hbList" style="text-align:left"></div>'
+   +'<div class="btnrow" style="margin-top:8px"><button class="btn" id="hbClose">Close</button></div></div>';
+  const mk=(parent,label,fn,css,data)=>{const b=document.createElement('button');b.className='btn half';b.textContent=label;b.style.cssText='padding:6px 8px;font-weight:bold;'+(css||'');if(data)for(const k in data)b.dataset[k]=data[k];b.onclick=fn;parent.appendChild(b);return b};
+  const top=g.querySelector('#hbTop');
+  mk(top,'➕ Spawn Bot',()=>{hbSpawn();hbOpen(null)},'background:#2e8b57;color:#fff',{hb:'spawn'});
+  if(one)mk(top,'All Bots',()=>hbOpen(null),'',{hb:'all'});
+  const L=g.querySelector('#hbList');
+  const jobs=[['mine','⛏️ Mine'],['chop','🪓 Chop Wood'],['house','🏠 Build House'],['guard','🛡️ Guard'],['follow','🐾 Follow'],['stay','✋ Stay'],['dismiss','✖ Dismiss']];
+  const row=(b)=>{const r=document.createElement('div');r.style.cssText='padding:6px 8px;margin:4px 0;border-radius:6px;background:'+(b&&b===one?'rgba(120,220,255,.25)':'rgba(255,255,255,.07)');if(b)r.dataset.bot=b.name;
+    const t=document.createElement('div');t.style.cssText='font-weight:bold;color:#fff;margin-bottom:4px';t.textContent=b?b.label()+'   ('+Math.round(Math.hypot(b.x-player.x,b.z-player.z))+' blocks away)':'All / nearest bot';r.appendChild(t);
+    const br=document.createElement('div');br.style.cssText='display:flex;flex-wrap:wrap;gap:4px';
+    for(const [k,lab] of jobs)mk(br,lab,()=>{hbOrder(k,b?b.name:(one?one.name:'nearest'),showMessage);hbOpen(k==='dismiss'?null:one)},k==='dismiss'?'background:#8b2e2e;color:#fff':k==='house'?'background:#b5701a;color:#fff':'',{job:k});
+    r.appendChild(br);L.appendChild(r)};
+  if(one)row(one);else{if(list.length>1)row(null);for(const b of list)row(b);if(!list.length){const e=document.createElement('div');e.style.cssText='padding:10px;color:#cde';e.textContent='No Helper Bots yet. Press "Spawn Bot"! (Craft a Bot Remote: iron ingot + redstone, or iron ingot + planks.)';L.appendChild(e)}}
+  g.querySelector('#hbClose').onclick=()=>closeGui();
+  openGui('helperbots');playSound('click');return true}
+
+// ---- HUD button + shortcut ----
+function hbHud(){if(HB.btn)return;HB.btn=true;const b=document.createElement('button');b.id='hbHudBtn';b.textContent='🤖 Bots';b.title='Helper Bots (B)';
+  b.style.cssText='position:fixed;left:8px;top:64px;z-index:20;padding:4px 8px;font:bold 13px inherit;background:rgba(20,50,80,.75);color:#bff;border:2px solid #5fd0ff;border-radius:6px;cursor:pointer;display:none';
+  b.onclick=(e)=>{e.stopPropagation();if(game.gui&&game.gui.type==='helperbots')closeGui();else hbOpen()};document.body.appendChild(b);
+  document.addEventListener('keydown',ev=>{if(ev.code!=='KeyB'||ev.ctrlKey||ev.metaKey||game.state!=='playing'||game.paused||game.cmdOpen)return;if(ev.target&&(ev.target.tagName==='INPUT'||ev.target.tagName==='TEXTAREA'))return;
+    if(game.gui&&game.gui.type!=='helperbots')return;ev.preventDefault();if(game.gui)closeGui();else hbOpen()});
+  setInterval(()=>{const show=game.state==='playing'&&!game.gui&&!game.paused;b.style.display=show?'block':'none';
+    for(let i=HB.bots.length-1;i>=0;i--)if(HB.bots[i].dead)HB.bots.splice(i,1)},400)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hbHud);else setTimeout(hbHud,0);
 
 boot();
 </script>
