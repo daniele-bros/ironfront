@@ -2471,7 +2471,7 @@ class World{
   generateChunk(cx,cz){
     let c=this.getChunk(cx,cz);if(!c){c=new Chunk(cx,cz);this.chunks.set(chunkKey(cx,cz),c)}
     if(c.generated)return c;
-    if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.lava)return this.generateLavaChunk(c);if(this.modDim)return TT_ERAS[this.modDim]?this.generateEraChunk(c):this.generateModDimChunk(c);if(this.oneBlock)return this.generateOneBlockChunk(c);if(this.killExpand)return this.generateKillExpandChunk(c); /* killExpandModV1 */if(this._wt===undefined)wtInit(this);
+    if(this.nether)return this.generateNetherChunk(c);if(this.end)return this.generateEndChunk(c);if(this.lava)return this.generateLavaChunk(c);if(this.modDim)return TT_ERAS[this.modDim]?this.generateEraChunk(c):this.generateModDimChunk(c);if(this.oneBlock)return this.generateOneBlockChunk(c); /* killExpandRealWorldV1: killExpand runs the full real Overworld generator below */if(this._wt===undefined)wtInit(this);
     const bl=c.blocks,mt=c.meta;const wx=cx*16,wz=cz*16;const rng=mulberry32(hashInt(cx,cz,0,this.seed));
     const g2=this.gen>=2,GHO=g2?GEN2_H:GH;const pre=[];let hmax=0;
     if(g2)for(let x=0;x<16;x++)for(let z=0;z<16;z++){const inf=this.columnInfo(wx+x,wz+z);pre[x*16+z]=inf;if(inf.height>hmax)hmax=inf.height}
@@ -2526,16 +2526,19 @@ class World{
     if(infos[0].biome===BI.mountains)for(let t=0;t<5;t++){const x=floor(rng()*16),z=floor(rng()*16),y=4+floor(rng()*28);const i=cidx(x,y,z);if(stoneLike(bl[i]))bl[i]=71}
     c.generated=true;
     // decorations
+    const _keEntN=this.killExpand?entities.length:-1; /* killExpandRealWorldV1 */
     if(this.war2)this.war2Surface(c,infos,rng);
     this.decorate(c,infos,rng);
     if(this.war2)this.war2Post(c,infos,rng);else this.placeStructures(c,infos,rng);
     hzDecorate(this,c,infos);if(this._wt)wtApplyChunk(this,c);
     // pending writes from neighbours' trees etc.
     const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0&&!BLOCKS[bl[i]].leaves)continue;bl[i]=id;mt[i]=meta}}
+    this.applyPendingLoot(c);
+    if(this.killExpand&&typeof this.keMaskChunk==='function')this.keMaskChunk(c,_keEntN); /* killExpandRealWorldV1 */
     // saved modifications
     if(this.savedMods){const sm=this.savedMods[cx+','+cz];if(sm){for(const [i,v] of sm){bl[i]=v&255;mt[i]=v>>8;c.mods.set(i,v)}}
       const sb=this.savedBents&&this.savedBents[cx+','+cz];if(sb)for(const [i,be] of sb)c.bents.set(+i,be)}
-    this.applyPendingLoot(c);this.registerSpawners(c);
+    this.registerSpawners(c);
     this.lightChunk(c);this.relightDirty();
     return c;
   }
@@ -2567,7 +2570,9 @@ class World{
   setGen(x,y,z,id,meta=0,onlyAir=true){ // write during generation (may target ungenerated chunk)
     if(y<0||y>=CH)return;if(this.keepClear&&(onlyAir||BLOCKS[id].log||BLOCKS[id].leaves)&&this.keepClear.some(b=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&y>b[4]))return;const cx=x>>4,cz=z>>4;const c=this.getChunk(cx,cz);
     if(this.liveBatch){this.batchSet(c,x,y,z,id,meta,onlyAir);return}
-    if(c&&c.generated){const i=cidx(x&15,y,z&15);if(onlyAir&&c.blocks[i]!==0&&!BLOCKS[c.blocks[i]].leaves)return;
+    if(c&&c.generated){const i=cidx(x&15,y,z&15);
+      if(this.killExpand&&c._keReal&&!this.liveBuild){const rb=c._keReal.blocks[i];if(!(onlyAir&&rb!==0&&!BLOCKS[rb].leaves)){c._keReal.blocks[i]=id;c._keReal.meta[i]=meta;if(id&&y>(c._keReal.topY||0))c._keReal.topY=y}if(!game.ke||!game.ke.active||!keInBounds(x,z,keBounds(game.ke)))return;} /* killExpandRealWorldV1 */
+      if(onlyAir&&c.blocks[i]!==0&&!BLOCKS[c.blocks[i]].leaves)return;
       if(this.liveBuild){this.setBlock(x,y,z,id,meta,{silent:true,noDrop:true});return}
       c.blocks[i]=id;c.meta[i]=meta;if(c.lit){c.relight=true;this.markDirtyAround(x,y,z)}return}
     const k=chunkKey(cx,cz);let p=this.pending.get(k);if(!p){p=[];this.pending.set(k,p)}p.push([x&15,y,z&15,id,meta,onlyAir]);
@@ -2586,7 +2591,7 @@ class World{
     this.relightDirty(); // also registers the new spawners
     if(LB.net&&LB.net.length&&MP.active){const a=LB.net;for(let i=0;i<a.length;i+=15000)mpSend({t:'bs',dim:this.dimKey,a:a.slice(i,i+15000)})}
     return LB.n}
-  getGen(x,y,z){if(y<0||y>=CH)return 0;const c=this.getChunk(x>>4,z>>4);if(!c||!c.generated)return 0;return c.blocks[cidx(x&15,y,z&15)]}
+  getGen(x,y,z){if(y<0||y>=CH)return 0;const c=this.getChunk(x>>4,z>>4);if(!c||!c.generated)return 0;return (c._keReal?c._keReal.blocks:c.blocks)[cidx(x&15,y,z&15)]} /* killExpandRealWorldV1 */
   decorate(c,infos,rng){
     const wx=c.cx*16,wz=c.cz*16;
     for(let x=0;x<16;x++)for(let z=0;z<16;z++){
@@ -6937,7 +6942,7 @@ function rollLoot(table,rng,n){if(typeof table==='string')return lootRoll(table,
   return items}
 Object.assign(World.prototype,{
   setChest(x,y,z,facing,table,rng,n){this.setGen(x,y,z,39,facing,false);const items=lootRich(table,rng,n,x,y,z);const c=this.getChunk(x>>4,z>>4);
-    if(c&&c.generated){c.bents.set(cidx(x&15,y,z&15),{items})}else{const k=chunkKey(x>>4,z>>4);let l=this.pendingLoot.get(k);if(!l){l=[];this.pendingLoot.set(k,l)}l.push([x&15,y,z&15,items])}},
+    if(c&&c.generated){const _i=cidx(x&15,y,z&15);if(this.killExpand&&c._keReal){c._keReal.bents.set(_i,{items});if(game.ke&&game.ke.active&&keInBounds(x,z,keBounds(game.ke)))c.bents.set(_i,{items})}else c.bents.set(_i,{items})}else{const k=chunkKey(x>>4,z>>4);let l=this.pendingLoot.get(k);if(!l){l=[];this.pendingLoot.set(k,l)}l.push([x&15,y,z&15,items])}},
   applyPendingLoot(c){const k=chunkKey(c.cx,c.cz);const l=this.pendingLoot.get(k);if(!l)return;for(const [lx,ly,lz,items] of l){const i=cidx(lx,ly,lz);if(c.blocks[i]===39&&!c.bents.has(i))c.bents.set(i,{items:items.map(s=>s?{id:s.id,count:s.count}:null)})}},
   registerSpawners(c){const bl=c.blocks;for(let i=0;i<bl.length;i++){if(bl[i]===86){const x=c.cx*16+(i>>13),y=i&511,z=c.cz*16+((i>>9)&15);this.spawners.set(x+','+y+','+z,{x,y,z,type:c.meta[i]&7,t:5+Math.random()*10})}else if(bl[i]===111){const x=c.cx*16+(i>>13),y=i&511,z=c.cz*16+((i>>9)&15);if(!this.trials.has(x+','+y+','+z))this.trials.set(x+','+y+','+z,{x,y,z,kind:c.meta[i]&3,state:'idle',mobs:[],total:0,cd:0,t:0})}else if(bl[i]===119){const x=c.cx*16+(i>>13),y=i&511,z=c.cz*16+((i>>9)&15);if(!this.shriekers.has(x+','+y+','+z))this.shriekers.set(x+','+y+','+z,{x,y,z,cd:0})}}},
   fill(x0,y0,z0,x1,y1,z1,id,meta=0){for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)this.setGen(x,y,z,id,meta,false)},
@@ -17008,80 +17013,103 @@ function keSave(){
   return {active:true,cx:game.ke.cx|0,cz:game.ke.cz|0,size:game.ke.size|0,kills:game.ke.kills|0,surfY:game.ke.surfY||KE_SURF_Y};
 }
 
-function keColHeight(wx,wz,ke,seed){
-  const dist=Math.max(Math.abs(wx-ke.cx),Math.abs(wz-ke.cz));
-  const base=ke.surfY||KE_SURF_Y;
-  if(dist<=3)return base;
-  const rng=mulberry32(hashInt(wx,wz,319,seed));
-  return clamp(base+(rng()<0.25?1:rng()>0.82?-1:0),48,80);
+/* ---- killExpandRealWorldV1: real Ironcraft Overworld snapshot, mask & reveal ---- */
+function keSnapshotChunk(c){
+  if(!c||c._keReal)return;
+  c._keReal={blocks:new Uint8Array(c.blocks),meta:new Uint8Array(c.meta),heights:new Uint8Array(c.heights),topY:c.topY||0,bents:new Map(c.bents)};
 }
 
-function keFillColumnIntoChunk(c,lx,lz,wx,wz,ke,seed){
-  const bl=c.blocks,mt=c.meta;
-  const dist=Math.max(Math.abs(wx-ke.cx),Math.abs(wz-ke.cz));
-  const surf=keColHeight(wx,wz,ke,seed);
-  const rng=mulberry32(hashInt(wx,wz,313,seed));
-  bl[cidx(lx,0,lz)]=7;mt[cidx(lx,0,lz)]=0; // bedrock at y=0
-  for(let y=1;y<=surf-4;y++){
-    let id=1; // stone
-    if(dist>2&&y>=12&&y<=surf-10&&rng()<0.035){id=0}
-    else{
-      const r=rng();
-      if(y<=14&&r<0.035)id=33;       // diamond_ore
-      else if(y<=18&&r<0.06)id=69;   // redstone_ore
-      else if(y<=30&&r<0.045)id=12;  // gold_ore
-      else if(y<=50&&r<0.08)id=13;   // iron_ore
-      else if(y<=surf-5&&r<0.10)id=14; // coal_ore
-    }
-    bl[cidx(lx,y,lz)]=id;mt[cidx(lx,y,lz)]=0;
+function keCopyColFromReal(c,lx,lz){
+  const r=c._keReal;if(!r)return;
+  const base=cidx(lx,0,lz);
+  c.blocks.set(r.blocks.subarray(base,base+CH),base);
+  c.meta.set(r.meta.subarray(base,base+CH),base);
+  c.heights[lx*16+lz]=r.heights[lx*16+lz];
+  for(let y=0;y<CH;y++){
+    const idx=base+y;
+    const be=r.bents.get(idx);
+    if(be)c.bents.set(idx,be);
+    else if(c.bents.has(idx))c.bents.delete(idx);
+    if(c.blocks[idx]&&y>(c.topY||0))c.topY=y;
   }
-  for(let y=surf-3;y<surf;y++){bl[cidx(lx,y,lz)]=3;mt[cidx(lx,y,lz)]=0} // dirt
-  bl[cidx(lx,surf,lz)]=2;mt[cidx(lx,surf,lz)]=0; // grass_block
-  for(let y=surf+1;y<CH;y++){bl[cidx(lx,y,lz)]=0;mt[cidx(lx,y,lz)]=0}
-  let top=surf;
-  if(dist>=3){
-    const sr=rng();
-    if(dist>=4&&sr<0.024&&((wx+wz)&3)===0&&surf+6<CH){
-      for(let ty=1;ty<=4;ty++){bl[cidx(lx,surf+ty,lz)]=15;mt[cidx(lx,surf+ty,lz)]=0}
-      bl[cidx(lx,surf+5,lz)]=16;top=surf+5;
-    }else if(sr<0.085&&surf+1<CH){
-      bl[cidx(lx,surf+1,lz)]=rng()<0.5?21:22;top=surf+1;
-    }else if((dist===5||dist===12)&&wx===ke.cx+dist&&wz===ke.cz+dist&&surf+1<CH){
-      bl[cidx(lx,surf+1,lz)]=39;top=surf+1;
-      const items=new Array(27).fill(null);
-      items[0]={id:I.bread||272,count:6};
-      items[1]={id:I.apple||273,count:4};
-      items[2]={id:B.torch||32,count:12};
-      items[3]={id:I.iron_sword||I.stone_sword||I.wooden_sword||268,count:1};
-      c.bents.set(cidx(lx,surf+1,lz),{type:'chest',items});
+}
+
+function keClearCol(c,lx,lz){
+  const base=cidx(lx,0,lz);
+  c.blocks.fill(0,base,base+CH);
+  c.meta.fill(0,base,base+CH);
+  c.heights[lx*16+lz]=0;
+  if(c.bents.size){for(let y=0;y<CH;y++)c.bents.delete(base+y)}
+}
+
+function keDeferEntitiesFrom(startIdx,b){
+  if(!world||startIdx<0)return;
+  if(!world._keDeferredMobs)world._keDeferredMobs=[];
+  for(let i=entities.length-1;i>=startIdx;i--){
+    const e=entities[i];
+    if(!(e instanceof Mob)||e.helperBot)continue;
+    if(!keInBounds(floor(e.x),floor(e.z),b)){
+      world._keDeferredMobs.push({type:e.type,x:e.x,y:e.y,z:e.z});
+      entities.splice(i,1);
     }
   }
-  c.heights[lx*16+lz]=surf;
-  if(top>(c.topY||0))c.topY=top;
+}
+
+function keFlushDeferredMobs(b){
+  if(!world||!world._keDeferredMobs||!world._keDeferredMobs.length||typeof Mob==='undefined')return;
+  const keep=[];
+  for(const d of world._keDeferredMobs){
+    if(keInBounds(floor(d.x),floor(d.z),b)){
+      const wx=floor(d.x),wz=floor(d.z);
+      let sy=floor(d.y);
+      // Ensure safe standing height on the revealed real terrain/floor
+      if(sy<1||sy>=CH-2||!world.getBlock(wx,sy-1,wz)){
+        for(let y=CH-3;y>=1;y--){const blk=world.getBlock(wx,y,wz);if(blk&&BLOCKS[blk]&&BLOCKS[blk].solid){sy=y+1;break}}
+      }
+      const m=new Mob(d.type,d.x,sy,d.z);
+      entities.push(m);
+    }else keep.push(d);
+  }
+  world._keDeferredMobs=keep;
+}
+
+function keEnsureWalkable3x3(ke){
+  if(!world)return;
+  // Check if starting center (cx, cz) is over water or empty void; if so, cap just the 3x3 top so player can stand & fight
+  let topSolid=-1,topWater=-1;
+  for(let y=CH-3;y>=1;y--){
+    const id=world.getBlock(ke.cx,y,ke.cz);
+    if(!id)continue;
+    if(id===8||id===9){if(topWater<0)topWater=y}else if(BLOCKS[id]&&BLOCKS[id].solid){topSolid=y;break}
+  }
+  if(topWater>topSolid||topSolid<2){
+    const capY=Math.max(topWater>0?topWater:SEA+1,KE_SURF_Y);
+    const b=keBounds(ke,3);
+    for(let wx=b.minX;wx<=b.maxX;wx++)for(let wz=b.minZ;wz<=b.maxZ;wz++){
+      const c=world.getChunk(wx>>4,wz>>4);if(!c)continue;
+      const lx=wx&15,lz=wz&15;
+      for(let y=Math.max(1,capY-2);y<capY;y++)c.blocks[cidx(lx,y,lz)]=3;
+      c.blocks[cidx(lx,capY,lz)]=2;
+      c.blocks[cidx(lx,0,lz)]=7;
+      if(capY>(c.topY||0))c.topY=capY;
+      c.dirty=true;
+    }
+  }
 }
 
 Object.assign(World.prototype,{
-  generateKillExpandChunk(c){ // killExpandModV1: void outside [minX..maxX, minZ..maxZ], full terrain down to bedrock inside
-    const cx=c.cx,cz=c.cz,bl=c.blocks,mt=c.meta;
+  keMaskChunk(c,entStartIdx){ // killExpandRealWorldV1: snapshot real chunk & mask outside [minX..maxX, minZ..maxZ] to void
     const ke=game.ke||{active:true,cx:0,cz:0,size:3,kills:0,surfY:KE_SURF_Y};
     const b=keBounds(ke);
-    c.topY=0;
+    keSnapshotChunk(c);
+    keDeferEntitiesFrom(entStartIdx,b);
+    let newTop=0;
     for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){
-      c.biomes[lx*16+lz]=BI.plains;c.heights[lx*16+lz]=0;
-      const wx=cx*16+lx,wz=cz*16+lz;
-      if(keInBounds(wx,wz,b))keFillColumnIntoChunk(c,lx,lz,wx,wz,ke,this.seed);
+      const wx=c.cx*16+lx,wz=c.cz*16+lz;
+      if(!keInBounds(wx,wz,b)){keClearCol(c,lx,lz)}
+      else if(c.heights[lx*16+lz]>newTop)newTop=c.heights[lx*16+lz];
     }
-    c.generated=true;
-    const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);
-    if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0)continue;bl[i]=id;mt[i]=meta}}
-    this.applyPendingLoot(c);
-    if(this.savedMods){
-      const sm=this.savedMods[cx+','+cz];
-      if(sm){for(const [i,v] of sm){bl[i]=v&255;mt[i]=v>>8;c.mods.set(i,v)}}
-      const sb=this.savedBents&&this.savedBents[cx+','+cz];
-      if(sb)for(const [i,be] of sb)c.bents.set(+i,be);
-    }
-    this.lightChunk(c);this.relightDirty();return c;
+    c.topY=Math.min(c.topY||0,Math.max(newTop+16,KE_SURF_Y+16));
   }
 });
 
@@ -17113,25 +17141,34 @@ function keGiveStarterKit(){
 function keRebuildAreaForVoid(ke){
   if(!world)return;
   world.killExpand=true;
+  if(!world._keDeferredMobs)world._keDeferredMobs=[];
   ensureChunks(ke.cx+0.5,ke.cz+0.5,3);
   const b=keBounds(ke);
   const touched=[];
   for(const c of world.chunks.values()){
-    c.blocks.fill(0);c.meta.fill(0);c.mods.clear();c.bents.clear();c.topY=0;
+    if(!c||!c.generated)continue;
+    keSnapshotChunk(c);
+    c.topY=0;
     for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){
-      c.biomes[lx*16+lz]=BI.plains;c.heights[lx*16+lz]=0;
       const wx=c.cx*16+lx,wz=c.cz*16+lz;
-      if(keInBounds(wx,wz,b))keFillColumnIntoChunk(c,lx,lz,wx,wz,ke,world.seed);
+      if(keInBounds(wx,wz,b))keCopyColFromReal(c,lx,lz);
+      else keClearCol(c,lx,lz);
     }
-    c.generated=true;
     touched.push(c);
   }
+  keEnsureWalkable3x3(ke);
   for(const c of touched){world.lightChunk(c);c.dirty=true}
   world.relightDirty();
+  // Defer out-of-bounds villagers/golems so they appear when their village is revealed; clear distant random mobs
   for(let i=entities.length-1;i>=0;i--){
     const e=entities[i];
     if(e instanceof Mob&&!e.helperBot){
-      if(!keInBounds(floor(e.x),floor(e.z),{minX:b.minX-3,maxX:b.maxX+3,minZ:b.minZ-3,maxZ:b.maxZ+3}))e.dead=true;
+      if(!keInBounds(floor(e.x),floor(e.z),b)){
+        if(e.type==='villager'||e.type==='iron_golem'||e.type==='pillager'){
+          world._keDeferredMobs.push({type:e.type,x:e.x,y:e.y,z:e.z});
+          entities.splice(i,1);
+        }else e.dead=true;
+      }
     }
   }
 }
@@ -17148,7 +17185,7 @@ function keExpandLoadedChunks(oldSize,newSize){
     }
   };
   for(const c of world.chunks.values()){
-    if(!c||!c.generated)continue;
+    if(!c||!c.generated||!c._keReal)continue;
     const x0=c.cx*16, x1=x0+15, z0=c.cz*16, z1=z0+15;
     if(x1<newB.minX||x0>newB.maxX||z1<newB.minZ||z0>newB.maxZ)continue;
     let changed=false;
@@ -17158,8 +17195,8 @@ function keExpandLoadedChunks(oldSize,newSize){
       for(let lz=0;lz<16;lz++){
         const wz=z0+lz;
         if(wz<newB.minZ||wz>newB.maxZ)continue;
-        if(keInBounds(wx,wz,oldB))continue;
-        keFillColumnIntoChunk(c,lx,lz,wx,wz,ke,world.seed);
+        if(keInBounds(wx,wz,oldB))continue; // preserve everything the player mined/built inside oldSize!
+        keCopyColFromReal(c,lx,lz);
         changed=true;
         if(lx===0)markChunk(c.cx-1,c.cz);
         if(lx===15)markChunk(c.cx+1,c.cz);
@@ -17174,8 +17211,8 @@ function keExpandLoadedChunks(oldSize,newSize){
     if(c){world.lightChunk(c);c.dirty=true}
   }
   world.relightDirty();
+  keFlushDeferredMobs(newB);
 }
-
 function kePickMobType(size){
   const pool=size<=4?['pig','sheep','cow','zombie','skeleton']
     :size<=16?['pig','sheep','cow','chicken','zombie','skeleton','spider','creeper']
