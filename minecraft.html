@@ -685,6 +685,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn" id="btnFun" style="color:#ff6">Fun Mods: None</button>
   <button class="btn" id="btnWorldType">World Type: Normal</button>
   <button class="btn" id="btnKillExpand" style="color:#7fffa0">3×3 Kill-to-Expand: OFF</button>
+  <button class="btn" id="btnNightmare" style="color:#ff6b6b">☠ Impossible Mode: OFF</button>
   <div id="lifePicker" style="display:none;width:min(92vw,420px);text-align:left;margin:6px 0 8px">
     <div class="hint" style="color:#aaa;margin:0 0 6px">Survive in a real place. Stay warm, drink clean water, hunt and cook. Pick Alaskan Wilderness, Amazon Jungle, Desert, Ocean Only, or Deserted Island.</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
@@ -771,6 +772,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn" id="btnGuideP">Crafting Guide...</button>
   <button class="btn" id="btnWarBattleP">War Battles...</button>
   <button class="btn" id="btnKillExpandP" style="color:#7fffa0">3×3 Kill-to-Expand: OFF</button>
+  <button class="btn" id="btnNightmareP" style="color:#ff6b6b">☠ Impossible Mode: OFF</button>
   <button class="btn" id="btnModMakerP">Mod Maker...</button>
   <button class="btn" id="btnSaveQuit">Save and Quit to Title</button>
 </div>
@@ -2616,6 +2618,7 @@ class World{
     }
   }
   placeTree(x,y,z,type,rng){
+    if(typeof nmActive==='function'&&nmActive()&&!this._nmAllowTree&&((rng?rng():Math.random())<0.94))return; // nightmareModV1: ultra-scarce wood
     const g=(dx,dy,dz)=>this.getGen(x+dx,y+dy,z+dz);
     if(type===2){ // spruce
       const hgt=6+floor(rng()*4);for(let i=0;i<hgt;i++){const b=g(0,i,0);if(b!==0&&b!==40&&!BLOCKS[b].leaves)return}
@@ -3273,6 +3276,7 @@ function renderFrame(dt){
   if(game.hz&&game.hz.fog>0.01&&world.dimKey==='over'&&!underwater&&!inLava)hzFog(sc);
   if(game.wardenNear>0&&!underwater&&!inLava){const k=game.wardenNear*(0.75+0.25*Math.sin(game.time*2.5));R.ambient*=1-0.75*k;R.fogStart*=1-0.7*k;R.fogEnd*=1-0.6*k;R.day*=1-0.6*k;const m=1-0.75*k;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m];game.wardenNear=Math.max(0,game.wardenNear-0.02)}
   if(typeof gfxFogTint==='function')gfxFogTint(sc,underwater,inLava);
+  if(typeof nmFogTint==='function')nmFogTint(sc,underwater,inLava); // nightmareModV1
   if(game.hx&&!world.nether&&!world.end&&!world.lava&&!underwater&&!inLava){const nt=1-sc.day;R.ambient*=1-0.6*nt;R.fogStart*=1-0.65*nt;R.fogEnd*=1-0.5*nt;const m=1-0.6*nt;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m]}
   gl.clearColor(R.fogColor[0],R.fogColor[1],R.fogColor[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   // ---- sky objects ----
@@ -3883,6 +3887,12 @@ const MOBDEF={
   witch:{hp:26,w:0.6,h:1.95,speed:2.6,dmg:0,ranged:'potion',drops:r=>{const pool=[265,314,285,307,286,283];return [[pool[floor(r()*6)],1+floor(r()*2)],[pool[floor(r()*6)],floor(r()*2)]]},xp:[5,5],sound:'witch',follow:16},
   shulker:{hp:30,w:1,h:1,speed:0,dmg:0,ranged:'bullet',static:true,drops:r=>[[396,r()<0.5?1:0]],xp:[5,5],sound:'shulker',follow:16,noDespawn:true},
   car:{hp:60,w:1.3,h:1.1,speed:0,passive:true,vehicle:'car',noDespawn:true,noBurn:true,drops:r=>[[260,4],[17,2]],xp:[0,0],sound:'none',food:[]},
+  // nightmareModV1: 5 brand-new extremely deadly custom mobs with unique 3D shapes
+  death_reaper:{hp:95,w:0.85,h:2.35,speed:5.4,dmg:13,noBurn:true,fireproof:true,noDespawn:true,drops:r=>[[263,1+floor(r()*2)],[31,1+floor(r()*2)]],xp:[25,35],sound:'enderman',follow:48,nmMob:true,label:'Death Reaper'},
+  inferno_titan:{hp:165,w:1.45,h:3.1,speed:3.3,dmg:16,noBurn:true,fireproof:true,kbMul:0.15,noDespawn:true,drops:r=>[[31,2+floor(r()*3)],[262,2+floor(r()*3)]],xp:[35,50],sound:'blaze',follow:48,nmMob:true,label:'Inferno Titan'},
+  tnt_bomber:{hp:70,w:0.8,h:1.65,speed:5.8,dmg:10,noBurn:true,noDespawn:true,drops:r=>[[28,1+floor(r()*2)],[285,3+floor(r()*4)]],xp:[20,30],sound:'creeper',follow:48,nmMob:true,label:'TNT Bomber'},
+  venom_stalker:{hp:85,w:1.5,h:1.35,speed:6.2,dmg:11,poison:true,noBurn:true,noDespawn:true,drops:r=>[[287,2+floor(r()*3)],[266,1+floor(r()*2)]],xp:[25,35],sound:'spider',follow:48,nmMob:true,label:'Venom Stalker'},
+  void_executioner:{hp:420,w:1.4,h:3.6,speed:4.1,dmg:20,boss:true,noBurn:true,fireproof:true,kbMul:0.1,noDespawn:true,drops:r=>[[263,4+floor(r()*4)],[393,1],[262,4+floor(r()*4)],[31,4+floor(r()*4)]],xp:[90,120],sound:'warden',follow:64,nmMob:true,label:'Void Executioner'},
   jet:{hp:90,w:1.6,h:1.3,speed:0,passive:true,vehicle:'jet',noDespawn:true,noBurn:true,fireproof:true,drops:r=>[[260,6]],xp:[0,0],sound:'none',food:[]},
   bomber:{hp:180,w:3.2,h:2.2,speed:0,passive:true,vehicle:'bomber',noDespawn:true,noBurn:true,fireproof:true,drops:r=>[[260,10],[28,2]],xp:[0,0],sound:'none',food:[]},
 };
@@ -4785,6 +4795,7 @@ class Mob extends Entity{
     this.tpT=2+Math.random()*4;this.drinkT=0;this.stareT=0;this.drinking=0;this.screamT=0;this.tamed=false;this.sitting=false;this.prey=null;this.shakeT=0;
     if(type==='horse'){this.color=floor(Math.random()*7);this.hp=this.maxHp=15+floor(Math.random()*16);this.hspeed=7+Math.random()*6;this.hjump=7.5+Math.random()*4;this.temper=0;this.temperMax=floor(Math.random()*100);this.saddled=false;this.rider=null;this.buckT=0;this.jumpCd=0;this.gallopT=0}
     if(typeof noMobsOn==='function'&&noMobsOn()&&type!=='soldier'&&type!=='nemesis'&&type!=='grok'&&type!=='assassin'&&type!=='mh_sniper'&&hostileMobType(type,this))this.dead=true;
+    if(typeof nmBoostMob==='function')nmBoostMob(this); // nightmareModV1
   }
   setSize(n){this.size=n;this.w=0.51*n;this.h=0.51*n;this.hp=this.maxHp=n*n;this.dmgOverride=n===1?0:n}
   mount(){const p=player;if(p.riding||this.rider||this.baby)return false;if(this.def.vehicle==='sub'&&!this.subBoard())return false;p.riding=this;this.rider=p;this.moveDir=null;this.panicT=0;p.sneaking=false;p.h=1.8;p.eyeHeight=1.62;
@@ -5267,11 +5278,11 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     if(this.type==='piglin'&&!world.nether&&!world.lava){ /* lavaRichV1: piglins stay piglins in the Lava World */this.zombT=(this.zombT||0)+dt;if(Math.random()<dt*1.5)spawnParticles('smoke',this.x,this.y+1.5,this.z,1);if(this.zombT>15){this.type='zombified_piglin';this.def=MOBDEF.zombified_piglin;this.maxHp=20;this.hp=Math.min(this.hp,20);this.barterT=0;spawnParticles('smoke',this.x,this.y+1,this.z,12);playSoundAt('zombie',this.x,this.y,this.z,1,0.8)}}
     if(this.def.undead&&!this.def.noBurn&&!this.inWater&&!(game.mods&&game.mods.horror)){const sk=world.getSky(floor(this.x),floor(this.y+this.h),floor(this.z));if(sk>=15&&R.day>0.75&&skyColors(world.time/24000).sunH>0.25){if(this.fireT<2)this.fireT=8;this.sunBurnT=game.time}}
     mobAmbient(this,dt,dist3);
-    const d=this.def;let target=null;let speed=d.speed*(this.baby?1.3:1);const diff=game.difficulty;
+    const d=this.def;let target=null;let speed=d.speed*(this.baby?1.3:1)*(this.nmSpdMul||1);const diff=game.difficulty;
     const stealth=playerHidden()||morphKin(this,p)?0:(wearsGhillie(p)&&!(this.lastHit&&this.lastHit>game.time-15))?(p.crawling?0.04:p.sneaking?0.12:0.3):1;
     const hostile=!d.passive&&diff>0&&!(this.barterT>0)&&!this.goldLure&&(!d.neutral||this.angry||(d.goldNeutral&&!playerWearsGold())||(d.lightNeutral&&Math.max(world.getSky(floor(this.x),floor(this.y),floor(this.z))*R.day,world.getLight(floor(this.x),floor(this.y),floor(this.z)))<9));
     if(d.guard&&!this.home)this.home=[this.x,this.z];const guarding=d.guard&&!(this.lastHit&&this.lastHit>game.time-20)&&(p.x-this.home[0])**2+(p.z-this.home[1])**2>d.guard*d.guard;if((guarding||playerHidden())&&this.angry){this.angry=false}
-    if(hostile&&!p.dead&&!this.frozen&&!guarding&&dist3<d.follow*(p.crawling?0.3:p.sneaking?0.5:1)*stealth){target=[p.x,p.z];if(!this.angry&&!d.neutral){this.noticeT=0.35+Math.random()*0.3;if(dist3<20)playSoundAt(d.sound,this.x,this.y,this.z,1,0.75)}this.angry=true}
+    if(hostile&&!p.dead&&!this.frozen&&!guarding&&dist3<d.follow*(this.nmAggroMul||1)*(p.crawling?0.3:p.sneaking?0.5:1)*stealth){target=[p.x,p.z];if(!this.angry&&!d.neutral){this.noticeT=0.35+Math.random()*0.3;if(dist3<20)playSoundAt(d.sound,this.x,this.y,this.z,1,0.75)}this.angry=true}
     if(guarding&&!target&&(this.x-this.home[0])**2+(this.z-this.home[1])**2>36&&Math.random()<dt*0.8){target=[this.home[0]+(Math.random()-0.5)*6,this.home[1]+(Math.random()-0.5)*6]}
     if(d.passive&&!p.dead){ // follow player holding food
       const held=p.inv[p.sel];if(held&&d.food&&d.food.includes(held.id)&&dist<6&&!this.baby){target=[p.x,p.z];speed*=1.2}
@@ -5333,12 +5344,13 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
       else if(d.ranged==='fireball'){if(dist3<24*stealth&&this.atkCd<=0&&this.canSee(p)){this.burst=(this.burst||0)+1;this.atkCd=this.burst>=3?(this.burst=0,4):0.35;shootFireball(this,p,diff)}}
       else if(d.ranged==='spell'){if(this.atkCd<=0&&this.canSee(p)){this.atkCd=5;castSpell(this,p,diff)}}
       else if(d.ranged==='wind'){if(dist3<14*stealth&&this.atkCd<=0&&this.canSee(p)){this.atkCd=1.5+Math.random();shootWindCharge(this,p)}if(this.onGround&&Math.random()<dt*1.3){this.vy=7+Math.random()*4;const a=Math.random()*PI*2;this.vx+=Math.sin(a)*5;this.vz+=Math.cos(a)*5;playSoundAt('wind',this.x,this.y,this.z,0.4,1.4)}}
-      else if(d.ranged){if(dist3<15*stealth&&this.atkCd<=0&&dist3>1.5&&this.canSee(p)){this.atkCd=diff===3?2:3;const ex=this.x,ey=this.y+this.h*0.85,ez=this.z;let ax=p.x-ex,ay=(p.y+1)-ey,az=p.z-ez;const l=sqrt(ax*ax+ay*ay+az*az);ay+=l*0.06;const sp=30;const n=sqrt(ax*ax+ay*ay+az*az);const spread=0.05*(4-diff);const ar=new Arrow(ex,ey,ez,ax/n*sp+(Math.random()-0.5)*spread*sp,ay/n*sp+(Math.random()-0.5)*spread*sp,az/n*sp+(Math.random()-0.5)*spread*sp,'mob',(d.arrowDmg?d.arrowDmg[diff-1]:[2.5,3.5,4.5][diff-1])+floor(Math.random()*2));if(d.slowArrow){ar.effect='slow';ar.effectT=30}entities.push(ar);playSoundAt('bow',ex,ey,ez)}}
+      else if(d.ranged){if(dist3<15*stealth&&this.atkCd<=0&&dist3>1.5&&this.canSee(p)){this.atkCd=diff===3?2:3;const ex=this.x,ey=this.y+this.h*0.85,ez=this.z;let ax=p.x-ex,ay=(p.y+1)-ey,az=p.z-ez;const l=sqrt(ax*ax+ay*ay+az*az);ay+=l*0.06;const sp=30;const n=sqrt(ax*ax+ay*ay+az*az);const spread=0.05*(4-diff);const ar=new Arrow(ex,ey,ez,ax/n*sp+(Math.random()-0.5)*spread*sp,ay/n*sp+(Math.random()-0.5)*spread*sp,az/n*sp+(Math.random()-0.5)*spread*sp,'mob',(d.arrowDmg?d.arrowDmg[diff-1]:[2.5,3.5,4.5][diff-1])+floor(Math.random()*2));if(d.slowArrow){ar.effect='slow';ar.effectT=30}if(typeof nmEnhanceArrow==='function')nmEnhanceArrow(ar,this);entities.push(ar);playSoundAt('bow',ex,ey,ez)}}
       else{const reach=this.w/2+p.w/2+1.25;const base=this.dmgOverride!==undefined?this.dmgOverride:d.dmg;if(base>0&&dist<reach&&abs(dy)<(d.tall?3.5:2)&&this.atkCd<=0&&!blockedLOS(this.x,this.y+this.h*0.8,this.z,p.x,p.y+1,p.z)){this.atkCd=1;let dm=[base*0.8,base,base*1.5][diff-1];if(this.chargeT>0)dm*=2;
         if(damageEntity(p,dm,{x:this.x,y:this.y,z:this.z,type:'mob',mob:this})){if(d.hungerHit)p.effects.hunger=Math.max(p.effects.hunger||0,7*diff);if(d.witherHit)p.effects.wither=Math.max(p.effects.wither||0,10);if(d.fireHit&&!(p.effects.fire_res>0))p.fireT=Math.max(p.fireT||0,4);if(d.poison&&diff>1)p.effects.poison=Math.max(p.effects.poison||0,diff===3?15:7)}
         if((this.type==='spider'||this.type==='cave_spider')&&this.onGround)this.vy=5}}
     }
     if(this.type==='creeper'&&this.swell>0&&Math.random()<dt*4)playSoundAt('fuse',this.x,this.y,this.z,1,0.2);
+    if(typeof nmTickMob==='function')nmTickMob(this,dt,p,dist3,hostile); // nightmareModV1
     // despawn
     if(!d.passive&&!d.noDespawn&&!this.wmpSquad){if(dist3>128)this.dead=true;else if(dist3>32&&Math.random()<dt/60)this.dead=true}
   }
@@ -5362,7 +5374,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     else this.angry=true;
     if(playerStruck(src)&&this.def.bearCharge){this.chargeT=12;this.angry=true;this.boltT=0;this.panicT=0;this.panicYaw=0}
   }
-  onDeath(){const r=Math.random;if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this);if(this.type==='iron_colossus')citadelBossDown(this); /* lavaBossV1 */if(this.mhHunter)mhHunterDied(this); /* manhuntModV1 */if(typeof keOnMobKill==='function')keOnMobKill(this); /* killExpandModV1 */
+  onDeath(){const r=Math.random;if(typeof nmOnMobDeath==='function')nmOnMobDeath(this);if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this);if(this.type==='iron_colossus')citadelBossDown(this); /* lavaBossV1 */if(this.mhHunter)mhHunterDied(this); /* manhuntModV1 */if(typeof keOnMobKill==='function')keOnMobKill(this); /* killExpandModV1 */
     if(this.def.vehicle&&!this.boomed&&!this.def.noBoom){this.boomed=true;explode(this.x,this.y+1,this.z,this.def.vehicle==='bomber'?4:2.5)}if(this.type==='slime'&&this.size>1){const n=2+floor(r()*3);for(let i=0;i<n;i++){const s=new Mob('slime',this.x+(r()-0.5)*this.w,this.y+0.2,this.z+(r()-0.5)*this.w);s.setSize(this.size-1);s.vx=(r()-0.5)*6;s.vz=(r()-0.5)*6;s.vy=4;s.angry=this.angry;entities.push(s)}}
     const drops=game.randomDrops?randomDrops():this.def.drops(r,this);if(!game.randomDrops&&typeof lootMobDrops==='function')lootMobDrops(this,drops);if(game.mods&&game.mods.guns&&!this.def.passive&&!this.def.animal&&Math.random()<0.6)drops.push([Math.random()<0.75?463:464,2+floor(Math.random()*4)]);const loot=this.lastHit>game.time-5?(this.lootLvl||0):0;for(const d of drops){if(d[0]&&d[1]>0)spawnItem(this.x,this.y+0.3,this.z,{id:d[0],count:d[1]+(loot?floor(r()*(loot+1)):0)},null,undefined,{local:!(MP.active&&MP.host)})}
     if(this.lastHit>game.time-5)spawnXP(this.x,this.y+0.3,this.z,this.def.xp[0]+floor(Math.random()*(this.def.xp[1]-this.def.xp[0]+1)));playSoundAt(this.def.sound+'_death',this.x,this.y,this.z)}
@@ -5393,6 +5405,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
     const W=TEX.white,N=TEX[MOB_SKIN_NAMES[this.type]]||TEX.noise;const face=(t)=>[N,N,N,N,N,t];
     if(this.def.spec){renderCustomMob(this,part,swing,hp,hy,W,N,face)}
     if(this.def.akLife){renderAkMob(this,part,swing,hp,hy,W,N,face);return}
+    if(typeof nmRenderMob==='function'&&nmRenderMob(this,part,swing,hp,hy,W,N,face))return; // nightmareModV1
     if(this.def.vehicle)renderVehicle(this,part,W,N,undefined,this.def.tint);
     switch(this.type){
       case 'cinder_hound':{const c=[0.24,0.12,0.1],th=[1,0.55,0.12];for(const [lx,lz,sg] of [[-3,-5,1],[3,-5,-1],[-3,5,-1],[3,5,1]])part([lx-1.5,-7,lz-1.5,lx+1.5,0,lz+1.5],0,7,0,swing*sg,0,0,N,c);
@@ -5949,7 +5962,7 @@ function huntScare(victim){const px=player.x,pz=player.z;for(const o of entities
 function damageEntity(e,amount,src){if(e&&e.type==='swat_officer')amount=mhShieldDmg(e,amount,src);if(e===player&&game.mh)amount=mhArmorK(amount,src); // manhuntCampaignV1: SWAT shields, military armor
   if(e&&e.type==='magma_king'&&src&&(src.type==='fire'||src.type==='lava'||src.type==='fireball'))return false; // lavaBossV1: immune to fire and lava
   if(e&&e.type==='grok'&&e instanceof Mob&&!e.remote){amount=grokDmgIn(e,amount,src);if(!(amount>0))return false}if(e===player&&(godInv()||(player.godBolt&&src&&src.type==='lightning')))return false;if(e===player&&src&&src.type==='fall'&&goldWorn())return false;if(e===player&&MOD_RULES.noFall&&src&&src.type==='fall')return false;if(e===player&&src&&src.type&&customArmorPerks().has({fire:'fireproof',lava:'fireproof',fall:'feather'}[src.type]))return false;if(e===player&&src&&(src.type==='fire'||src.type==='lava'||src.type==='fireball')&&player.effects&&player.effects.fire_res>0)return false;if(e instanceof Mob&&e.type==='enderman'&&src&&(src.type==='arrow'||src.type==='bullet'||src.type==='trident'||src.type==='snowball'||src.type==='egg'||src.type==='potion'||src.type==='thrown')){e.angry=false;e.madAt=null}else if(e instanceof Mob&&e.def&&e.def.neutral&&src&&src.type==='player'&&!e.tamed){e.angry=true;if(e.type==='enderman')e.madAt=player}
-  if(e.dead||e.dying)return false;src=src||{};if(e.invT>0&&amount<=e.lastDmg&&src.type!=='suffocate')return false;if(e===player&&game.hero)amount=heroDmgTaken(amount,src);if(e===player&&player.morph){amount=morphDmgTaken(amount,src);if(amount<=0)return false}
+  if(e.dead||e.dying)return false;src=src||{};if(e.invT>0&&amount<=e.lastDmg&&src.type!=='suffocate')return false;if(typeof nmModDamage==='function')amount=nmModDamage(e,amount,src); // nightmareModV1if(e===player&&game.hero)amount=heroDmgTaken(amount,src);if(e===player&&player.morph){amount=morphDmgTaken(amount,src);if(amount<=0)return false}
   if(e instanceof RemotePlayer){if((!pvpOn()&&src.type!=='mob'&&!src.fromMob)||e.hidden)return false;e.invT=0.5;e.lastDmg=amount;e.hurtT=0.5;wmpHitNote({to:e.pid,by:MP.myId});mpSend({t:'hit',to:e.pid,by:MP.myId,from:MP.name,amount,type:src.fromMob?'mob':(src.type||'player'),x:src.x,y:src.y,z:src.z,kb:src.kb||4,breach:src.breach||0});playSoundAt('hurt',e.x,e.y,e.z,0.8);return true}
   if(e instanceof Mob&&e.remote&&MP.active){if(src.type==='fire'||src.type==='fall'||src.type==='dry'||src.type==='fade')return false;e.invT=0.5;e.lastDmg=amount;e.hurtT=0.5;if(src.type==='player'&&!(e.type==='wolf'&&e.tamed)){game.petTarget=e;game.petTargetT=game.time}mpSend({t:'mh',nid:e.nid,amount,src:{type:src.type||'player',x:src.x,y:src.y,z:src.z,kb:src.kb,loot:src.loot}});playSoundAt(e.def?e.def.sound+'_hurt':'hurt',e.x,e.y,e.z);return true}
   if(e===player){if(player.mode==='creative')return false;
@@ -6127,7 +6140,7 @@ function updatePlayer(dt){if(player&&player.lungeCd>0)player.lungeCd-=dt; /* spe
       if(p.effects.poison>0){p.effects.poison-=dt;p.poisonT=(p.poisonT||0)+dt;if(p.poisonT>=1.25){p.poisonT=0;if(p.hp>1)damageEntity(p,1,{type:'poison'})}}
       while(p.exh>=4){p.exh-=4;if(MOD_RULES.noHunger)continue;if(p.sat>0)p.sat=Math.max(0,p.sat-1);else p.hunger=Math.max(0,p.hunger-1)}
       if(p.totemT>0){p.totemT-=dt;p.totemRegenT=(p.totemRegenT||0)+dt;if(p.totemRegenT>=1.25){p.totemRegenT=0;p.hp=Math.min(p.maxHp,p.hp+1)}}
-      if(p.hunger>=14&&p.hp<p.maxHp){p.regenT+=dt;const fast=p.hunger>=20&&p.sat>0;if(p.regenT>=(fast?0.5:3)){p.regenT=0;p.hp=Math.min(p.maxHp,p.hp+1);p.exh+=fast?Math.min(3,p.sat):3}}else p.regenT=0;
+      if(p.hunger>=14&&p.hp<p.maxHp){p.regenT+=dt*(typeof nmActive==='function'&&nmActive()?0.5:1);const fast=p.hunger>=20&&p.sat>0;if(p.regenT>=(fast?0.5:3)){p.regenT=0;p.hp=Math.min(p.maxHp,p.hp+1);p.exh+=fast?Math.min(3,p.sat):3}}else p.regenT=0;
       if(p.hunger<=0){p.starveT+=dt;if(p.starveT>=4){p.starveT=0;const min=game.difficulty===1?10:game.difficulty===2?1:0;if(p.hp>min)damageEntity(p,1,{type:'starve'})}}
     }
     p.sleepTooFar=false;
@@ -6803,7 +6816,7 @@ function trySleep(bx,by,bz){const p=player;const t=world.time;
   if(world.nether){world.setBlock(bx,by,bz,0,0,{noDrop:true});explode(bx+0.5,by+0.5,bz+0.5,5);for(let i=0;i<6;i++){const x=bx+floor(Math.random()*5)-2,z=bz+floor(Math.random()*5)-2;let y=by;while(y>1&&world.getBlock(x,y-1,z)===0)y--;if(world.getBlock(x,y,z)===0&&BLOCKS[world.getBlock(x,y-1,z)].solid)world.setBlock(x,y,z,81,0)}return}if(!(t>12540&&t<23460)){showMessage('You can only sleep at night');return}
   for(const e of entities){if(e instanceof Mob&&!e.def.passive&&!e.dead){const dx=e.x-bx,dz=e.z-bz;if(dx*dx+dz*dz<64){showMessage('You may not rest now, there are monsters nearby');return}}}
   p.spawn=[bx+0.5,by+0.6,bz+0.5];const id=world.getBlock(bx,by,bz),m=id===62?world.getMeta(bx,by,bz):0;const yaw=[PI,PI/2,0,-PI/2][m&3];lieDown(bx+0.5,by+0.58,bz+0.5,yaw,by+1);p.sleeping=0.01;if($('sleepfade'))$('sleepfade').style.opacity=0;showMessage('Respawn point set')}
-function playerDie(src){const p=player;p.dead=true;p.hp=0;godRelease();if(p._godHp)godHeartsOff();playSound('death');if(MP.active&&MP.host&&src&&src.pid)wmpOnKill(src.pid,MP.myId,true);let msg='Player died';const t=src&&src.type;
+function playerDie(src){const p=player;p.dead=true;p.hp=0;if(typeof nmOnPlayerDeath==='function')nmOnPlayerDeath(src);godRelease();if(p._godHp)godHeartsOff();playSound('death');if(MP.active&&MP.host&&src&&src.pid)wmpOnKill(src.pid,MP.myId,true);let msg='Player died';const t=src&&src.type;
   if(t==='fall')msg='Player fell from a high place';else if(t==='pvp')msg='Player was slain by '+(src.name||'another player');else if(t==='mob')msg='Player was slain by '+(src.name||'a monster');else if(t==='arrow')msg='Player was shot by '+(src.name||'a Bonewalker');else if(t==='explosion')msg='Player was blown up';else if(t==='lava')msg='Player tried to swim in lava';else if(t==='fire')msg='Player burned to death';else if(t==='drown')msg='Player drowned';else if(t==='starve')msg='Player starved to death';else if(t==='cactus')msg='Player was pricked to death';else if(t==='suffocate')msg='Player suffocated in a wall';else if(t==='lightning')msg='Player was struck by lightning';else if(t==='tornado')msg='Player was swept away by a tornado';else if(t==='sonic')msg='Player was obliterated by a sonically-charged shriek';else if(t==='breath')msg='Player was dissolved by dragon breath';else if(t==='quicksand')msg='Player was swallowed by quicksand';else if(t==='freeze')msg='Player froze to death';
   if(p.riding)p.riding.dismount();
   for(let i=0;i<36;i++)if(p.inv[i]&&enchLevel(p.inv[i],'vanishing_curse'))p.inv[i]=null;for(let i=0;i<4;i++)if(p.armor[i]&&enchLevel(p.armor[i],'vanishing_curse'))p.armor[i]=null;
@@ -8875,7 +8888,7 @@ function buildGuis(){
 function drawPlayerPreview(){const c=document.createElement('canvas');c.width=48;c.height=96;const x=c.getContext('2d');const r=(px,py,w,h,col)=>{x.fillStyle=col;x.fillRect(px,py,w,h)};
   r(12,4,24,24,'#c89b78');r(14,12,4,4,'#fff');r(30,12,4,4,'#fff');r(16,12,2,4,'#3a4fbf');r(30,12,2,4,'#3a4fbf');r(18,20,12,3,'#8b5a3c');r(12,4,24,8,'#4a2f1b');r(12,28,24,36,'#2f8f8f');r(0,28,12,36,'#c89b78');r(36,28,12,36,'#c89b78');r(0,28,12,8,'#2f8f8f');r(36,28,12,8,'#2f8f8f');r(12,64,12,30,'#3b3f8c');r(24,64,12,30,'#3b3f8c');r(12,88,12,6,'#555');r(24,88,12,6,'#555');
   $('playerPreview').appendChild(c);c.style.imageRendering='pixelated';c.style.width='72px';c.style.height='144px'}
-function openGui(type,x,y,z,station){if(type==='fusion'&&MP.active){showMessage('The Fusion Table only works in single-player worlds for now');return false}const g={type,x,y,z,station:station||null};if(type==='table')$('tableGui').querySelector('h3').textContent=station==='gun'?'Gun Table':'Crafting';
+function openGui(type,x,y,z,station){if(type==='chest'&&typeof nmOnChestOpen==='function')nmOnChestOpen(x,y,z);if(type==='fusion'&&MP.active){showMessage('The Fusion Table only works in single-player worlds for now');return false}const g={type,x,y,z,station:station||null};if(type==='table')$('tableGui').querySelector('h3').textContent=station==='gun'?'Gun Table':'Crafting';
   if(type==='attach'){if(!$('attGun')._done){mkSlots($('attGun'),attachSlots,0,1,'attg');mkSlots($('attPart'),attachSlots,1,1,'attp');mkSlots($('attOut'),attachSlots,2,1,'atout','out');mkSlots($('attCraft3'),craft3,0,9,'craft');mkSlots($('attCraft3out'),craftOut,0,1,'cout','out');mkSlots($('attMain'),player.inv,9,27);mkSlots($('attHot'),player.inv,0,9);$('attGun')._done=true}updateAttach()}if(type==='furnace'){g.be=furnaceEntity(x,y,z);const be=g.be;if(!$('furnIn')._done){mkSlots($('furnIn'),be.items,0,1,'in');mkSlots($('furnFuel'),be.items,1,1,'fuel');mkSlots($('furnOut'),be.items,2,1,'out','out');$('furnIn')._done=true}else{for(const id of ['furnIn','furnFuel','furnOut']){$(id).firstChild._slot.arr=be.items}}}
   if(type==='guide')renderGuide();if(type==='silo')siloOpen(g);
   if(type==='fusion'){if(!$('fuseA')._done){mkSlots($('fuseA'),fuseSlots,0,1,'fuse');mkSlots($('fuseB'),fuseSlots,1,1,'fuse');mkSlots($('fuseMain'),player.inv,9,27);mkSlots($('fuseHot'),player.inv,0,9);$('btnFuse').onclick=doFuse;$('fuseA')._done=true}updateFusion()}
@@ -11137,7 +11150,7 @@ function migrateSaveHeight(save){if(!save)return save;const f=idxMapFor(save.ch)
   save.ch=CH;return save}
 function startWorld(meta,save){if(typeof wbCleanup==='function')wbCleanup(true);game.godOwner=null;fuseReset();fuseLoad(save&&save.fusions);morphReset();if(typeof modsPending==='function')modsPending();if(save)migrateSaveHeight(save);if(window.trackEvent)trackEvent('game_start',{game:'Ironcraft',multiplayer:!!(MP&&MP.active),mods:Object.keys(modsOf(meta)).filter(k=>modsOf(meta)[k]).join(',')||'none'});
   game.mods=modsOf(meta);game.nocheatLock=!!(meta.nocheatLock||game.mods.nocheat);if(game.nocheatLock)game.mods.nocheat=true;if(save&&save.player&&save.player.morph)game.mods.morph=true;try{const list=worldList();const w=list.find(x=>x.id===meta.id);if(w){let changed=false;if(game.mods.morph&&!(w.mods&&Object.prototype.hasOwnProperty.call(w.mods,'morph'))){w.mods=Object.assign({},w.mods,{morph:true});changed=true}if(game.nocheatLock){if(!w.nocheatLock){w.nocheatLock=true;changed=true}if(!(w.mods&&w.mods.nocheat)){w.mods=Object.assign({},w.mods,{nocheat:true});changed=true}}if(changed)localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}game.baseDiff=meta.diff;game.noSave=false;game.wx=game.mods.weather?{storm:false,I:0,t:30+Math.random()*60,lt:4,flash:0,tornado:null}:null;game.hx=game.mods.horror?{amb:15,beat:0}:null;game.ax=game.mods.apocalypse?{wave:0,next:75,active:false,mobs:[],warned:{},left:0}:null;
-  game.spawns={};game.mySpawn=null;game.mySpawnShown=false;game.wmpPvp=[];game.wmpPB={};game.pvpHud=null;game.wmpRB=null;game.war=null;game.hero=null;game.heroAsked=false;game.wmpBattle=null;game.wmpCounter=null;wmAsk=false;wmCd=null;game.dims={over:null,nether:null,end:null,lava:null};game.modDimStash={};game.tt=(save&&save.tt)||null; /* timeTravelModV1 */game.ke=(save&&save.ke&&save.ke.active)?Object.assign({size:3,kills:0,surfY:64},save.ke):(game.mods&&game.mods.killexpand?{active:true,cx:0,cz:0,size:3,kills:0,surfY:64}:null); /* killExpandModV1 */game.homeMsg=null;game.gen=meta.gen||(save&&save.gen)||1;game.ctfSize=[5,10,30,100].includes(+meta.ctfSize)?+meta.ctfSize:10;game.ctf=null;world=new World(meta.seed);game.seed=meta.seed;game.worldId=meta.id;game.worldName=meta.name;game.difficulty=game.mods.hardcore?3:(game.mods.apocalypse?Math.max(1,meta.diff):meta.diff);game.randomDrops=game.mods.random;entities.length=0;particles.length=0;activeFurnaces.clear();game.plates=new Map();game.nukeTimers=new Map();game.nukeTimerDim=new Map();if(MP.active)for(const r of MP.remote.values()){r.dead=false;entities.push(r)}
+  game.spawns={};game.mySpawn=null;game.mySpawnShown=false;game.wmpPvp=[];game.wmpPB={};game.pvpHud=null;game.wmpRB=null;game.war=null;game.hero=null;game.heroAsked=false;game.wmpBattle=null;game.wmpCounter=null;wmAsk=false;wmCd=null;game.dims={over:null,nether:null,end:null,lava:null};game.modDimStash={};game.tt=(save&&save.tt)||null; /* timeTravelModV1 */game.nm=(typeof nmLoad==='function')?nmLoad(save):null; /* nightmareModV1 */game.ke=(save&&save.ke&&save.ke.active)?Object.assign({size:3,kills:0,surfY:64},save.ke):(game.mods&&game.mods.killexpand?{active:true,cx:0,cz:0,size:3,kills:0,surfY:64}:null); /* killExpandModV1 */game.homeMsg=null;game.gen=meta.gen||(save&&save.gen)||1;game.ctfSize=[5,10,30,100].includes(+meta.ctfSize)?+meta.ctfSize:10;game.ctf=null;world=new World(meta.seed);game.seed=meta.seed;game.worldId=meta.id;game.worldName=meta.name;game.difficulty=game.mods.hardcore?3:(game.mods.apocalypse?Math.max(1,meta.diff):meta.diff);game.randomDrops=game.mods.random;entities.length=0;particles.length=0;activeFurnaces.clear();game.plates=new Map();game.nukeTimers=new Map();game.nukeTimerDim=new Map();if(MP.active)for(const r of MP.remote.values()){r.dead=false;entities.push(r)}
   {const dk=dimOnlyOf();if(!save&&dk){world=dimOnlyWorld(dk);game.dims.over=null}} // dimOnlyModsV1: a new dimension-only world IS that dimension
   const p=player;if(p._godHp){p._godHp=false;p.maxHp=20}p.godPower=null;game._godAsked=false;game._godAskedWorn=false;p.mode=meta.mode;if(game.mods.nocheat){p.mode='survival'}p.inv.fill(null);p.armor.fill(null);p.off[0]=null;p.sel=0;p.hp=20;p.absorb=0;p.absorbT=0;p.coldT=0;p.frozen=false;p.koT=0;$('koov').style.opacity=0;p.effLvl={};p.swimming=false;p.hunger=20;p.sat=5;p.exh=0;p.xp=0;p.level=0;p.dead=false;p.flying=false;p.effects={};p.spawn=null;p.fireT=0;p.air=300;p.vx=p.vy=p.vz=0;p.riding=null;if(typeof lifeResetStats==='function')lifeResetStats();
   game.grok=(save&&save.grok)||null;game.mh=(save&&save.mh)||null; /* manhuntModV1 */if(game.grok&&game.grok.phase==='fight'){game.grok.phase='talk';game.grok.talkT=-60} /* grokShowdownV1 */
@@ -11187,7 +11200,7 @@ function saveWorld(){if(!world||game.state!=='playing'||game.noSave)return;const
   if(overSaveWorld){for(const c of overSaveWorld.chunks.values()){const k=c.cx+','+c.cz;if(!overSaveWorld.savedMods)overSaveWorld.savedMods={};if(!overSaveWorld.savedBents)overSaveWorld.savedBents={};if(c.mods.size)overSaveWorld.savedMods[k]=Array.from(c.mods);if(c.bents.size)overSaveWorld.savedBents[k]=Array.from(c.bents)}Object.assign(mods,overSaveWorld.savedMods||{});Object.assign(bents,overSaveWorld.savedBents||{})}
   const mobs=[],items=[];const overEnts=world.dimKey==='over'?entities:(game.dims.over?game.dims.over.ents:[]);for(const e of overEnts){if(e.dead)continue;if(e instanceof Wither&&!e.dying)mobs.push({type:'wither',x:e.x,y:e.y,z:e.z,hp:e.hp});else if(e instanceof Mob&&!e.dying&&e.type!=='grok'&&!e.grokDrone)mobs.push({type:e.type,x:e.x,y:e.y,z:e.z,hp:e.hp,baby:e.baby,growT:e.growT,sheared:e.sheared,woolId:e.woolId,prof:e.prof,tradeSeed:e.tradeSeed,vlevel:e.vlevel,vxp:e.vxp,uses:e.trades?e.trades.map(t=>t.uses):undefined,tamed:e.tamed||undefined,sitting:e.sitting||undefined,color:e.color,hspeed:e.hspeed,hjump:e.hjump,saddled:e.saddled||undefined,maxHp:e.type==='horse'?e.maxHp:undefined,size:e.size,demand:e.trades?e.trades.map(t=>t.demand||0):undefined,restocks:e.restocks,tm:e.def.soldier?e.team:undefined,nt:e.def.soldier?e.nation:undefined,kd:e.def.soldier?e.kind:undefined,gn:e.def.soldier?e.gunId:undefined,el:e.elite||undefined,od:e.def.soldier?e.order:undefined,op:e.def.soldier&&e.orderPos?e.orderPos:undefined});else if(e instanceof ItemEntity)items.push({x:e.x,y:e.y,z:e.z,id:e.stack.id,count:e.stack.count,dur:e.stack.dur,ench:e.stack.ench,items:e.stack.items})}
   const save={v:1,ch:CH,grok:game.grok||undefined,mh:game.mh||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,tt:game.tt&&game.tt.home?game.tt:undefined,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,morph:p.morph||null,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[]),bunkers:overSaveWorld&&overSaveWorld.bunkers&&overSaveWorld.bunkers.length?overSaveWorld.bunkers:undefined};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
-  const wid=game.worldId;const nt=nukeTimersSave();if(nt)save.nukeT=nt;if(game.warWins)save.warWins=game.warWins;if(game.godOwner&&MP.active&&MP.host)save.godOwner=game.godOwner;if(game.war)save.war=wmpSave();if(game.ctf&&world&&world.war2)save.ctf=ctfSave();if(game.hero)save.hero=heroSave();if(game.ke&&game.ke.active&&typeof keSave==='function')save.ke=keSave(); /* killExpandModV1 */if(game.spawns&&Object.keys(game.spawns).length)save.spawns=game.spawns;{const fz=fuseSave();if(fz)save.fusions=fz}const packed=packSave(save);SaveDB.put('ic_world_'+wid,packed).then(ok=>{if(ok)return;let done=false;try{localStorage.setItem('ic_world_'+wid,JSON.stringify(save));done=true}catch(e){}if(!done&&game.time-saveFailT>60){saveFailT=game.time;showMessage('Save failed: the browser gave no room to save. Free space by removing old worlds from the world list.')}});
+  const wid=game.worldId;const nt=nukeTimersSave();if(nt)save.nukeT=nt;if(game.warWins)save.warWins=game.warWins;if(game.godOwner&&MP.active&&MP.host)save.godOwner=game.godOwner;if(game.war)save.war=wmpSave();if(game.ctf&&world&&world.war2)save.ctf=ctfSave();if(game.hero)save.hero=heroSave();if(game.ke&&game.ke.active&&typeof keSave==='function')save.ke=keSave(); /* killExpandModV1 */if(game.nm&&game.nm.active&&typeof nmSave==='function')save.nm=nmSave(); /* nightmareModV1 */if(game.spawns&&Object.keys(game.spawns).length)save.spawns=game.spawns;{const fz=fuseSave();if(fz)save.fusions=fz}const packed=packSave(save);SaveDB.put('ic_world_'+wid,packed).then(ok=>{if(ok)return;let done=false;try{localStorage.setItem('ic_world_'+wid,JSON.stringify(save));done=true}catch(e){}if(!done&&game.time-saveFailT>60){saveFailT=game.time;showMessage('Save failed: the browser gave no room to save. Free space by removing old worlds from the world list.')}});
   try{const list=worldList();const m=list.find(w=>w.id===wid);if(m){m.played=Date.now();localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}
   if(ridePos){p.y=ridePos[1]}game.lastSave=game.time;
 }
@@ -11227,13 +11240,13 @@ function setupMenus(){
   $('btnFunDone').onclick=()=>{if(funLive){funLive=false;applyModsLive(Object.assign({},mods));for(const k in mods)mods[k]=false;mods.hazards=true;refreshFun();showMenu('pauseMenu')}else showMenu('createMenu')};$('btnFunClear').onclick=()=>{const lock=!!(funLive&&game.nocheatLock&&mods.nocheat);for(const k in mods)mods[k]=false;if(lock)mods.nocheat=true;refreshFun();if(lock)showMessage('No Cheating stays on for this world')};refreshFun();hzWireUI();
   let mode='survival',diff=2;$('btnMode').onclick=()=>{mode=mode==='survival'?'creative':'survival';$('btnMode').textContent='Game Mode: '+(mode==='survival'?'Survival':'Creative')};
   $('btnDiff').onclick=()=>{diff=(diff+1)%4;$('btnDiff').textContent='Difficulty: '+['Peaceful','Easy','Normal','Hard'][diff]};
-  $('btnCreateGo').onclick=()=>{initAudio();const _lm=typeof lifeApplyCreateMods==='function'?lifeApplyCreateMods(Object.assign({},mods)):Object.assign({},mods);if(window._keOn)_lm.killexpand=true;if(MP.createPublic){MP.createPublic=false;mpCreatePublic($('wName').value||'Public World',$('wSeed').value.trim(),mode,diff,_lm);return}newWorld($('wName').value||'New World',$('wSeed').value.trim(),mode,diff,_lm)};
+  $('btnCreateGo').onclick=()=>{initAudio();const _lm=typeof lifeApplyCreateMods==='function'?lifeApplyCreateMods(Object.assign({},mods)):Object.assign({},mods);if(window._keOn)_lm.killexpand=true;if(window._nmOn)_lm.nightmare=true;if(MP.createPublic){MP.createPublic=false;mpCreatePublic($('wName').value||'Public World',$('wSeed').value.trim(),mode,diff,_lm);return}newWorld($('wName').value||'New World',$('wSeed').value.trim(),mode,diff,_lm)};
   $('btnPlay').onclick=()=>{const w=worldList().find(w=>w.id===selWorld);if(w){initAudio();openWorld(w)}};
   $('btnDelete').onclick=()=>{if(!selWorld)return;if(!confirm('Delete this world? This cannot be undone.'))return;deleteWorldSave(selWorld);localStorage.setItem('ic_worlds',JSON.stringify(worldList().filter(w=>w.id!==selWorld)));selWorld=null;refreshWorldList()};
   let optBack='titleMenu';$('btnOptionsT').onclick=()=>{optBack='titleMenu';showMenu('optionsMenu');showOptSeed()};$('btnOptionsP').onclick=()=>{optBack='pauseMenu';showMenu('optionsMenu');showOptSeed()};$('btnOptionsBack').onclick=()=>{saveOpts();showMenu(optBack)};
   $('btnControls').onclick=()=>showMenu('controlsMenu');$('btnControlsBack').onclick=()=>showMenu('moreMenu');$('btnMore').onclick=()=>showMenu('moreMenu');$('btnMoreBack').onclick=()=>showMenu('titleMenu');try{lobbySetup()}catch(e){}try{modShareSetup()}catch(e){}try{skinSetup()}catch(e){console.error(e)}
   $('btnResume').onclick=()=>resumeGame();$('pauseMenu').addEventListener('mousedown',ev=>{if(ev.target===ev.currentTarget&&game.paused&&game.state==='playing')resumeGame()});$('btnSaveQuit').onclick=()=>quitToTitle();
-  $('btnGuideP').onclick=()=>{resumeGame();openGui('guide')};if($('btnWarBattleP'))$('btnWarBattleP').onclick=()=>{resumeGame();wbOpen()};if($('btnKillExpandP'))$('btnKillExpandP').onclick=()=>{resumeGame();if(game.ke&&game.ke.active)keStop();else keStart()};if($('wbHudBtn'))$('wbHudBtn').onclick=ev=>{ev.stopPropagation();wbOpen()};$('btnGuideInv').onclick=ev=>{ev.stopPropagation();closeGui();openGui('guide')};$('btnGuideClose').onclick=()=>closeGui();$('guideSearch').addEventListener('input',renderGuide);$('guideSearch').addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')closeGui()});$('guideCat').addEventListener('change',renderGuide);
+  $('btnGuideP').onclick=()=>{resumeGame();openGui('guide')};if($('btnWarBattleP'))$('btnWarBattleP').onclick=()=>{resumeGame();wbOpen()};if($('btnKillExpandP'))$('btnKillExpandP').onclick=()=>{resumeGame();if(game.ke&&game.ke.active)keStop();else keStart()};if($('btnNightmareP'))$('btnNightmareP').onclick=()=>{resumeGame();if(game.nm&&game.nm.active)nmStop();else nmStart()};if($('wbHudBtn'))$('wbHudBtn').onclick=ev=>{ev.stopPropagation();wbOpen()};$('btnGuideInv').onclick=ev=>{ev.stopPropagation();closeGui();openGui('guide')};$('btnGuideClose').onclick=()=>closeGui();$('guideSearch').addEventListener('input',renderGuide);$('guideSearch').addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')closeGui()});$('guideCat').addEventListener('change',renderGuide);
   $('btnModeP').onclick=()=>{if(noCheatOn()){noCheatSay();return}if(onPublicServer()){showMessage('Game mode cannot be changed on a public server');return}if(MP.active&&!MP.host){showMessage('Only the host can change the game mode');return}const p=player;p.mode=p.mode==='creative'?'survival':'creative';if(p.mode==='survival')p.flying=false;refreshModeBtn();updateHUD();updateHotbar();showMessage('Game mode: '+p.mode)};
   migrateOldSaves();checkForUpdate();setInterval(checkForUpdate,5*60*1000);$('updateBanner').onclick=()=>{location.href=location.pathname+'?v='+Date.now()};
   $('btnModMaker').onclick=()=>openModMaker('moreMenu');$('btnModMakerP').onclick=()=>openModMaker('pauseMenu');setupModMaker();
@@ -14510,6 +14523,7 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'era':case 'timetravel':case 'timemachine':ttCmd(args,say);return; // timeTravelModV1
     case 'bot':case 'bots':case 'helperbot':hbCmd(args,say);return; // helperBotsModV1
     case 'expand':case 'killexpand':case '3x3':keCmd(args,say);return; // killExpandModV1
+    case 'impossible':case 'nightmare':nmCmd(args,say);return; // nightmareModV1
     case 'landmark':case 'scene':nsCommand(args,say);return;
     case 'portal':spawnNetherPortal(say);return;
     case 'stop':case 'cancel':if(game.tpSearch)cancelBlockSearch();else say('Nothing to stop');return;
@@ -15502,7 +15516,7 @@ function loop(now){
     }
     tickPlates(dt);squadTick(dt);tickModKinds(dt);ctfTick(dt);
     supplyTick(dt);
-    howTick(dt);soldierWarTick(dt);wbTick(dt);if(typeof keTick==='function')keTick(dt);wmpTick(dt);a10Tick(dt);
+    howTick(dt);soldierWarTick(dt);wbTick(dt);if(typeof keTick==='function')keTick(dt);if(typeof nmTick==='function')nmTick(dt);wmpTick(dt);a10Tick(dt);
     mortarTick(dt);siegeTick(dt);heroTick(dt);morphTick(dt);if(typeof tickCamp==='function')tickCamp(dt);tickNukeTimers(dt);timberTick(dt);spawnTpTick(dt);tickFurnaces(dt);tickBrews(dt);tickSpawners(dt);tickTrials(dt);tickShriekers(dt);if(typeof beaconTick==='function')beaconTick();if(MP.active)mpTick(dt);
     updateMusic(dt);
     if(player.sleeping>0&&player.sleeping>2.2)$('sleepfade').style.opacity=1;
@@ -17427,6 +17441,1065 @@ function keBindMenus(){
   },400);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',keBindMenus);else setTimeout(keBindMenus,0);
+
+/* ===================== nightmareModV1: Impossible / Nightmare Mod (Standalone) ===================== */
+const NM_MOBS=['death_reaper','inferno_titan','tnt_bomber','venom_stalker','void_executioner'];
+const NM_CURSES=['Vampiric','Venomous','Volatile','Armored'];
+const NM_RT={
+  hudEl:null,
+  bannerEl:null,
+  bannerTimer:null,
+  initialized:false,
+  waveT:26,
+  lightningT:20,
+  meteorT:28,
+  acidT:52,
+  acidLeft:0,
+  acidDmgT:0,
+  blackoutT:42,
+  blackoutLeft:0,
+  structT:22,
+  warnBolt:null,
+  warnMeteor:null,
+  meteors:[],
+  lastExh:0,
+  treesThinned:false
+};
+
+function nmActive(){
+  return !!(typeof game!=='undefined'&&game.nm&&game.nm.active);
+}
+
+function nmDefaultState(){
+  return {
+    active:true,
+    wave:0,
+    deaths:0,
+    survived:0,
+    structures:0,
+    mines:[],
+    trappedChests:[],
+    structSpots:[]
+  };
+}
+
+function nmLoad(save){
+  if(save&&save.nm&&save.nm.active){
+    const s=Object.assign(nmDefaultState(),save.nm);
+    if(!Array.isArray(s.mines))s.mines=[];
+    if(!Array.isArray(s.trappedChests))s.trappedChests=[];
+    if(!Array.isArray(s.structSpots))s.structSpots=[];
+    return s;
+  }
+  if(game&&game.mods&&game.mods.nightmare)return nmDefaultState();
+  return null;
+}
+
+function nmSave(){
+  if(!game||!game.nm||!game.nm.active)return null;
+  return {
+    active:true,
+    wave:game.nm.wave|0,
+    deaths:game.nm.deaths|0,
+    survived:Math.floor(game.nm.survived||0),
+    structures:game.nm.structures|0,
+    mines:(game.nm.mines||[]).slice(-60),
+    trappedChests:(game.nm.trappedChests||[]).slice(-40),
+    structSpots:(game.nm.structSpots||[]).slice(-30)
+  };
+}
+
+function nmEnsureHud(){
+  if(!NM_RT.hudEl){
+    const el=document.createElement('div');
+    el.id='nmHud';
+    el.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:21;padding:6px 14px;background:rgba(42,6,10,.88);color:#ffe4e6;border:2px solid #ff3b4e;border-radius:8px;font:bold 13px/1.25 inherit;text-align:center;pointer-events:none;display:none;box-shadow:0 2px 14px rgba(180,0,20,.55)';
+    document.body.appendChild(el);
+    NM_RT.hudEl=el;
+  }
+  if(!NM_RT.bannerEl){
+    const bn=document.createElement('div');
+    bn.id='nmBanner';
+    bn.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:23;padding:8px 18px;background:rgba(70,8,14,.94);color:#fff0c2;border:2px solid #ff5252;border-radius:8px;font:bold 15px/1.2 inherit;text-align:center;pointer-events:none;display:none;box-shadow:0 4px 20px rgba(220,0,30,.65);letter-spacing:0.4px';
+    document.body.appendChild(bn);
+    NM_RT.bannerEl=bn;
+  }
+}
+
+function nmFmtTime(sec){
+  const s=Math.max(0,Math.floor(sec||0));
+  const m=Math.floor(s/60),r=s%60;
+  return m+':'+(r<10?'0':'')+r;
+}
+
+function nmUpdateHud(){
+  nmEnsureHud();
+  const nm=game.nm;
+  const show=!!(nm&&nm.active&&game.state==='playing'&&!game.paused&&!game.gui);
+  NM_RT.hudEl.style.display=show?'block':'none';
+  if(show){
+    const keEl=$('keHud');
+    const keVis=!!(keEl&&keEl.style.display!=='none');
+    const topPx=keVis?60:10;
+    NM_RT.hudEl.style.top=topPx+'px';
+    NM_RT.bannerEl.style.top=(topPx+52)+'px';
+    const hazards=[];
+    if(NM_RT.acidLeft>0)hazards.push('<span style="color:#7dff6b">☣ ACID RAIN</span>');
+    if(NM_RT.blackoutLeft>0)hazards.push('<span style="color:#c98bff">🌑 BLACKOUT</span>');
+    const hzTxt=hazards.length?' | '+hazards.join(' '):'';
+    NM_RT.hudEl.innerHTML='<div>☠ IMPOSSIBLE MODE | Wave <span style="color:#ff8080">'+(nm.wave|0)+'</span> | Deaths: <span style="color:#ffd166">'+(nm.deaths|0)+'</span> | Survived: <span style="color:#ff9e9e">'+nmFmtTime(nm.survived)+'</span>'+hzTxt+'</div>'
+      +'<div style="font-size:10px;font-weight:normal;color:#f5b7bd;margin-top:2px">Blood Moon • Deadly Custom Mobs • TNT Structures • Scarce Wood (/impossible)</div>';
+  }
+  const pb=$('btnNightmareP');
+  if(pb)pb.textContent='☠ Impossible Mode: '+(nm&&nm.active?'ON (Stop)':'OFF (Start)');
+}
+
+function nmHideHud(){
+  if(NM_RT.hudEl)NM_RT.hudEl.style.display='none';
+  if(NM_RT.bannerEl)NM_RT.bannerEl.style.display='none';
+}
+
+function nmFlashBanner(text,dur){
+  nmEnsureHud();
+  NM_RT.bannerEl.textContent=text;
+  NM_RT.bannerEl.style.display='block';
+  if(NM_RT.bannerTimer)clearTimeout(NM_RT.bannerTimer);
+  NM_RT.bannerTimer=setTimeout(()=>{if(NM_RT.bannerEl)NM_RT.bannerEl.style.display='none'},dur||3800);
+}
+
+// ---- Sky / Fog: Permanent Blood Moon + Acid Rain + Darkness Blackout ----
+function nmFogTint(sc,underwater,inLava){
+  if(!nmActive()||underwater||inLava||!world||world.nether||world.end||world.lava)return;
+  // Permanent crimson Blood Moon sky & fog
+  const bm=[0.34,0.045,0.06];
+  R.fogColor=[lerp(R.fogColor[0],bm[0],0.72),lerp(R.fogColor[1],bm[1],0.72),lerp(R.fogColor[2],bm[2],0.72)];
+  R.day=Math.min(R.day,0.48);
+  R.ambient=Math.max(0.14,R.ambient*0.85);
+  // Acid Rain toxic green tint
+  if(NM_RT.acidLeft>0){
+    const ac=[0.12,0.34,0.11];
+    R.fogColor=[lerp(R.fogColor[0],ac[0],0.58),lerp(R.fogColor[1],ac[1],0.58),lerp(R.fogColor[2],ac[2],0.58)];
+    R.fogStart*=0.55;R.fogEnd*=0.65;
+  }
+  // Darkness Blackout Pulse: fog pulls in super tight!
+  if(NM_RT.blackoutLeft>0){
+    const k=Math.min(1,NM_RT.blackoutLeft<0.8?NM_RT.blackoutLeft/0.8:1);
+    R.fogColor=[R.fogColor[0]*(1-0.82*k),R.fogColor[1]*(1-0.85*k),R.fogColor[2]*(1-0.82*k)];
+    R.fogStart=lerp(R.fogStart,1.5,k);
+    R.fogEnd=lerp(R.fogEnd,12,k);
+    R.ambient*=1-0.65*k;
+    R.day*=1-0.75*k;
+  }
+}
+
+// ---- Supercharging Vanilla Hostiles + Nightmare Elites ----
+function nmBoostMob(m){
+  if(!nmActive()||!m||!m.def||m.nmBoosted)return;
+  const d=m.def;
+  if(d.passive||d.animal||d.vehicle||d.soldier||m.type==='villager')return;
+  m.nmBoosted=true;
+  if(d.nmMob){
+    m.nmSpdMul=1.08;
+    m.nmAggroMul=1.35;
+    return;
+  }
+  const isBoss=!!(d.boss||m.type==='warden'||m.type==='cartoon_cat');
+  const hpMul=isBoss?1.75:2.5;
+  m.maxHp=Math.round((m.maxHp||d.hp||20)*hpMul);
+  m.hp=m.maxHp;
+  if(d.dmg>0)m.dmgOverride=Math.round(d.dmg*2.0);
+  m.nmSpdMul=1.35;
+  m.nmAggroMul=2.0;
+  // ~35% Nightmare Elite variants with special curses
+  if(!isBoss&&Math.random()<0.35){
+    m.nmElite=true;
+    m.nmCurse=NM_CURSES[floor(Math.random()*NM_CURSES.length)];
+    m.maxHp=Math.round(m.maxHp*1.25);
+    m.hp=m.maxHp;
+    m.nmSpdMul=1.45;
+  }
+}
+
+function nmModDamage(e,amount,src){
+  if(!nmActive())return amount;
+  // 2x environmental hazard damage (fall, fire, lava) on player
+  if(e===player&&src&&(src.type==='fall'||src.type==='fire'||src.type==='lava')){
+    return amount*2.0;
+  }
+  // Armored Nightmare Elites take 30% less damage
+  if(e instanceof Mob&&e.nmElite&&e.nmCurse==='Armored'){
+    amount*=0.7;
+  }
+  // Elite / Death Reaper on-hit effects against player
+  if(e===player&&src&&src.mob){
+    const m=src.mob;
+    if(m.type==='death_reaper'||(m.nmElite&&m.nmCurse==='Vampiric')){
+      m.hp=Math.min(m.maxHp,m.hp+(m.type==='death_reaper'?6:4));
+      spawnParticles('heart',m.x,m.y+m.h*0.7,m.z,3);
+    }
+    if(m.type==='venom_stalker'||(m.nmElite&&m.nmCurse==='Venomous')){
+      player.effects.poison=Math.max(player.effects.poison||0,8);
+    }
+  }
+  return amount;
+}
+
+function nmEnhanceArrow(ar,mob){
+  if(!nmActive()||!ar)return;
+  ar.flame=true;
+  if(game.nm&&(game.nm.wave|0)>=1&&Math.random()<0.35){
+    ar.onImpact=function(){
+      explode(this.x,this.y,this.z,1.6,{noBlocks:false});
+      spawnParticles('fire',this.x,this.y,this.z,10);
+    };
+  }
+}
+
+function nmOnMobDeath(m){
+  if(!m)return;
+  if(m.type==='tnt_bomber'){
+    explode(m.x,m.y+0.8,m.z,4.2,{});
+    spawnParticles('fire',m.x,m.y+1,m.z,24);
+  }else if(m.nmElite&&m.nmCurse==='Volatile'){
+    explode(m.x,m.y+0.7,m.z,2.4,{});
+  }else if(m.type==='void_executioner'){
+    spawnParticles('portal',m.x,m.y+1.5,m.z,45);
+    nmFlashBanner('☠ VOID EXECUTIONER SLAIN! IMMENSE LOOT DROPPED!',4200);
+  }
+}
+
+function nmOnPlayerDeath(){
+  if(nmActive()){
+    game.nm.deaths=(game.nm.deaths|0)+1;
+    nmUpdateHud();
+  }
+}
+
+// ---- Custom Deadly Mob Special Abilities ----
+function nmFireExplosiveOrb(m,p,pow,col){
+  const ex=m.x,ey=m.y+m.h*0.75,ez=m.z;
+  const dx=p.x-ex,dy=(p.y+0.9)-ey,dz=p.z-ez;
+  const n=Math.hypot(dx,dy,dz)||1,sp=18;
+  const orb=new Arrow(ex,ey,ez,dx/n*sp,dy/n*sp,dz/n*sp,'mob',9);
+  orb.noGravity=true;orb.fireball=true;orb.flame=true;orb.bullet=true;orb.big=true;orb.col=col||[1.8,0.45,0.08];
+  orb.onImpact=function(){
+    explode(this.x,this.y,this.z,pow||2.0,{});
+    const bx=floor(this.x),by=floor(this.y),bz=floor(this.z);
+    for(let ox=-1;ox<=1;ox++)for(let oz=-1;oz<=1;oz++){
+      if(Math.random()<0.45&&world.getBlock(bx+ox,by,bz+oz)===0&&BLOCKS[world.getBlock(bx+ox,by-1,bz+oz)].solid){
+        world.setBlock(bx+ox,by,bz+oz,81,0,{silent:true});
+      }
+    }
+    spawnParticles('fire',this.x,this.y,this.z,14);
+  };
+  entities.push(orb);
+  playSoundAt('blaze',ex,ey,ez,1.1,0.7);
+}
+
+function nmTickMob(m,dt,p,dist3,hostile){
+  if(!m||m.dead||m.dying)return;
+  if(m.nmElite&&Math.random()<dt*5){
+    spawnParticles('fire',m.x+(Math.random()-0.5)*0.6,m.y+m.h*0.7,m.z+(Math.random()-0.5)*0.6,1);
+  }
+  if(!m.def||!m.def.nmMob)return;
+  // Ambient visual particles per custom mob
+  if(m.type==='death_reaper'&&Math.random()<dt*7)spawnParticles('smoke',m.x+(Math.random()-0.5)*0.6,m.y+0.4,m.z+(Math.random()-0.5)*0.6,1);
+  if(m.type==='inferno_titan'&&Math.random()<dt*8)spawnParticles('fire',m.x+(Math.random()-0.5)*1.1,m.y+1.6,m.z+(Math.random()-0.5)*1.1,1);
+  if(m.type==='void_executioner'&&Math.random()<dt*10)spawnParticles('portal',m.x+(Math.random()-0.5)*1.3,m.y+1.8,m.z+(Math.random()-0.5)*1.3,1);
+  if(!hostile||!p||p.dead||playerHidden())return;
+  m.nmCd=(m.nmCd===undefined?2.5+Math.random()*2:m.nmCd)-dt;
+
+  if(m.type==='death_reaper'){
+    // Teleport right behind player!
+    if(m.nmCd<=0&&dist3>3.5&&dist3<36){
+      m.nmCd=5.5+Math.random()*2;
+      const bx=p.x+Math.sin(p.yaw)*2.8,bz=p.z+Math.cos(p.yaw)*2.8;
+      if(world.hasChunk(floor(bx),floor(bz))){
+        const by=findGround(bx,bz);
+        spawnParticles('smoke',m.x,m.y+1,m.z,14);
+        m.x=bx;m.y=by;m.z=bz;
+        spawnParticles('portal',m.x,m.y+1,m.z,14);
+        playSoundAt('enderman_tp',m.x,m.y,m.z,1.0,0.65);
+      }
+    }
+  }else if(m.type==='inferno_titan'){
+    // Hurl explosive magma fireball + leave fire trail
+    if(m.nmCd<=0&&dist3>3&&dist3<34){
+      m.nmCd=3.2+Math.random()*1.2;
+      nmFireExplosiveOrb(m,p,2.0,[1.8,0.45,0.08]);
+    }
+    if(m.onGround&&Math.random()<dt*1.2){
+      const bx=floor(m.x),by=floor(m.y),bz=floor(m.z);
+      if(world.getBlock(bx,by,bz)===0&&BLOCKS[world.getBlock(bx,by-1,bz)].solid)world.setBlock(bx,by,bz,81,0,{silent:true});
+    }
+  }else if(m.type==='tnt_bomber'){
+    // Lob primed TNT toward player
+    if(m.nmCd<=0&&dist3>3&&dist3<22){
+      m.nmCd=4.5+Math.random()*1.5;
+      const tnt=new TNTEntity(m.x,m.y+1.4,m.z);
+      const dx=p.x-m.x,dz=p.z-m.z,dn=Math.hypot(dx,dz)||1;
+      tnt.vx=dx/dn*9.5;tnt.vy=6.5;tnt.vz=dz/dn*9.5;tnt.fuse=2.0;
+      entities.push(tnt);
+      playSoundAt('fuse',m.x,m.y,m.z,1.0,1.2);
+    }
+  }else if(m.type==='venom_stalker'){
+    // Predator leap pounce!
+    if(m.nmCd<=0&&m.onGround&&dist3>3&&dist3<18){
+      m.nmCd=3.2+Math.random()*1.2;
+      const dx=p.x-m.x,dz=p.z-m.z,dn=Math.hypot(dx,dz)||1;
+      m.vx=dx/dn*12.5;m.vz=dz/dn*12.5;m.vy=7.2;m.onGround=false;
+      playSoundAt('spider',m.x,m.y,m.z,1.0,0.65);
+    }
+  }else if(m.type==='void_executioner'){
+    // Shockwave slam + summon Death Reapers!
+    m.nmSumCd=(m.nmSumCd===undefined?10:m.nmSumCd)-dt;
+    if(m.nmCd<=0&&dist3<28){
+      m.nmCd=5.8;
+      if(dist3<10){
+        spawnParticles('portal',m.x,m.y+1,m.z,32);
+        spawnParticles('explosion',m.x,m.y+0.5,m.z,10);
+        playSoundAt('explode',m.x,m.y,m.z,1.1,0.55);
+        damageEntity(p,11,{x:m.x,y:m.y,z:m.z,type:'mob',mob:m,kb:9});
+        p.vy=Math.max(p.vy,7.5);
+      }else{
+        nmFireExplosiveOrb(m,p,2.3,[0.95,0.2,1.6]);
+      }
+    }
+    if(m.nmSumCd<=0&&dist3<42){
+      m.nmSumCd=15;
+      const reapers=entities.filter(e=>!e.dead&&e.type==='death_reaper').length;
+      if(reapers<5){
+        for(let i=0;i<2;i++){
+          const ang=Math.random()*PI*2;
+          const sx=m.x+Math.cos(ang)*3.5,sz=m.z+Math.sin(ang)*3.5;
+          if(world.hasChunk(floor(sx),floor(sz))){
+            const sy=findGround(sx,sz);
+            entities.push(new Mob('death_reaper',sx,sy,sz));
+            spawnParticles('portal',sx,sy+1,sz,12);
+          }
+        }
+        nmFlashBanner('☠ VOID EXECUTIONER SUMMONED DEATH REAPERS!',3000);
+      }
+    }
+  }
+}
+
+// ---- 5 GENUINELY UNIQUE 3D CUSTOM MOB SILHOUETTES (NOT recolors!) ----
+function nmRenderMob(m,part,swing,hp,hy,W,N,face){
+  const t=game.time||0;
+  // 1. DEATH REAPER: Levitating hooded phantom (NO normal legs!), tattered cloak wisps, skeletal ribs, deep pointed hood, giant curved 3D scythe!
+  if(m.type==='death_reaper'){
+    const hov=Math.sin(t*3.2+m.x)*2.0;
+    const robe=[0.09,0.06,0.11],trim=[0.42,0.05,0.10],bone=[0.85,0.82,0.74],eye=[2.4,0.08,0.08],blade=[1.15,0.18,0.22],pole=[0.22,0.20,0.24];
+    // Floating jagged shadow-cloak tails (NO legs!)
+    for(let i=0;i<6;i++){
+      const a=i*PI/3;const tx=Math.cos(a)*3.4,tz=Math.sin(a)*2.6;
+      const wv=Math.sin(t*4.5+i*1.1)*0.22;
+      part([tx-1.4,-7,tz-1.2,tx+1.4,0,tz+1.2],0,11+hov,0,wv,0,wv*0.6,W,i%2===0?robe:trim);
+    }
+    // Lower tapered shroud
+    part([-4.5,10+hov,-3.2,4.5,16+hov,3.2],0,0,0,0,0,0,W,robe);
+    // Upper torso + wide tattered shoulder mantle
+    part([-5.2,16+hov,-3.5,5.2,26+hov,3.5],0,0,0,0,0,0,W,robe);
+    part([-8.5,23+hov,-4.2,8.5,27.5+hov,4.2],0,0,0,0,0,0,W,[0.14,0.05,0.12]);
+    // Skeletal ribcage bars visible on chest
+    for(let ry=18;ry<=24;ry+=2)part([-3.6,ry+hov,-3.9,3.6,ry+0.9+hov,-3.4],0,0,0,0,0,0,W,bone);
+    part([-0.7,17+hov,-3.95,0.7,25+hov,-3.4],0,0,0,0,0,0,W,bone);
+    // Deep pointed hooded head + void recess + glowing crimson eyes
+    part([-4.6,-0.5,-4.6,4.6,7.5,4.6],0,27+hov,0,hp,hy,0,W,robe); // hood cowl
+    part([-3.6,7.5,-3.2,3.6,10.5,4.2],0,27+hov,0,hp,hy,0,W,robe); // mid hood peak
+    part([-2.0,10.5,-1.2,2.0,13.5,5.5],0,27+hov,0,hp,hy,0,W,trim); // sharp pointed hood tip!
+    part([-3.5,1.0,-4.7,3.5,6.2,-3.8],0,27+hov,0,hp,hy,0,W,[0.01,0.01,0.01]); // deep pitch-black void face
+    part([-2.6,3.4,-4.9,-0.8,4.9,-4.4],0,27+hov,0,hp,hy,0,W,eye); // glowing red left eye
+    part([0.8,3.4,-4.9,2.6,4.9,-4.4],0,27+hov,0,hp,hy,0,W,eye);   // glowing red right eye
+    // Left reaching skeletal claw arm
+    const la=-0.55+swing*0.5;
+    part([-2,-10,-1.8,1.5,0,1.8],-6.8,25+hov,0,la,0,0.12,W,robe);
+    part([-1.6,-13,-2.2,1.2,-9.5,1.2],-6.8,25+hov,0,la,0,0.12,W,bone);
+    // Right arm wielding GIANT CURVED 3D DEATH SCYTHE!
+    const ra=-0.75+Math.sin(t*3.8)*0.22-swing*0.6;
+    part([-1.5,-10,-1.8,2.0,0,1.8],6.8,25+hov,0,ra,0,-0.1,W,robe);
+    part([-0.8,-14,-22,0.8,-12,14],6.8,25+hov,0,ra,0,-0.1,W,pole);      // long dark-iron scythe shaft
+    part([-1.1,-16,-24,1.1,-10,-21],6.8,25+hov,0,ra,0,-0.1,W,trim);     // scythe collar
+    part([-1.2,-15,-28,1.2,-11,-22],6.8,25+hov,0,ra,0,-0.1,W,blade);    // curved blade seg 1
+    part([-1.0,-18,-33,1.0,-13,-27],6.8,25+hov,0,ra,0,-0.1,W,blade);    // curved blade seg 2
+    part([-0.7,-23,-36,0.7,-17,-31],6.8,25+hov,0,ra,0,-0.1,W,[1.6,0.3,0.3]); // razor scythe tip!
+    return true;
+  }
+
+  // 2. INFERNO TITAN: Massive broad-shouldered volcanic colossus with obsidian horns, back magma vents, boulder crusher-fist & fireball-cannon arm!
+  if(m.type==='inferno_titan'){
+    const rock=[0.16,0.12,0.14],lava=[1.9,0.55,0.08],ember=[2.2,0.95,0.18],horn=[0.08,0.05,0.12];
+    const pulse=0.85+0.25*Math.sin(t*5);
+    const lavaP=[lava[0]*pulse,lava[1]*pulse,lava[2]*pulse];
+    // Massive basalt pillar legs
+    part([-7.5,-14,-4, -1.5,0,4],0,14,0,swing*0.7,0,0,N,rock);
+    part([-6.5,-9,-4.3,-2.5,-5,4.3],0,14,0,swing*0.7,0,0,W,lavaP);
+    part([1.5,-14,-4,  7.5,0,4],0,14,0,-swing*0.7,0,0,N,rock);
+    part([2.5,-9,-4.3, 6.5,-5,4.3],0,14,0,-swing*0.7,0,0,W,lavaP);
+    // Huge V-tapered broad-shouldered volcanic torso
+    part([-6.5,14,-5,6.5,22,5],0,0,0,0,0,0,N,rock);
+    part([-11.5,22,-6.5,11.5,35,6.5],0,0,0,0,0,0,N,[0.20,0.13,0.14]);
+    // Pulsing molten magma core on chest
+    part([-4.5,24,-7.0,4.5,32,-6.1],0,0,0,0,0,0,W,lavaP);
+    part([-2.5,26,-7.3,2.5,30,-6.8],0,0,0,0,0,0,W,ember);
+    // 4 angled glowing magma exhaust vents jutting from back!
+    for(const [vx,vy] of [[-7,33],[7,33],[-4.5,28],[4.5,28]]){
+      part([vx-2,0,0,vx+2,7,4],0,vy,5.5,0.55,0,0,N,rock);
+      part([vx-1.3,6,0.6,vx+1.3,8.5,3.4],0,vy,5.5,0.55,0,0,W,ember);
+    }
+    // Armored horned head + twin curved obsidian horns!
+    part([-4.5,0,-4.5,4.5,8,4.5],0,35,0,hp,hy,0,N,rock);
+    part([-3.5,3.2,-4.8,3.5,5.0,-4.2],0,35,0,hp,hy,0,W,ember); // fiery visor slit
+    for(const sg of [-1,1]){
+      part([sg*4.5-1,5,-1.5,sg*4.5+1,10,1.5],0,35,0,hp,hy,0,W,horn);
+      part([sg*6.5-1,9,-1.5,sg*6.5+1,14,1.5],0,35,0,hp,hy,0,W,horn);
+      part([sg*8.0-0.8,13,-1.2,sg*8.0+0.8,17.5,1.2],0,35,0,hp,hy,0,W,lavaP);
+    }
+    // Left arm: OVERSIZED ROCKY CRUSHER-FIST!
+    part([-4.5,-13,-3.5,0,0,3.5],-11.5,33,0,-swing*0.65,0,0.08,N,rock);
+    part([-6.2,-22,-5.0,1.4,-12,5.0],-11.5,33,0,-swing*0.65,0,0.08,N,[0.24,0.14,0.12]);
+    part([-5.5,-20,-5.3,0.7,-15,5.3],-11.5,33,0,-swing*0.65,0,0.08,W,lavaP);
+    // Right arm: BLAZING FIREBALL-CANNON FOREARM!
+    part([0,-11,-3.5,4.5,0,3.5],11.5,33,0,-0.65+swing*0.35,0,-0.06,N,rock);
+    part([-0.8,-17,-9.5,5.6,-9.5,3.5],11.5,33,0,-0.65+swing*0.35,0,-0.06,W,[0.18,0.16,0.20]); // cannon barrel
+    part([0.2,-15.8,-10.8,4.6,-10.8,-8.8],11.5,33,0,-0.65+swing*0.35,0,-0.06,W,ember); // white-hot muzzle!
+    return true;
+  }
+
+  // 3. TNT BOMBER: Short hunched goblin demolitionist with oversized goggles, huge strapped TNT-keg backpack + sparking fuse, holding primed TNT overhead!
+  if(m.type==='tnt_bomber'){
+    const skin=[0.55,0.16,0.14],vest=[0.22,0.18,0.16],tntR=[0.95,0.14,0.12],tntW=[0.96,0.94,0.90],gog=[0.18,0.95,1.15],rim=[0.95,0.78,0.15];
+    const flash=(Math.sin(t*14)>0.2)?[1.8,1.8,1.8]:tntR;
+    // Squat scuttling legs
+    part([-4.5,-8,-2.2,-0.8,0,2.2],0,8,0,swing*1.2,0,0,W,vest);
+    part([0.8,-8,-2.2,4.5,0,2.2],0,8,0,-swing*1.2,0,0,W,vest);
+    // Hunched demolitionist torso leaning forward
+    part([-4.8,8,-3.5,4.8,17.5,3.5],0,0,0,0.22,0,0,W,vest);
+    // HUGE strapped TNT-KEG BACKPACK on its back + sparking fuse!
+    part([-6.2,9.5,3.2,6.2,22.5,11.5],0,0,0,0.18,0,0,W,tntR);
+    part([-6.4,13.5,3.0,6.4,18.5,11.7],0,0,0,0.18,0,0,W,tntW); // white TNT stripe
+    part([-0.9,22.5,6.8,0.9,26.5,8.6],0,0,0,0.18,0,0,W,[0.35,0.32,0.28]); // fuse cord
+    part([-1.6,26.0,6.2,1.6,29.0,9.2],0,0,0,0.18,0,0,W,(Math.sin(t*22)>0)?[2.4,1.6,0.2]:[2.0,0.4,0.1]); // sparking fuse!
+    // Goblin head with pointed ears & OVERSIZED GOGGLES!
+    part([-4.2,-0.5,-5.5,4.2,6.5,2.2],0,17.5,-1.5,hp,hy,0,W,skin);
+    part([-7.5,2.5,-2.5,-4.2,5.0,-0.5],0,17.5,-1.5,hp,hy,0,W,skin); // left goblin ear
+    part([4.2,2.5,-2.5,7.5,5.0,-0.5],0,17.5,-1.5,hp,hy,0,W,skin);   // right goblin ear
+    part([-4.6,2.0,-6.2,-0.3,5.8,-5.2],0,17.5,-1.5,hp,hy,0,W,rim);  // left goggle rim
+    part([0.3,2.0,-6.2,4.6,5.8,-5.2],0,17.5,-1.5,hp,hy,0,W,rim);    // right goggle rim
+    part([-3.8,2.7,-6.5,-1.0,5.1,-5.9],0,17.5,-1.5,hp,hy,0,W,gog);  // left glowing lens
+    part([1.0,2.7,-6.5,3.8,5.1,-5.9],0,17.5,-1.5,hp,hy,0,W,gog);    // right glowing lens
+    // BOTH arms raised overhead holding a PRIMED FLASHING TNT BLOCK!
+    const bob=Math.sin(t*8)*1.0;
+    part([-7.2,0,-1.8,-4.5,11,1.8],0,16.5+bob,-1,0,0,0.18,W,skin);
+    part([4.5,0,-1.8,7.2,11,1.8],0,16.5+bob,-1,0,0,-0.18,W,skin);
+    part([-5.2,25.5+bob,-5.8,5.2,35.5+bob,4.6],0,0,0,0,0,0,W,flash); // flashing primed TNT overhead!
+    part([-5.4,28.8+bob,-6.0,5.4,32.2+bob,4.8],0,0,0,0,0,0,W,tntW);  // TNT label band
+    return true;
+  }
+
+  // 4. VENOM STALKER: Low-slung 6-legged scorpion/mantis predator with twin curved front scythe-pincers, glowing neon-green venom sacs & arching scorpion stinger tail!
+  if(m.type==='venom_stalker'){
+    const chit=[0.09,0.16,0.11],dark=[0.05,0.09,0.07],ven=[0.22,2.2,0.35],claw=[0.16,0.45,0.20];
+    const vp=0.82+0.25*Math.sin(t*6);const venP=[ven[0]*vp,ven[1]*vp,ven[2]*vp];
+    // Low-slung armored carapace body
+    part([-6.5,6,-11,6.5,13,9],0,0,0,0,0,0,W,chit);
+    part([-5.0,12,-8,5.0,15,6],0,0,0,0,0,0,W,dark);
+    // Glowing neon-green venom sacs bulging along both flanks
+    part([-8.5,7.5,-6,-6.2,12.5,4],0,0,0,0,0,0,W,venP);
+    part([6.2,7.5,-6,8.5,12.5,4],0,0,0,0,0,0,W,venP);
+    // 6 articulated outward-splayed insect legs (3 per side!)
+    const legZ=[-7,0,7];
+    for(let i=0;i<3;i++){
+      const z=legZ[i];const sg=(i%2===0?1:-1);const sc=swing*sg*0.8;
+      // Left leg (upper femur + lower tibia)
+      part([-9,-1.2,-1.2,0,1.2,1.2],-6.2,9,z,0,sc*0.5,0.38,W,dark);
+      part([-15,-8.5,-1.0,-8.5,0.5,1.0],-6.2,9,z,0,sc*0.5,0.18,W,chit);
+      // Right leg
+      part([0,-1.2,-1.2,9,1.2,1.2],6.2,9,z,0,-sc*0.5,-0.38,W,dark);
+      part([8.5,-8.5,-1.0,15,0.5,1.0],6.2,9,z,0,-sc*0.5,-0.18,W,chit);
+    }
+    // Flat predator head + 4 glowing lime eyes + twin snapping curved scythe-pincers!
+    part([-5.2,-2.5,-7.5,5.2,3.5,0],0,10,-11,hp*0.5,hy*0.6,0,W,dark);
+    for(const ex of [-3.5,-1.4,1.4,3.5])part([ex-0.7,0.5,-7.8,ex+0.7,2.0,-7.2],0,10,-11,hp*0.5,hy*0.6,0,W,venP);
+    const snap=Math.sin(t*7)*0.22;
+    for(const sg of [-1,1]){
+      part([sg*4.5-1.2,-2,-13,sg*4.5+1.2,1,-4],0,10,-11,0,sg*snap,0,W,claw);
+      part([sg*2.5-1.0,-2,-18,sg*5.5+0.5,0.8,-12],0,10,-11,0,sg*(snap-0.35),0,W,venP); // curved front pincer tips!
+    }
+    // 5-SEGMENT ARCHING SCORPION STINGER TAIL curving high over its back!
+    const tw=Math.sin(t*4.5)*0.12;
+    part([-2.6,10,8,2.6,15,14],0,0,0,0,0,tw,W,chit);
+    part([-2.2,14,11,2.2,21,16],0,0,0,0,0,tw,W,dark);
+    part([-2.0,20,7,2.0,26,13],0,0,0,0,0,tw,W,chit);
+    part([-1.8,24,0,1.8,29,8],0,0,0,0,0,tw,W,dark);
+    part([-1.5,24,-6,1.5,28.5,1],0,0,0,0,0,tw,W,claw);
+    part([-1.2,20.5,-9.5,1.2,26,-5.5],0,0,0,0,0,tw,W,venP); // glowing neon-green venom stinger barb!
+    return true;
+  }
+
+  // 5. VOID EXECUTIONER (BOSS): Towering levitating FOUR-ARMED boss, floating obsidian crown, twin jagged purple energy wings, orbiting void crystal ring, twin void greatswords!
+  if(m.type==='void_executioner'){
+    const hov=Math.sin(t*2.4)*2.5;
+    const obs=[0.08,0.05,0.14],arm=[0.16,0.09,0.28],glow=[1.55,0.28,2.35],wing=[1.05,0.18,1.75],blade=[1.85,0.45,2.55];
+    // Floating tapered void-robe lower body (no legs!)
+    part([-5.5,6+hov,-3.8,5.5,15+hov,3.8],0,0,0,0,0,0,W,obs);
+    part([-3.5,2+hov,-2.5,3.5,7+hov,2.5],0,0,0,0,0,0,W,arm);
+    // Broad armored dark-obsidian torso + pulsing magenta void core
+    part([-8.5,15+hov,-5,8.5,31+hov,5],0,0,0,0,0,0,W,obs);
+    part([-10.5,26+hov,-5.8,10.5,32+hov,5.8],0,0,0,0,0,0,W,arm);
+    part([-3.2,20+hov,-5.4,3.2,27+hov,-4.6],0,0,0,0,0,0,W,glow);
+    // Angular horned helm + glowing violet eyes + LEVITATING 4-SPIRE OBSIDIAN CROWN!
+    part([-4.8,0,-4.8,4.8,8.5,4.8],0,32+hov,0,hp,hy,0,W,obs);
+    part([-3.2,3.5,-5.1,-0.9,5.2,-4.5],0,32+hov,0,hp,hy,0,W,glow);
+    part([0.9,3.5,-5.1,3.2,5.2,-4.5],0,32+hov,0,hp,hy,0,W,glow);
+    const crY=10.5+Math.sin(t*4)*1.0;
+    part([-5.5,crY,-5.5,5.5,crY+2.0,5.5],0,32+hov,0,0,t*0.8,0,W,arm); // floating crown ring
+    for(const [cx,cz] of [[-4.8,-4.8],[4.8,-4.8],[-4.8,4.8],[4.8,4.8]]){
+      part([cx-1.0,crY+2,cz-1.0,cx+1.0,crY+6.5,cz+1.0],0,32+hov,0,0,t*0.8,0,W,glow); // 4 glowing crown spires!
+    }
+    // TWIN MASSIVE JAGGED PURPLE ENERGY WINGS flapping behind back!
+    const flap=Math.sin(t*3.0)*0.24;
+    for(const sg of [-1,1]){
+      part([sg*4,0,-1,sg*18,7,1],0,27+hov,5.5,0,sg*(0.35+flap),sg*0.18,W,wing);
+      part([sg*10,5,-0.8,sg*25,13,0.8],0,27+hov,5.5,0,sg*(0.35+flap),sg*0.32,W,glow);
+      part([sg*7,-5,-0.8,sg*20,1,0.8],0,27+hov,5.5,0,sg*(0.35+flap),sg*-0.12,W,arm);
+    }
+    // ORBITING RING OF 6 GLOWING VOID CRYSTALS around waist!
+    for(let i=0;i<6;i++){
+      const ang=t*2.1+i*(PI/3);
+      const cx=Math.cos(ang)*12.5,cz=Math.sin(ang)*12.5,cy=16+hov+Math.sin(t*4+i)*1.5;
+      part([cx-1.3,cy-2.4,cz-1.3,cx+1.3,cy+2.4,cz+1.3],0,0,0,0,0,0,W,i%2===0?glow:blade);
+    }
+    // FOUR ARTICULATED ARMS: Upper 2 hold TWIN VOID GREATSWORDS, lower 2 crackle with void energy!
+    const uSw=Math.sin(t*3.5)*0.25-0.65;
+    for(const sg of [-1,1]){
+      // Upper arm + massive Void Greatsword!
+      part([sg>0?0:-3.5,-13,-2.2,sg>0?3.5:0,0,2.2],sg*10.5,30+hov,0,uSw+sg*swing*0.4,0,sg*-0.15,W,arm);
+      part([sg*1.8-0.9,-13.5,-26,sg*1.8+0.9,-10.5,-1],sg*10.5,30+hov,0,uSw+sg*swing*0.4,0,sg*-0.15,W,blade); // huge greatsword blade!
+      part([sg*1.8-3.0,-14.5,-6,sg*1.8+3.0,-9.5,-3.5],sg*10.5,30+hov,0,uSw+sg*swing*0.4,0,sg*-0.15,W,obs);   // crossguard
+      // Lower arm crackling with void gauntlets!
+      part([sg>0?0:-3.0,-11,-1.8,sg>0?3.0:0,0,1.8],sg*9.0,21+hov,0,-0.4-sg*swing*0.5,0,sg*-0.28,W,obs);
+      part([sg>0?-0.4:-3.6,-14,-2.4,sg>0?3.6:0.4,-9.5,2.4],sg*9.0,21+hov,0,-0.4-sg*swing*0.5,0,sg*-0.28,W,glow);
+    }
+    return true;
+  }
+  return false;
+}
+
+// ---- Ultra-Scarce Wood: Thin ~92% of nearby existing trees when toggled on ----
+function nmThinNearbyTrees(){
+  if(!world||!player)return 0;
+  const px=floor(player.x),pz=floor(player.z);
+  const LOGS=new Set([15,44,46]),LEAVES=new Set([16,45,47]);
+  const clusters=[];
+  const seen=new Set();
+  for(let dx=-44;dx<=44;dx+=2){
+    for(let dz=-44;dz<=44;dz+=2){
+      const wx=px+dx,wz=pz+dz;
+      if(!world.hasChunk(wx,wz))continue;
+      const top=findGround(wx,wz);
+      for(let y=Math.max(40,top-4);y<=Math.min(CH-2,top+16);y++){
+        const b=world.getBlock(wx,y,wz);
+        if(LOGS.has(b)){
+          const gx=floor(wx/7),gz=floor(wz/7),key=gx+','+gz;
+          if(!seen.has(key)){seen.add(key);clusters.push([wx,wz])}
+          break;
+        }
+      }
+    }
+  }
+  let removed=0;
+  // Keep at most ~8% (min 1 distant tree if many exist)
+  const keepIdx=clusters.length>2?floor(Math.random()*clusters.length):-1;
+  clusters.forEach((cl,idx)=>{
+    if(idx===keepIdx)return;
+    if(Math.random()>0.92)return;
+    const [cx,cz]=cl;
+    for(let ox=-4;ox<=4;ox++)for(let oz=-4;oz<=4;oz++){
+      if(!world.hasChunk(cx+ox,cz+oz))continue;
+      for(let y=45;y<Math.min(CH-1,115);y++){
+        const b=world.getBlock(cx+ox,y,cz+oz);
+        if(LOGS.has(b)||LEAVES.has(b))world.setBlock(cx+ox,y,cz+oz,0,0,{silent:true});
+      }
+    }
+    removed++;
+  });
+  return removed;
+}
+
+// ---- Rigged Mimic / Booby-Trapped Chests ----
+function nmPopulateChest(x,y,z){
+  world.setBlock(x,y,z,39,0,{silent:true});
+  const be=world.getBlockEntity(x,y,z,()=>({items:new Array(27).fill(null)}));
+  if(be){
+    be.items=new Array(27).fill(null);
+    const loot=[
+      {id:263,count:2+floor(Math.random()*4)}, // diamonds
+      {id:260,count:4+floor(Math.random()*6)}, // iron ingots
+      {id:262,count:3+floor(Math.random()*5)}, // gold ingots
+      {id:308,count:1+floor(Math.random()*2)}, // golden apples
+      {id:284,count:12+floor(Math.random()*16)}, // arrows
+      {id:32,count:8+floor(Math.random()*8)},  // torches
+      {id:275,count:4+floor(Math.random()*4)}  // cooked pork
+    ];
+    loot.forEach((it,i)=>{be.items[i*3+1]=it});
+  }
+  if(game.nm){
+    const key=x+','+y+','+z;
+    if(!game.nm.trappedChests.includes(key))game.nm.trappedChests.push(key);
+  }
+}
+
+function nmOnChestOpen(x,y,z){
+  if(!nmActive()||!game.nm||!Array.isArray(game.nm.trappedChests))return;
+  const key=x+','+y+','+z;
+  const idx=game.nm.trappedChests.indexOf(key);
+  if(idx<0)return;
+  game.nm.trappedChests.splice(idx,1);
+  if(Math.random()<0.55){
+    // Delayed TNT click under the chest!
+    nmFlashBanner('💣 BOOBY-TRAPPED CHEST! GET BACK!',3500);
+    playSoundAt('fuse',x+0.5,y,z+0.5,1.2,1.1);
+    const tnt=new TNTEntity(x+0.5,y-0.5,z+0.5);
+    tnt.fuse=1.6;tnt.vy=3.5;
+    entities.push(tnt);
+  }else{
+    // Mimic Death Reaper ambush!
+    nmFlashBanner('☠ CURSED MIMIC CHEST! DEATH REAPER AMBUSH!',3500);
+    playSoundAt('enderman_tp',x+0.5,y+1,z+0.5,1.1,0.6);
+    const r=new Mob('death_reaper',x+0.5+(Math.random()<0.5?2.5:-2.5),y+0.5,z+0.5+(Math.random()<0.5?2.5:-2.5));
+    entities.push(r);
+  }
+}
+
+function nmRegisterMine(x,y,z){
+  world.setBlock(x,y,z,28,0,{silent:true}); // real TNT block!
+  if(world.getBlock(x,y+1,z)===0)world.setBlock(x,y+1,z,90,0,{silent:true}); // stone pressure plate on top!
+  if(game.nm){
+    game.nm.mines=game.nm.mines||[];
+    game.nm.mines.push([x,y,z]);
+    if(game.nm.mines.length>80)game.nm.mines.shift();
+  }
+}
+
+// ---- 3 Brand-New Extremely Deadly Booby-Trapped Structures (with real TNT & traps!) ----
+function nmSpawnStructure(kind,originX,originZ,announce){
+  if(!world||!player)return null;
+  const kinds=['pyramid','tower','vault'];
+  const k=(kind&&kinds.includes(kind))?kind:kinds[floor(Math.random()*kinds.length)];
+  const ang=Math.random()*PI*2;
+  const dist=20+floor(Math.random()*12);
+  const cx=originX!==undefined?floor(originX):floor(player.x+Math.cos(ang)*dist);
+  const cz=originZ!==undefined?floor(originZ):floor(player.z+Math.sin(ang)*dist);
+  if(!world.hasChunk(cx,cz))return null;
+  const gy=Math.max(40,findGround(cx,cz));
+  const setB=(x,y,z,id)=>{if(y>1&&y<CH-2&&world.hasChunk(x,z))world.setBlock(x,y,z,id,0,{silent:true})};
+  const fill=(x0,y0,z0,x1,y1,z1,id)=>{
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++)setB(x,y,z,id);
+  };
+  let name='';
+
+  if(k==='pyramid'){
+    name='TNT Death Pyramid';
+    // Clear interior & build foundation
+    fill(cx-8,gy-2,cz-8,cx+8,gy-1,cz+8,31); // obsidian base
+    fill(cx-8,gy,cz-8,cx+8,gy+9,cz+8,0);
+    // 2-wide glowing LAVA MOAT around pyramid!
+    for(let dx=-8;dx<=8;dx++)for(let dz=-8;dz<=8;dz++){
+      if(Math.max(abs(dx),abs(dz))>=7){
+        setB(cx+dx,gy-1,cz+dz,9); // lava moat!
+        setB(cx+dx,gy-2,cz+dz,31);
+      }
+    }
+    // Narrow stone-brick bridge across moat with TNT trap!
+    fill(cx-1,gy-1,cz-8,cx+1,gy-1,cz-6,52);
+    // Stepped obsidian & blackstone pyramid (13x13 base -> 7 high)
+    for(let lv=0;lv<7;lv++){
+      const r=6-lv;
+      for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+        if(abs(dx)===r||abs(dz)===r||lv===6){
+          setB(cx+dx,gy+lv,cz+dz,(lv%2===0)?31:141);
+        }
+      }
+    }
+    // Entrance doorway facing -Z
+    fill(cx-1,gy,cz-6,cx+1,gy+2,cz-5,0);
+    setB(cx-2,gy+2,cz-6,126);setB(cx+2,gy+2,cz-6,126); // magma glow accents
+    // Real TNT floor traps + pressure plates!
+    nmRegisterMine(cx,gy-1,cz-7);
+    nmRegisterMine(cx,gy-1,cz-4);
+    nmRegisterMine(cx-3,gy-1,cz);
+    nmRegisterMine(cx+3,gy-1,cz);
+    // Interior lava pitfall corners
+    setB(cx-3,gy-1,cz-3,9);setB(cx+3,gy-1,cz-3,9);setB(cx-3,gy-1,cz+3,9);setB(cx+3,gy-1,cz+3,9);
+    // Rigged Mimic Treasure Chest at center!
+    nmPopulateChest(cx,gy,cz);
+    setB(cx,gy-1,cz,28); // real TNT right under chest!
+    // Deadly guards
+    entities.push(new Mob('death_reaper',cx-3.5,gy+1,cz-8.5));
+    entities.push(new Mob('tnt_bomber',cx+3.5,gy+1,cz-8.5));
+  }else if(k==='tower'){
+    name='Cursed Doom Tower';
+    fill(cx-5,gy-2,cz-5,cx+5,gy-1,cz+5,31);
+    fill(cx-5,gy,cz-5,cx+5,gy+14,cz+5,0);
+    // Tall obsidian & magma fortress tower (9x9, 12 high)
+    for(let y=0;y<12;y++){
+      for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++){
+        if(abs(dx)===4||abs(dz)===4){
+          const isCorner=abs(dx)===4&&abs(dz)===4;
+          setB(cx+dx,gy+y,cz+dz,isCorner?31:(y%3===0?126:88));
+        }
+      }
+    }
+    // Crenellated battlements & lava drop chutes pouring down corners
+    for(let dx=-4;dx<=4;dx+=2){setB(cx+dx,gy+12,cz-4,31);setB(cx+dx,gy+12,cz+4,31)}
+    for(let dz=-4;dz<=4;dz+=2){setB(cx-4,gy+12,cz+dz,31);setB(cx+4,gy+12,cz+dz,31)}
+    for(let y=1;y<=10;y++){setB(cx-5,gy+y,cz-4,9);setB(cx+5,gy+y,cz+4,9)} // lava chutes!
+    // Magma trap floor inside + doorway
+    fill(cx-3,gy-1,cz-3,cx+3,gy-1,cz+3,126);
+    fill(cx-1,gy,cz-4,cx+1,gy+2,cz-4,0);
+    // Hidden TNT mines around entrance & inside
+    nmRegisterMine(cx,gy-1,cz-5);
+    nmRegisterMine(cx-2,gy-1,cz-2);
+    nmRegisterMine(cx+2,gy-1,cz+2);
+    nmRegisterMine(cx,gy-1,cz+1);
+    // Top roof & rigged treasure chest
+    fill(cx-3,gy+11,cz-3,cx+3,gy+11,cz+3,141);
+    nmPopulateChest(cx,gy+12,cz);
+    setB(cx,gy+11,cz,28);
+    entities.push(new Mob('inferno_titan',cx,gy+1,cz-7));
+    entities.push(new Mob('tnt_bomber',cx+4,gy+1,cz-6));
+  }else{
+    name='Booby-Trapped Treasure Vault';
+    fill(cx-6,gy-2,cz-6,cx+6,gy-1,cz+6,31);
+    fill(cx-6,gy,cz-6,cx+6,gy+7,cz+6,0);
+    // Gold & gilded-blackstone trimmed obsidian vault
+    for(let y=0;y<6;y++){
+      for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++){
+        if(abs(dx)===5||abs(dz)===5){
+          const trim=(y===0||y===5||abs(dx)===5&&abs(dz)===5);
+          setB(cx+dx,gy+y,cz+dz,trim?24:142); // gold block trim + gilded blackstone walls!
+        }
+      }
+    }
+    fill(cx-5,gy+6,cz-5,cx+5,gy+6,cz+5,31);
+    fill(cx-3,gy+6,cz-3,cx+3,gy+6,cz+3,24); // gleaming gold crown roof
+    // Iron-barred windows & doorway
+    fill(cx-1,gy,cz-5,cx+1,gy+2,cz-5,0);
+    setB(cx-3,gy+2,cz-5,170);setB(cx+3,gy+2,cz-5,170);
+    // Tempting gold pedestal with TNT right underneath & doorway mines!
+    fill(cx-1,gy-1,cz-1,cx+1,gy-1,cz+1,24);
+    nmPopulateChest(cx,gy,cz);
+    setB(cx,gy-1,cz,28);
+    nmRegisterMine(cx,gy-1,cz-5);
+    nmRegisterMine(cx-2,gy-1,cz-3);
+    nmRegisterMine(cx+2,gy-1,cz-3);
+    nmRegisterMine(cx,gy-1,cz-2);
+    entities.push(new Mob('venom_stalker',cx-3.5,gy+1,cz-7.5));
+    entities.push(new Mob('death_reaper',cx+3.5,gy+1,cz-7.5));
+  }
+
+  if(game.nm){
+    game.nm.structures=(game.nm.structures|0)+1;
+    game.nm.structSpots=game.nm.structSpots||[];
+    game.nm.structSpots.push([cx,gy,cz,k]);
+  }
+  if(announce!==false){
+    nmFlashBanner('☠ DEADLY STRUCTURE: '+name.toUpperCase()+' RIGGED WITH TNT!',4200);
+    showMessage('☠ A deadly '+name+' spawned at ('+cx+', '+gy+', '+cz+') — watch for TNT traps!');
+  }
+  return {kind:k,name,x:cx,y:gy,z:cz};
+}
+
+// ---- Blood Moon Wave Spawner (featuring all 5 custom mobs + Void Executioner Boss every 3rd wave!) ----
+function nmSpawnWave(say){
+  if(!world||!player||!nmActive())return 0;
+  game.nm.wave=(game.nm.wave|0)+1;
+  const w=game.nm.wave;
+  const isBossWave=(w%3===0);
+  const count=Math.min(10,4+w);
+  const pool=['death_reaper','inferno_titan','tnt_bomber','venom_stalker','skeleton','zombie','creeper'];
+  let spawned=0;
+  for(let i=0;i<count;i++){
+    const ang=(i/count)*PI*2+Math.random()*0.4;
+    const dist=11+Math.random()*9;
+    const sx=player.x+Math.cos(ang)*dist,sz=player.z+Math.sin(ang)*dist;
+    if(!world.hasChunk(floor(sx),floor(sz)))continue;
+    const sy=findGround(sx,sz);
+    // Guarantee custom deadly mobs in every wave!
+    const type=(i<4)?NM_MOBS[i]:pool[floor(Math.random()*pool.length)];
+    const m=new Mob(type,sx,sy,sz);
+    entities.push(m);
+    spawnParticles('portal',sx,sy+1,sz,10);
+    spawned++;
+  }
+  if(isBossWave){
+    const bx=player.x+Math.cos(player.yaw)*14,bz=player.z+Math.sin(player.yaw)*14;
+    if(world.hasChunk(floor(bx),floor(bz))){
+      const by=findGround(bx,bz);
+      entities.push(new Mob('void_executioner',bx,by,bz));
+      spawnParticles('portal',bx,by+2,bz,35);
+      spawned++;
+    }
+    nmFlashBanner('☠ BLOOD MOON WAVE '+w+' — VOID EXECUTIONER BOSS ARRIVES!',4800);
+  }else{
+    nmFlashBanner('☠ BLOOD MOON WAVE '+w+' — '+spawned+' DEADLY MOBS HUNTING YOU!',4000);
+  }
+  // Drop a sneaky proximity landmine nearby on waves!
+  const ma=Math.random()*PI*2;
+  const mx=floor(player.x+Math.cos(ma)*7),mz=floor(player.z+Math.sin(ma)*7);
+  if(world.hasChunk(mx,mz)){
+    const my=findGround(mx,mz)-1;
+    if(my>10)nmRegisterMine(mx,my,mz);
+  }
+  playSound('thunder',0.9,0.7);
+  nmUpdateHud();
+  if(say)say('☠ Blood Moon Wave '+w+' unleashed ('+spawned+' deadly mobs)!');
+  return spawned;
+}
+
+// ---- Main Impossible Mode Tick ----
+function nmHasRoof(p){
+  const bx=floor(p.x),bz=floor(p.z),by=floor(p.y+2);
+  for(let y=by;y<Math.min(CH-1,by+24);y++){
+    const b=world.getBlock(bx,y,bz);
+    if(b!==0&&BLOCKS[b]&&BLOCKS[b].solid)return true;
+  }
+  return false;
+}
+
+function nmTick(dt){
+  if(!nmActive()||game.state!=='playing'||game.paused||!world||!player)return;
+  const nm=game.nm;
+  nm.survived=(nm.survived||0)+dt;
+
+  // Thin nearby trees once when starting in an existing world
+  if(!NM_RT.treesThinned){
+    NM_RT.treesThinned=true;
+    if((nm.survived||0)<3)nmThinNearbyTrees();
+  }
+
+  // 1.8x faster hunger/energy drain
+  if(!player.dead&&player.mode!=='creative'){
+    if(player.exh>NM_RT.lastExh){
+      const dExh=player.exh-NM_RT.lastExh;
+      player.exh+=dExh*0.8;
+    }
+    NM_RT.lastExh=player.exh||0;
+  }
+
+  // Check proximity TNT landmines!
+  if(Array.isArray(nm.mines)&&nm.mines.length&&!player.dead){
+    for(let i=nm.mines.length-1;i>=0;i--){
+      const [mx,my,mz]=nm.mines[i];
+      if(world.getBlock(mx,my,mz)!==28){nm.mines.splice(i,1);continue}
+      const dist=Math.hypot(player.x-(mx+0.5),player.z-(mz+0.5));
+      if(dist<2.3&&abs(player.y-(my+1))<2.5){
+        nm.mines.splice(i,1);
+        world.setBlock(mx,my,mz,0,0,{silent:true});
+        if(world.getBlock(mx,my+1,mz)===90)world.setBlock(mx,my+1,mz,0,0,{silent:true});
+        const tnt=new TNTEntity(mx+0.5,my+0.1,mz+0.5);
+        tnt.fuse=0.75;tnt.vy=2.5;
+        entities.push(tnt);
+        playSoundAt('fuse',mx+0.5,my,mz+0.5,1.2,1.3);
+        nmFlashBanner('💣 LANDMINE TRIGGERED! RUN!',2200);
+      }
+    }
+  }
+
+  // Blood Moon Wave timer (~32s)
+  NM_RT.waveT-=dt;
+  if(NM_RT.waveT<=0&&!player.dead){
+    NM_RT.waveT=32;
+    nmSpawnWave();
+  }
+
+  // Auto-spawn deadly booby-trapped structures as player explores
+  NM_RT.structT-=dt;
+  if(NM_RT.structT<=0&&!player.dead){
+    NM_RT.structT=45;
+    const spots=nm.structSpots||[];
+    const tooClose=spots.some(s=>Math.hypot(player.x-s[0],player.z-s[2])<38);
+    if(!tooClose&&spots.length<12)nmSpawnStructure(null,undefined,undefined,true);
+  }
+
+  // Blood Lightning Strikes (~20-28s) with 2s warning flash
+  if(NM_RT.warnBolt){
+    NM_RT.warnBolt.t-=dt;
+    spawnParticles('fire',NM_RT.warnBolt.x,NM_RT.warnBolt.y+0.5,NM_RT.warnBolt.z,2);
+    if(NM_RT.warnBolt.t<=0){
+      const b=NM_RT.warnBolt;NM_RT.warnBolt=null;
+      heroLightning(b.x,b.z);
+      if(world.hasChunk(floor(b.x),floor(b.z))){
+        const gy=findGround(floor(b.x),floor(b.z));
+        if(world.getBlock(floor(b.x),gy,floor(b.z))===0)world.setBlock(floor(b.x),gy,floor(b.z),81,0,{silent:true});
+      }
+    }
+  }else{
+    NM_RT.lightningT-=dt;
+    if(NM_RT.lightningT<=0&&!player.dead){
+      NM_RT.lightningT=18+Math.random()*10;
+      const a=Math.random()*PI*2,r=2.5+Math.random()*6.5;
+      const tx=player.x+Math.cos(a)*r,tz=player.z+Math.sin(a)*r;
+      if(world.hasChunk(floor(tx),floor(tz))){
+        NM_RT.warnBolt={x:tx,y:findGround(floor(tx),floor(tz)),z:tz,t:2.0};
+        nmFlashBanner('⚡ BLOOD LIGHTNING INCOMING! KEEP MOVING!',2200);
+      }
+    }
+  }
+
+  // Meteor / Fireball Strikes (~26-38s) with 2.2s warning flash
+  if(NM_RT.warnMeteor){
+    NM_RT.warnMeteor.t-=dt;
+    const mt=NM_RT.warnMeteor;
+    const curY=mt.y+mt.t*14;
+    spawnParticles('fire',mt.x+(Math.random()-0.5)*1.2,curY,mt.z+(Math.random()-0.5)*1.2,4);
+    spawnParticles('smoke',mt.x,curY+1.5,mt.z,2);
+    if(NM_RT.warnMeteor.t<=0){
+      NM_RT.warnMeteor=null;
+      explode(mt.x,mt.y+0.5,mt.z,2.6,{});
+      spawnParticles('fire',mt.x,mt.y+1,mt.z,24);
+      playSoundAt('explode',mt.x,mt.y,mt.z,1.2,0.65);
+    }
+  }else{
+    NM_RT.meteorT-=dt;
+    if(NM_RT.meteorT<=0&&!player.dead){
+      NM_RT.meteorT=26+Math.random()*12;
+      const a=Math.random()*PI*2,r=4+Math.random()*8;
+      const tx=player.x+Math.cos(a)*r,tz=player.z+Math.sin(a)*r;
+      if(world.hasChunk(floor(tx),floor(tz))){
+        NM_RT.warnMeteor={x:tx,y:findGround(floor(tx),floor(tz)),z:tz,t:2.2};
+        nmFlashBanner('☄ METEOR STRIKE INCOMING! WATCH THE SKY!',2400);
+      }
+    }
+  }
+
+  // Acid Rain Storms (periodic 14s toxic green rain — chips 1 HP/2.2s unless under a solid roof!)
+  if(NM_RT.acidLeft>0){
+    NM_RT.acidLeft=Math.max(0,NM_RT.acidLeft-dt);
+    // Green toxic rain particles around player
+    if(Math.random()<dt*22){
+      spawnParticles('happy',player.x+(Math.random()-0.5)*10,player.y+5+Math.random()*3,player.z+(Math.random()-0.5)*10,1);
+    }
+    NM_RT.acidDmgT-=dt;
+    if(NM_RT.acidDmgT<=0&&!player.dead&&player.mode!=='creative'){
+      NM_RT.acidDmgT=2.2;
+      if(!nmHasRoof(player)){
+        damageEntity(player,1,{type:'poison'});
+      }
+    }
+  }else{
+    NM_RT.acidT-=dt;
+    if(NM_RT.acidT<=0&&!player.dead){
+      NM_RT.acidT=55+Math.random()*20;
+      NM_RT.acidLeft=14;
+      NM_RT.acidDmgT=1.5;
+      nmFlashBanner('☣ ACID RAIN! GET UNDER A SOLID ROOF!',4200);
+    }
+  }
+
+  // Darkness Blackout Pulses (brief 4-second cursed darkness fog squeeze!)
+  if(NM_RT.blackoutLeft>0){
+    NM_RT.blackoutLeft=Math.max(0,NM_RT.blackoutLeft-dt);
+  }else{
+    NM_RT.blackoutT-=dt;
+    if(NM_RT.blackoutT<=0&&!player.dead){
+      NM_RT.blackoutT=48+Math.random()*18;
+      NM_RT.blackoutLeft=4.2;
+      nmFlashBanner('🌑 DARKNESS BLACKOUT PULSE! THEY ARE CLOSING IN!',3500);
+      playSound('warden',0.7,0.6);
+    }
+  }
+}
+
+// ---- Start / Stop / Commands ----
+function nmStart(say){
+  if(!world||!player){if(say)say('Start or load a world first!');return}
+  if(!game.nm||!game.nm.active){
+    game.nm=nmDefaultState();
+  }else{
+    game.nm.active=true;
+  }
+  NM_RT.waveT=16;
+  NM_RT.lightningT=16;
+  NM_RT.meteorT=22;
+  NM_RT.acidT=45;
+  NM_RT.blackoutT=36;
+  NM_RT.structT=12;
+  NM_RT.treesThinned=true;
+  // Thin existing trees right away so wood is super scarce!
+  const thinned=nmThinNearbyTrees();
+  // Boost any existing hostile mobs in the world
+  for(const e of entities){if(e instanceof Mob&&!e.dead)nmBoostMob(e)}
+  nmUpdateHud();
+  nmFlashBanner('☠ IMPOSSIBLE MODE ACTIVATED — GOOD LUCK SURVIVING!',4500);
+  playSound('thunder',1.0,0.65);
+  const msg='☠ Impossible Mode ON! Blood Moon rising, '+thinned+' nearby trees withered (ultra-scarce wood), deadly custom mobs & TNT structures incoming! (/impossible wave | structure | stop)';
+  if(say)say(msg);else showMessage(msg);
+}
+
+function nmStop(say){
+  if(game.nm)game.nm.active=false;
+  NM_RT.acidLeft=0;
+  NM_RT.blackoutLeft=0;
+  NM_RT.warnBolt=null;
+  NM_RT.warnMeteor=null;
+  nmHideHud();
+  const pb=$('btnNightmareP');
+  if(pb)pb.textContent='☠ Impossible Mode: OFF (Start)';
+  const msg='Impossible Mode OFF — normal sky, survival rules & tree spawns restored.';
+  if(say)say(msg);else showMessage(msg);
+}
+
+function nmCmd(args,say){
+  const sub=(args&&args[0]||'').toLowerCase();
+  if(!sub){
+    if(!nmActive())return nmStart(say);
+    say('☠ Impossible Mode ON | Wave '+(game.nm.wave|0)+' | Deaths: '+(game.nm.deaths|0)+' | Survived: '+nmFmtTime(game.nm.survived)+' | Structures: '+(game.nm.structures|0)+' | /impossible start|stop|wave|structure|status');
+    return;
+  }
+  if(sub==='start'||sub==='on')return nmStart(say);
+  if(sub==='stop'||sub==='off')return nmStop(say);
+  if(sub==='wave'){
+    if(!nmActive())nmStart();
+    nmSpawnWave(say);
+    return;
+  }
+  if(sub==='structure'||sub==='struct'){
+    if(!nmActive())nmStart();
+    const kind=(args[1]||'').toLowerCase();
+    const res=nmSpawnStructure(kind||null,undefined,undefined,true);
+    if(say)say(res?('☠ Spawned '+res.name+' at ('+res.x+', '+res.y+', '+res.z+')!'):'Could not spawn structure here (chunk not loaded).');
+    return;
+  }
+  if(sub==='status'){
+    if(!nmActive()){say('Impossible Mode is OFF. Type /impossible start to unleash it!');return}
+    say('☠ Impossible Mode: Wave '+(game.nm.wave|0)+', Deaths: '+(game.nm.deaths|0)+', Survived: '+nmFmtTime(game.nm.survived)+', Deadly Structures: '+(game.nm.structures|0)+', Active TNT Mines: '+(game.nm.mines?game.nm.mines.length:0));
+    return;
+  }
+  say('/impossible start | stop | wave | structure [pyramid|tower|vault] | status');
+}
+
+function nmBindMenus(){
+  if(NM_RT.initialized)return;NM_RT.initialized=true;
+  const b=$('btnNightmare');
+  if(b){
+    window._nmOn=!!window._nmOn;
+    const sync=()=>{b.textContent='☠ Impossible Mode: '+(window._nmOn?'ON':'OFF')};
+    b.onclick=()=>{window._nmOn=!window._nmOn;sync()};
+    sync();
+  }
+  setInterval(()=>{
+    if(game.state==='playing'&&nmActive()){
+      nmUpdateHud();
+    }else if(NM_RT.hudEl&&NM_RT.hudEl.style.display!=='none'){
+      nmHideHud();
+    }
+  },400);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',nmBindMenus);else setTimeout(nmBindMenus,0);
+
 boot();
 </script>
 </body>
