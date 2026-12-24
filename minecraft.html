@@ -743,7 +743,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
     <span><b>E</b> Inventory</span><span><b>Q</b> Drop item</span>
     <span><b>Middle click</b> Pick block (Creative)</span><span><b>F3</b> Debug info</span>
     <span><b>Esc</b> Pause / close menu</span><span><b>Double Space</b> Fly (Creative)</span>
-    <span><b>/locate citadel</b> Points to the Iron Citadel, a rare steel fortress inspired by the Maginot Line. Off when No Cheating is on.</span><span><b>Bunker lever</b> On the main fort floor. Right-click or Use opens the blast door. The stairs go down to bedrock.</span><span><b>Cannons</b> Steel cannons on the fort aim and charge a shot you can dodge. Mine the cannon block for iron. Peaceful keeps them from firing.</span><span><b>Void</b> Below bedrock there is no floor. Fall past Y -16 and the void hurts you. Creative still dies below Y -64. A void death takes every item.</span>
+    <span><b>/locate citadel</b> Points to the Iron Citadel, a rare steel fortress inspired by the Maginot Line. Off when No Cheating is on.</span><span><b>Bunker lever</b> On the main fort floor. Right-click or Use opens the blast door. The stairs go down to bedrock.</span><span><b>Cannons</b> Steel cannons on the fort aim and charge a shot you can dodge. Mine the cannon block for iron. Peaceful keeps them from firing.</span><span><b>Void</b> Below bedrock there is no floor, but you can place blocks and pour water there. Fall past Y -64 and the void hurts you. Creative still dies below Y -96. A void death takes every item.</span>
     <span><b>Shift+Click</b> Quick move items</span><span><b>Right click slot</b> Split stack</span>
   </div>
   <button class="btn" id="btnControlsBack" style="margin-top:14px">Done</button>
@@ -2227,7 +2227,7 @@ function godMpTick(dt){if(!MP.active||!world||!godModOn())return;
   else if(game.godOwner.id!==MP.myId)godEnforce()} // all four God armour pieces on: invincible
 function godStrike(x,z){const p=player,was=p.godBolt;p.godBolt=true;try{heroLightning(x,z)}finally{p.godBolt=was}} // the God Trident's own bolt never hurts whoever holds it
 function godBowHeld(){const st=typeof heldStack==='function'&&heldStack();return !!(st&&ITEMS[st.id]&&ITEMS[st.id].godBow)}
-function godTick(dt){const p=player;if(p.dead)return;godMpTick(dt);godPickTick(dt);godHeartsSync(godSet()&&p.godPower==='hearts');if(!godInv())return;p.fireT=0;p.air=300;if(p.effects){delete p.effects.poison;delete p.effects.wither}if(p.y>=-16&&p.hp<p.maxHp){p.hp=p.maxHp;updateHUD()}}
+function godTick(dt){const p=player;if(p.dead)return;godMpTick(dt);godPickTick(dt);godHeartsSync(godSet()&&p.godPower==='hearts');if(!godInv())return;p.fireT=0;p.air=300;if(p.effects){delete p.effects.poison;delete p.effects.wither}if(p.y>=VOID_HURT&&p.hp<p.maxHp){p.hp=p.maxHp;updateHUD()}}
 function buildIcons(){
   itemAtlas=document.createElement('canvas');itemAtlas.width=512;itemAtlas.height=512;const ia=itemAtlas.getContext('2d');let ti=0;
   for(const def of ITEMS){ if(!def)continue;
@@ -2271,7 +2271,7 @@ function hudIcon(kind,state){
   return c.toDataURL();
 }
 /* ===================== WORLD: CHUNKS, GENERATION, LIGHTING ===================== */
-const CS=16,CH=320,GH=128,SEA=62;const CELLS=CS*CS*512,RT_N=Math.ceil(24*CH/GH); // CH: build limit. GH: the old height, kept for terrain generation so the land is unchanged. CELLS: y gets 9 bits in cidx. RT_N: random ticks per chunk, scaled so each row is ticked as often as before
+const CS=16,CH=320,GH=128,SEA=62;const VOID_MIN=-128,VOID_FLUID=-64,VOID_HURT=-64,VOID_HURT_CREATIVE=-96;const CELLS=CS*CS*512,RT_N=Math.ceil(24*CH/GH); // CH: build limit. GH: the old height, kept for terrain generation so the land is unchanged. CELLS: y gets 9 bits in cidx. RT_N: random ticks per chunk, scaled so each row is ticked as often as before
 const cidx=(x,y,z)=>(x<<13)|(z<<9)|y;
 function chunkTop(c,fresh){if(fresh||c.topY===undefined){const bl=c.blocks;let t=0;for(let col=0;col<256;col++){const base=((col>>4)<<13)|((col&15)<<9);for(let y=CH-1;y>t;y--)if(bl[base+y]){t=y;break}}c.topY=t}return c.topY}
 function lightTop(w,c){let t=chunkTop(c,true);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){if(!dx&&!dz)continue;const n=w.getChunk(c.cx+dx,c.cz+dz);if(n&&n.generated){const m=chunkTop(n);if(m>t)t=m}}return Math.min(CH,t+3)} // topmost row that needs hand lighting
@@ -2315,7 +2315,7 @@ class World{
     this.nether=nether===true||nether==='nether';this.end=nether==='end';this.lava=nether==='lava';this.modDim=MODDIM[nether]?nether:null;this.dimKey=this.end?'end':this.nether?'nether':this.lava?'lava':this.modDim?this.modDim:'over';this.seed=seed;this.nEnd=new Simplex((seed|0)+13);this.chunks=new Map();this.pending=new Map();this.populated=new Set();this.pendingLoot=new Map();this.spawners=new Map();this.trials=new Map();this.shriekers=new Map();this.warning=0;this.warningT=0;this.tickQueue=new Map();this.time=1000;this.day=0;
     const s=seed|0;this.nT=new Simplex(s);this.nH=new Simplex(s+1);this.nM=new Simplex(s+2);this.nD=new Simplex(s+3);this.nTemp=new Simplex(s+4);this.nHum=new Simplex(s+5);
     this.nC1=new Simplex(s+6);this.nC2=new Simplex(s+7);this.nC3=new Simplex(s+8);this.nC4=new Simplex(s+11);this.nC5=new Simplex(s+12);this.nVar=new Simplex(s+9);this.nR=new Simplex(s+10);
-    this.dirtyLight=new Set();
+    this.dirtyLight=new Set();this.voidBlocks=new Map();
     this.gen=(this.nether||this.end||this.lava)?1:(game.gen||1);this.oneBlock=!this.nether&&!this.end&&!this.lava&&!this.modDim&&!!(game.mods&&game.mods.oneblock);this.killExpand=!this.nether&&!this.end&&!this.lava&&!this.modDim&&!!((game.mods&&game.mods.killexpand)||(game.ke&&game.ke.active)); /* killExpandModV1 */ /* oneBlockV1: a void world, fixed when the world is made */this.war2=!this.nether&&!this.end&&!this.lava&&!!(game.mods&&game.mods.war2);this._w2c=new Map();if(this.war2)(this.keepClear||(this.keepClear=[])).push([-24,416,24,464,58],[-24,-464,24,-416,58],[110,360,190,440,58],[110,-440,190,-360,58]);/* no tree or canopy is ever generated over the Jungle War bases, whichever chunk grows it */if(this.gen>=2)this.nP=new Simplex(s+14); // nP: ridged noise for the tall peaks of gen 2
   }
   /* ---- Jungle War (war2): finite 500 x 1000 jungle, a 100-block no man's land across the middle ---- */
@@ -2354,11 +2354,12 @@ class World{
     }}
   getChunk(cx,cz){return this.chunks.get(chunkKey(cx,cz))}
   chunkAt(x,z){return this.chunks.get(chunkKey(x>>4,z>>4))}
-  getBlock(x,y,z){if(y<0||y>=CH)return 0;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return 0;return c.blocks[cidx(x&15,y,z&15)]}
-  getBlockPhys(x,y,z){if(y<0)return 0;if(y>=CH)return 0;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return 1;return c.blocks[cidx(x&15,y,z&15)]}
-  getMeta(x,y,z){if(y<0||y>=CH)return 0;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c)return 0;return c.meta[cidx(x&15,y,z&15)]}
-  getSky(x,y,z){if(y>=CH)return 15;if(y<0)return 0;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return 0;return c.sky[cidx(x&15,y,z&15)]}
-  getLight(x,y,z){if(y<0||y>=CH)return 0;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return 0;return c.light[cidx(x&15,y,z&15)]}
+  voidPack(x,y,z){const m=this.voidBlocks;if(!m)return 0;return m.get(x+','+y+','+z)||0}
+  getBlock(x,y,z){if(y<0)return y<VOID_MIN?0:(this.voidPack(x,y,z)&255);if(y>=CH)return 0;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return 0;return c.blocks[cidx(x&15,y,z&15)]}
+  getBlockPhys(x,y,z){if(y<0)return y<VOID_MIN?0:(this.voidPack(x,y,z)&255);if(y>=CH)return 0;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return 1;return c.blocks[cidx(x&15,y,z&15)]}
+  getMeta(x,y,z){if(y<0)return y<VOID_MIN?0:(this.voidPack(x,y,z)>>8);if(y>=CH)return 0;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c)return 0;return c.meta[cidx(x&15,y,z&15)]}
+  getSky(x,y,z){if(y>=CH)return 15;if(y<0)return y<VOID_MIN?0:12;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return 0;return c.sky[cidx(x&15,y,z&15)]}
+  getLight(x,y,z){if(y<0)return y<VOID_MIN?0:this.voidLightAt(x,y,z);if(y>=CH)return 0;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return 0;return c.light[cidx(x&15,y,z&15)]}
   hasChunk(x,z){const c=this.chunks.get(chunkKey(x>>4,z>>4));return !!(c&&c.generated)}
   markDirtyAround(x,y,z){const cx=x>>4,cz=z>>4,lx=x&15,lz=z&15;const c=this.getChunk(cx,cz);if(c)c.dirty=true;
     if(lx===0){const n=this.getChunk(cx-1,cz);if(n)n.dirty=true}if(lx===15){const n=this.getChunk(cx+1,cz);if(n)n.dirty=true}
@@ -2366,8 +2367,21 @@ class World{
     if(lx===0&&lz===0){const n=this.getChunk(cx-1,cz-1);if(n)n.dirty=true}if(lx===15&&lz===0){const n=this.getChunk(cx+1,cz-1);if(n)n.dirty=true}
     if(lx===0&&lz===15){const n=this.getChunk(cx-1,cz+1);if(n)n.dirty=true}if(lx===15&&lz===15){const n=this.getChunk(cx+1,cz+1);if(n)n.dirty=true}}
   /* ---- set block with lighting + bookkeeping ---- */
+  setVoidBlock(x,y,z,id,meta,opt){
+    if(y<VOID_MIN||y>=0)return false;const map=this.voidBlocks||(this.voidBlocks=new Map());const k=x+','+y+','+z;const old=map.get(k)||0;if((old&255)===id&&(old>>8)===meta)return true;
+    if(id)map.set(k,id|(meta<<8));else map.delete(k);this._voidLit=null;
+    const c=this.chunkAt(x,z);if(c)c.dirty=true;this.markDirtyAround(x,Math.max(0,y),z);
+    if(!opt.remote&&MP.active&&!joinFloodGuard(this)&&!(BLOCKS[id]&&BLOCKS[id].custom))mpSend({t:'b',x,y,z,id,meta});
+    if(!opt.silent)this.neighborChanged(x,y,z);
+    if(BLOCKS[id]&&BLOCKS[id].liquid)this.scheduleTick(x,y,z,id===9?30:5);
+    return true}
+  voidLightAt(x,y,z){if(!this._voidLit)this.rebuildVoidLight();return this._voidLit.get(x+','+y+','+z)||0}
+  rebuildVoidLight(){const lit=new Map(),q=[];const map=this.voidBlocks;if(map)for(const [k,v] of map){const id=v&255,meta=v>>8,em=this.emission(id,meta);if(em>0){lit.set(k,em);const p=k.split(',');q.push(+p[0],+p[1],+p[2],em)}}
+    for(let h=0;h<q.length&&h<8000;h+=4){const x=q[h],y=q[h+1],z=q[h+2],lv=q[h+3];for(const d of FACE_DIR){const nx=x+d[0],ny=y+d[1],nz=z+d[2];if(ny>=0||ny<VOID_MIN)continue;const id=this.getBlock(nx,ny,nz);if(BLOCKS[id]&&BLOCKS[id].opaque)continue;const nl=lv-1;if(nl<=0)continue;const k=nx+','+ny+','+nz;if((lit.get(k)||0)>=nl)continue;lit.set(k,nl);q.push(nx,ny,nz,nl)}}
+    this._voidLit=lit}
   setBlock(x,y,z,id,meta=0,opt={}){
-    if(y<0||y>=CH)return false;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return false;
+    if(y<0)return this.setVoidBlock(x,y,z,id,meta,opt);
+    if(y>=CH)return false;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c||!c.generated)return false;
     const i=cidx(x&15,y,z&15);const old=c.blocks[i],oldMeta=c.meta[i];if(old===id&&oldMeta===meta)return true;
     c.blocks[i]=id;c.meta[i]=meta;if(id&&y>c.topY)c.topY=y;
     if(!opt.gen)c.mods.set(i,id|(meta<<8));if(!opt.gen&&!opt.remote&&MP.active&&!joinFloodGuard(this)&&!(BLOCKS[id]&&BLOCKS[id].custom))mpSend({t:'b',x,y,z,id,meta});
@@ -2381,9 +2395,9 @@ class World{
     if(id===81&&!opt.gen)this.scheduleTick(x,y,z,25+floor(Math.random()*15));
     return true;
   }
-  setMeta(x,y,z,meta){const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c)return;const i=cidx(x&15,y,z&15);if(c.meta[i]===meta)return;c.meta[i]=meta;c.mods.set(i,c.blocks[i]|(meta<<8));
+  setMeta(x,y,z,meta){if(y<0){const id=this.getBlock(x,y,z);if(id)this.setVoidBlock(x,y,z,id,meta,{silent:true});return}const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c)return;const i=cidx(x&15,y,z&15);if(c.meta[i]===meta)return;c.meta[i]=meta;c.mods.set(i,c.blocks[i]|(meta<<8));
     const d=BLOCKS[c.blocks[i]];if(d.name==='furnace'){const lit=(meta&4)?13:0;this.updateLightAt(x,y,z,c.blocks[i],c.blocks[i],lit)}this.markDirtyAround(x,y,z)}
-  getBlockEntity(x,y,z,create){const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c)return null;const i=cidx(x&15,y,z&15);let be=c.bents.get(i);if(!be&&create){be=create();c.bents.set(i,be)}return be}
+  getBlockEntity(x,y,z,create){if(y<0||y>=CH)return null;const c=this.chunks.get(chunkKey(x>>4,z>>4));if(!c)return null;const i=cidx(x&15,y,z&15);let be=c.bents.get(i);if(!be&&create){be=create();c.bents.set(i,be)}return be}
   emission(id,meta){const d=BLOCKS[id];if(id===37)return (meta&4)?13:0;if(id===162)return (meta&15)?7:0;return d.light}
   updateLightAt(x,y,z,oldId,newId,forceEm){
     // sky light
@@ -2714,7 +2728,7 @@ class World{
       if(nb!==0&&BLOCKS[nb].plant)breakBlock(nx,ny,nz,null,true);
       this.setBlock(nx,ny,nz,id,nl,{silent:true});this.scheduleTick(nx,ny,nz,lava?30:5);return true};
     const below=this.getBlock(x,y-1,z);
-    if(y>0&&(below===0||BLOCKS[below].replaceable||below===other||(below===id&&(this.getMeta(x,y-1,z)&15)>1))){tryFlow(x,y-1,z,1);if(below!==other&&!(BLOCKS[below].solid))return}
+    if(y>VOID_FLUID&&(below===0||BLOCKS[below].replaceable||below===other||(below===id&&(this.getMeta(x,y-1,z)&15)>1))){tryFlow(x,y-1,z,1);if(below!==other&&!(BLOCKS[below].solid))return}
     if(level<maxL){for(const dd of [[1,0],[-1,0],[0,1],[0,-1]])tryFlow(x+dd[0],y,z+dd[1],level+1)}
   }
   /* ---- random ticks ---- */
@@ -2988,11 +3002,11 @@ function tileUVs(tile,u0,v0,u1,v1,rot){const ox=(tile%ATLAS_W)*TILE_W,oy=floor(t
 function buildChunkMesh(W,c,smooth){
   const nb=[];for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){nb[(dx+1)*3+(dz+1)]=W.getChunk(c.cx+dx,c.cz+dz)}
   const gc=(x,z)=>{const ch=nb[((x>>4)+1)*3+((z>>4)+1)];return (ch&&ch.generated)?ch:null};
-  const gb=(x,y,z)=>{if(y<0)return 0;if(y>=CH)return 0;const ch=gc(x,z);return ch?ch.blocks[cidx(x&15,y,z&15)]:0};
-  const gm=(x,y,z)=>{if(y<0||y>=CH)return 0;const ch=gc(x,z);return ch?ch.meta[cidx(x&15,y,z&15)]:0};
-  const gs=(x,y,z)=>{if(y>=CH)return 15;if(y<0)return 0;const ch=gc(x,z);return ch?ch.sky[cidx(x&15,y,z&15)]:15};
-  const gl_=(x,y,z)=>{if(y<0||y>=CH)return 0;const ch=gc(x,z);return ch?ch.light[cidx(x&15,y,z&15)]:0};
-  const op=(x,y,z)=>{if(y<0)return false;if(y>=CH)return false;const ch=gc(x,z);return ch?BLOCKS[ch.blocks[cidx(x&15,y,z&15)]].opaque:false};
+  const gb=(x,y,z)=>{if(y<0)return W.getBlock(wx+x,y,wz+z);if(y>=CH)return 0;const ch=gc(x,z);return ch?ch.blocks[cidx(x&15,y,z&15)]:0};
+  const gm=(x,y,z)=>{if(y<0)return W.getMeta(wx+x,y,wz+z);if(y>=CH)return 0;const ch=gc(x,z);return ch?ch.meta[cidx(x&15,y,z&15)]:0};
+  const gs=(x,y,z)=>{if(y>=CH)return 15;if(y<0)return W.getSky(wx+x,y,wz+z);const ch=gc(x,z);return ch?ch.sky[cidx(x&15,y,z&15)]:15};
+  const gl_=(x,y,z)=>{if(y<0)return W.getLight(wx+x,y,wz+z);if(y>=CH)return 0;const ch=gc(x,z);return ch?ch.light[cidx(x&15,y,z&15)]:0};
+  const op=(x,y,z)=>{if(y<0){const id=W.getBlock(wx+x,y,wz+z);return !!(id&&BLOCKS[id]&&BLOCKS[id].opaque)}if(y>=CH)return false;const ch=gc(x,z);return ch?BLOCKS[ch.blocks[cidx(x&15,y,z&15)]].opaque:false};
   const O=MB_O,T=MB_T;O.reset();T.reset();const wx=c.cx*16,wz=c.cz*16;
   let vS=0,vB=0,vA=3;const vertLight=(nx,ny,nz,t1x,t1y,t1z,t2x,t2y,t2z)=>{ // leaves sky, block light and ambient occlusion in vS, vB, vA (no arrays: this runs for every vertex of every face)
     if(!smooth){vS=gs(nx,ny,nz);vB=gl_(nx,ny,nz);vA=3;return}
@@ -3051,6 +3065,16 @@ function buildChunkMesh(W,c,smooth){
       }
     }
   }
+  if(W.voidBlocks&&W.voidBlocks.size){for(const [k,v] of W.voidBlocks){const p=k.split(','),X=+p[0],y=+p[1],Z=+p[2];if((X>>4)!==c.cx||(Z>>4)!==c.cz)continue;const x=X&15,z=Z&15,id=v&255,meta=v>>8,def=BLOCKS[id];if(!def)continue;
+    if(def.model==='liquid'){const above=gb(x,y+1,z);let h=above===id?1:liquidHeight(meta);const sk=Math.max(gs(x,y,z),gs(x,y+1,z)),bl=Math.max(gl_(x,y,z),gl_(x,y+1,z));
+      for(let d=0;d<6;d++){const dir=FACE_DIR[d];const nid=gb(x+dir[0],y+dir[1],z+dir[2]);if(nid===id)continue;if(BLOCKS[nid]&&BLOCKS[nid].opaque)continue;if(d===2&&above===id)continue;
+        const U=FACE_U[d],V=FACE_V[d],Bs=FACE_BASE[d];const P=[],UVc=[];const corners=[[0,0],[1,0],[1,1],[0,1]];
+        for(let q=0;q<4;q++){const cu=corners[q][0],cv=corners[q][1];let px=Bs[0]+U[0]*cu+V[0]*cv,py=Bs[1]+U[1]*cu+V[1]*cv,pz=Bs[2]+U[2]*cu+V[2]*cv;if(py>0.5)py=h;P.push([x+px,y+py,z+pz]);let u,vv;if(d<2){u=pz;vv=1-py}else if(d>3){u=px;vv=1-py}else{u=px;vv=pz}UVc.push([u,vv])}
+        const tile=def.faces[d];const ox=(tile%ATLAS_W)*TILE_W,oy=floor(tile/ATLAS_W)*TILE_H;T.quad(P,UVc.map(q=>[ox+q[0]*TILE_W,oy+q[1]*TILE_H]),[[sk/15,bl/15,FACE_SHADE[d]],[sk/15,bl/15,FACE_SHADE[d]],[sk/15,bl/15,FACE_SHADE[d]],[sk/15,bl/15,FACE_SHADE[d]]],false)}}
+    else{for(let d=0;d<6;d++){const dir=FACE_DIR[d];const nid=gb(x+dir[0],y+dir[1],z+dir[2]);if(BLOCKS[nid]&&BLOCKS[nid].opaque)continue;
+      const tile=def.faces?def.faces[d]:0;const U=FACE_U[d],V=FACE_V[d],Bs=FACE_BASE[d];const buf=def.transparent?T:O;const sk=gs(x+dir[0],y+dir[1],z+dir[2]),bl=gl_(x+dir[0],y+dir[1],z+dir[2]);
+      const P=[],UVc=[];for(let q=0;q<4;q++){const cu=(q===1||q===2)?1:0,cv=q>=2?1:0;const px=Bs[0]+U[0]*cu+V[0]*cv,py=Bs[1]+U[1]*cu+V[1]*cv,pz=Bs[2]+U[2]*cu+V[2]*cv;P.push([x+px,y+py,z+pz]);let u,vv;if(d<2){u=pz;vv=1-py}else if(d>3){u=px;vv=1-py}else{u=px;vv=pz}UVc.push([u,vv])}
+      const ox=(tile%ATLAS_W)*TILE_W,oy=floor(tile/ATLAS_W)*TILE_H;buf.quad(P,UVc.map(q=>[ox+q[0]*TILE_W,oy+q[1]*TILE_H]),[[sk/15,bl/15,FACE_SHADE[d]],[sk/15,bl/15,FACE_SHADE[d]],[sk/15,bl/15,FACE_SHADE[d]],[sk/15,bl/15,FACE_SHADE[d]]],false)}}}}
   return {o:O.v.slice(0,O.vn),oi:O.ix.slice(0,O.inn),t:T.v.slice(0,T.vn),ti:T.ix.slice(0,T.inn)};
 }
 
@@ -3272,7 +3296,7 @@ function renderFrame(dt){
   if(typeof gfxFogTint==='function')gfxFogTint(sc,underwater,inLava);
   if(typeof nmFogTint==='function')nmFogTint(sc,underwater,inLava); // nightmareModV1
   if(game.hx&&!world.nether&&!world.end&&!world.lava&&!underwater&&!inLava){const nt=1-sc.day;R.ambient*=1-0.6*nt;R.fogStart*=1-0.65*nt;R.fogEnd*=1-0.5*nt;const m=1-0.6*nt;R.fogColor=[R.fogColor[0]*m,R.fogColor[1]*m,R.fogColor[2]*m]}
-  if(player.y<0){const k=clamp(-player.y/20,0,1);R.fogColor=[lerp(R.fogColor[0],0.01,k),lerp(R.fogColor[1],0.01,k),lerp(R.fogColor[2],0.015,k)];R.fogStart=lerp(R.fogStart,1.5,k);R.fogEnd=lerp(R.fogEnd,14,k);R.ambient*=1-0.9*k;R.day*=1-k}
+  if(player.y<0){const k=clamp(-player.y/28,0,1);R.fogColor=[lerp(R.fogColor[0],0.015,k),lerp(R.fogColor[1],0.02,k),lerp(R.fogColor[2],0.03,k)];R.fogStart=lerp(R.fogStart,6,k);R.fogEnd=lerp(R.fogEnd,28,k);R.ambient=Math.max(0.48,R.ambient);R.day=Math.max(R.day,0.55)}
   gl.clearColor(R.fogColor[0],R.fogColor[1],R.fogColor[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   // ---- sky objects ----
   if(!underwater&&!inLava&&!world.nether&&player.y>-8){drawSky(sc)}
@@ -3280,7 +3304,7 @@ function renderFrame(dt){
   // ---- chunks ----
   const vis=[];const pcx=p.x/16,pcz=p.z/16;
   for(const c of world.chunks.values()){if(!c.mesh)continue;const dx=c.cx+0.5-pcx,dz=c.cz+0.5-pcz;const d2=dx*dx+dz*dz;const cr=chunkRange();if(d2>(cr+0.5)*(cr+0.5))continue;
-    if(!aabbInFrustum(R.planes,c.cx*16,0,c.cz*16,c.cx*16+16,CH,c.cz*16+16))continue;vis.push([d2,c])}
+    if(!aabbInFrustum(R.planes,c.cx*16,VOID_MIN,c.cz*16,c.cx*16+16,CH,c.cz*16+16))continue;vis.push([d2,c])}
   vis.sort((a,b)=>a[0]-b[0]);R.visibleChunks=vis.length;
   const pc=R.progC;gl.useProgram(pc.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,R.atlasTex);gl.uniform1i(pc.u.uTex,0);setCommonUniforms(pc,{});
   gl.disable(gl.BLEND);
@@ -3451,7 +3475,7 @@ class Entity{
     const wasGround=this.onGround;
     moveEntity(this,this.vx*dt,this.vy*dt,this.vz*dt,opt.step||0,opt.airStep);
     if(this.onGround){if(this.fallDist>0&&opt.fall!==false){this.land(this.fallDist)}this.fallDist=0}
-    if(this.y<-16){this.dead=true}
+    if(this.y<VOID_HURT){this.dead=true}
   }
   land(dist){}
   update(dt){}
@@ -6009,7 +6033,7 @@ function raycast(ox,oy,oz,dx,dy,dz,maxDist,liquids){
       for(const b of boxes){const hit=rayBox(ox,oy,oz,dx,dy,dz,x+b[0],y+b[1],z+b[2],x+b[3],y+b[4],z+b[5]);if(hit&&hit.t<=maxDist&&(!best||hit.t<best.t)){best={t:hit.t,block:true,bx:x,by:y,bz:z,face:hit.face,x:ox+dx*hit.t,y:oy+dy*hit.t,z:oz+dz*hit.t,fx:ox+dx*hit.t-x,fy:oy+dy*hit.t-y,fz:oz+dz*hit.t-z,id}}}
       if(best)return best}}
     if(tmx<tmy&&tmx<tmz){x+=sx;t=tmx;tmx+=tdx}else if(tmy<tmz){y+=sy;t=tmy;tmy+=tdy}else{z+=sz;t=tmz;tmz+=tdz}
-    if((y<0&&sy<0)||(y>=CH&&sy>0))break;
+    if((y<VOID_MIN&&sy<0)||(y>=CH&&sy>0))break;
   }
   return null;
 }
@@ -6140,7 +6164,7 @@ function updatePlayer(dt){if(player&&player.lungeCd>0)player.lungeCd-=dt; /* spe
       if(p.hunger<=0){p.starveT+=dt;if(p.starveT>=4){p.starveT=0;const min=game.difficulty===1?10:game.difficulty===2?1:0;if(p.hp>min)damageEntity(p,1,{type:'starve'})}}
     }
     p.sleepTooFar=false;
-  } else if(p.y>=-64){p.hp=p.maxHp;p.hunger=20;p.air=300;p.fireT=0}
+  } else if(p.y>=VOID_HURT_CREATIVE){p.hp=p.maxHp;p.hunger=20;p.air=300;p.fireT=0}
   // ---- targeting ----
   const reach=creative?5:4.5;const e=[p.x,p.y+p.eyeHeight,p.z];const d=eyeDir();const held=heldDef();
   p.target=raycast(e[0],e[1],e[2],d[0],d[1],d[2],reach,held&&(held.id===296||held.id===474)?true:false);
@@ -6662,7 +6686,7 @@ function placeHeldBlock(hd,st,t){
   if(tdef.replaceable&&!(t.id===40&&id===40)){/* replace target */}else{const n=FACE_DIR[face];px+=n[0];py+=n[1];pz+=n[2]}
   // slab merging
   if(hd.model==='slab'&&t.id===id){const m=world.getMeta(t.bx,t.by,t.bz)&1;if((m===0&&face===2)||(m===1&&face===3)){world.setBlock(t.bx,t.by,t.bz,id===55?5:id===56?4:id===182?51:52,0);consumeHeld();playSoundAt('place_'+hd.sound,t.bx,t.by,t.bz);p.swing=0;return}}
-  if(py<0||py>=CH)return;const cur=world.getBlock(px,py,pz);if(cur!==0&&!BLOCKS[cur].replaceable&&!((hd.model==='bed'||hd.model==='door')&&softBlock(cur)))return;
+  if(py<VOID_MIN||py>=CH)return;const cur=world.getBlock(px,py,pz);if(cur!==0&&!BLOCKS[cur].replaceable&&!((hd.model==='bed'||hd.model==='door')&&softBlock(cur)))return;
   if(hd.model==='slab'&&cur===id){const m=world.getMeta(px,py,pz)&1;const hitTop=t.fy>0.5;if((m===0&&(face===3||hitTop))||(m===1&&(face===2||!hitTop))){const full={55:5,56:4,57:52,182:51,191:50}[id]||id;world.setBlock(px,py,pz,full,0);consumeHeld();playSoundAt('place_'+hd.sound,px,py,pz);p.swing=0;return}}
   let meta=0;const below=world.getBlock(px,py-1,pz);const lf=lookFacing();
   switch(hd.model){
@@ -6814,8 +6838,8 @@ function trySleep(bx,by,bz){const p=player;const t=world.time;
   p.spawn=[bx+0.5,by+0.6,bz+0.5];const id=world.getBlock(bx,by,bz),m=id===62?world.getMeta(bx,by,bz):0;const yaw=[PI,PI/2,0,-PI/2][m&3];lieDown(bx+0.5,by+0.58,bz+0.5,yaw,by+1);p.sleeping=0.01;if($('sleepfade'))$('sleepfade').style.opacity=0;showMessage('Respawn point set')}
 function voidWipe(p){p.off[0]=null;for(let i=0;i<36;i++)p.inv[i]=null;for(let i=0;i<4;i++)p.armor[i]=null;if(typeof cursor!=='undefined')cursor=null}
 function voidTick(dt){const p=player;if(!p||!world||game.state!=='playing')return;
-  for(const e of entities){if(e.dead||e.y>=-16)continue;if(e instanceof Mob)e.hp=0;e.dead=true;if(e.nid&&MP.active&&e instanceof ItemEntity)mpSend({t:'ir',nid:e.nid})}
-  if(p.dead)return;const deep=p.mode==='creative'?p.y<-64:p.y<-16;if(!deep){p.voidT=0;return}
+  for(const e of entities){if(e.dead||e.y>=VOID_HURT)continue;if(e instanceof Mob)e.hp=0;e.dead=true;if(e.nid&&MP.active&&e instanceof ItemEntity)mpSend({t:'ir',nid:e.nid})}
+  if(p.dead)return;const deep=p.mode==='creative'?p.y<VOID_HURT_CREATIVE:p.y<VOID_HURT;if(!deep){p.voidT=0;return}
   if(p.flying){p.flying=false;p.vy=Math.min(p.vy,-2)}
   p.voidT=(p.voidT||0)+dt;if(p.voidT<0.5)return;p.voidT=0;
   p.hp-=4;p.hurtT=0.5;if(typeof flashDamage==='function')flashDamage();playSound('hurt');updateHUD();
@@ -11646,13 +11670,13 @@ function startWorld(meta,save){if(typeof wbCleanup==='function')wbCleanup(true);
   {const dk=dimOnlyOf();if(!save&&dk){world=dimOnlyWorld(dk);game.dims.over=null}} // dimOnlyModsV1: a new dimension-only world IS that dimension
   const p=player;if(p._godHp){p._godHp=false;p.maxHp=20}p.godPower=null;game._godAsked=false;game._godAskedWorn=false;p.mode=meta.mode;if(game.mods.nocheat){p.mode='survival'}p.inv.fill(null);p.armor.fill(null);p.off[0]=null;p.sel=0;p.hp=20;p.absorb=0;p.absorbT=0;p.coldT=0;p.frozen=false;p.koT=0;$('koov').style.opacity=0;p.effLvl={};p.swimming=false;p.hunger=20;p.sat=5;p.exh=0;p.xp=0;p.level=0;p.dead=false;p.flying=false;p.effects={};p.spawn=null;p.fireT=0;p.air=300;p.vx=p.vy=p.vz=0;p.riding=null;if(typeof lifeResetStats==='function')lifeResetStats();
   game.grok=(save&&save.grok)||null;game.mh=(save&&save.mh)||null; /* manhuntModV1 */if(game.grok&&game.grok.phase==='fight'){game.grok.phase='talk';game.grok.talkT=-60} /* grokShowdownV1 */
-  if(save){if(game.ax&&save.apoc)game.ax.wave=save.apoc.wave||0;world.time=save.time;world.day=save.day||0;game.worldSpawn=save.spawn;world.savedMods={};for(const k in save.mods)world.savedMods[k]=save.mods[k];world.savedBents=save.bents||{};world.populated=new Set(save.pop||[]);if(save.bunkers&&world.dimKey==='over')world.bunkers=save.bunkers;
+  if(save){if(game.ax&&save.apoc)game.ax.wave=save.apoc.wave||0;world.time=save.time;world.day=save.day||0;game.worldSpawn=save.spawn;world.savedMods={};for(const k in save.mods)world.savedMods[k]=save.mods[k];world.savedBents=save.bents||{};world.voidBlocks=new Map(save.voids||[]);world.populated=new Set(save.pop||[]);if(save.bunkers&&world.dimKey==='over')world.bunkers=save.bunkers;
     legacyFixStacks(save,0);delete save[LEGACY_DIM];if(Array.isArray(save.items))save.items=save.items.filter(Boolean);const sp=save.player;if(sp.hp<=0)game.respawnOnLoad=true;Object.assign(p,{x:sp.x,y:sp.y,z:sp.z,yaw:sp.yaw,pitch:sp.pitch,hp:sp.hp,hunger:sp.hunger,sat:sp.sat,xp:sp.xp,level:sp.level,sel:sp.sel,spawn:sp.spawn,flying:game.mods.nocheat?false:(sp.flying||false),thirst:sp.thirst,temp:sp.temp,stam:sp.stam});if(sp.morph&&game.mods.morph&&!game.mods.nocheat)game._morphLoad=sp.morph;if(game.mods.nocheat)p.mode='survival';if(p.thirst===undefined&&typeof lifeResetStats==='function')lifeResetStats();p.off[0]=sp.offhand||null;for(let i=0;i<36;i++)p.inv[i]=sp.inv[i]||null;for(let i=0;i<4;i++)p.armor[i]=sp.armor[i]||null;fuseSanitize();godLoadPower(sp);
     game.pendingMobs=save.mobs||[];game.pendingItems=save.items||[];nukeTimersLoad(save.nukeT);game.warWins=save.warWins|0;game.godOwner=(MP.active&&MP.host&&save.godOwner&&save.godOwner.id)?{id:String(save.godOwner.id).slice(0,64),name:String(save.godOwner.name||'Player').slice(0,16)}:null;game._warLoaded=true;wmpLoad(save.war);game.spawns=save.spawns||{};if(save.ctf){game.ctf=ctfNorm(save.ctf);if(game.ctf)game.ctf.you='blue'}game.hero=save.hero?heroLoad(save.hero):null;if(game.hero)game.heroAsked=true;
-    if(save.nether){const nw=new World(meta.seed+1,true);nw.savedMods=save.nether.mods||{};nw.savedBents=save.nether.bents||{};nw.populated=new Set(save.nether.pop||[]);game.dims.nether={world:nw,ents:(save.nether.mobs||[]).filter(m=>m.type==='wither'||MOBDEF[m.type]).map(m=>{if(m.type==='wither'){const w=new Wither(m.x,m.y,m.z);w.hp=m.hp;w.state='hunt';return w}const e=new Mob(m.type,m.x,m.y,m.z);e.hp=m.hp;return e}),furn:new Map()}}
-    if(save.end){const ew=new World(meta.seed+2,'end');ew.savedMods=save.end.mods||{};ew.savedBents=save.end.bents||{};ew.populated=new Set(save.end.pop||[]);ew.dragonDead=!!save.end.dragonDead;const ents=(save.end.mobs||[]).filter(m=>MOBDEF[m.type]).map(m=>{const e=new Mob(m.type,m.x,m.y,m.z);e.hp=m.hp;return e});
+    if(save.nether){const nw=new World(meta.seed+1,true);nw.savedMods=save.nether.mods||{};nw.savedBents=save.nether.bents||{};nw.voidBlocks=new Map(save.nether.voids||[]);nw.populated=new Set(save.nether.pop||[]);game.dims.nether={world:nw,ents:(save.nether.mobs||[]).filter(m=>m.type==='wither'||MOBDEF[m.type]).map(m=>{if(m.type==='wither'){const w=new Wither(m.x,m.y,m.z);w.hp=m.hp;w.state='hunt';return w}const e=new Mob(m.type,m.x,m.y,m.z);e.hp=m.hp;return e}),furn:new Map()}}
+    if(save.end){const ew=new World(meta.seed+2,'end');ew.savedMods=save.end.mods||{};ew.savedBents=save.end.bents||{};ew.voidBlocks=new Map(save.end.voids||[]);ew.populated=new Set(save.end.pop||[]);ew.dragonDead=!!save.end.dragonDead;const ents=(save.end.mobs||[]).filter(m=>MOBDEF[m.type]).map(m=>{const e=new Mob(m.type,m.x,m.y,m.z);e.hp=m.hp;return e});
       if(!ew.dragonDead){const d=new Dragon(0,80,-30);if(save.end.dragonHp)d.hp=save.end.dragonHp;ents.push(d)}for(const c of (save.end.crystals||[]))ents.push(new Crystal(c[0],c[1],c[2]));ew.crystalsPlaced=true;game.dims.end={world:ew,ents,furn:new Map()}}
-    if(save.lava){const sw=new World(meta.seed+3,'lava');sw.savedMods=save.lava.mods||{};sw.savedBents=save.lava.bents||{};sw.populated=new Set(save.lava.pop||[]);game.dims.lava={world:sw,ents:(save.lava.mobs||[]).filter(m=>MOBDEF[m.type]).map(m=>{const e=new Mob(m.type,m.x,m.y,m.z);e.hp=m.hp;return e}),furn:new Map()}}
+    if(save.lava){const sw=new World(meta.seed+3,'lava');sw.savedMods=save.lava.mods||{};sw.savedBents=save.lava.bents||{};sw.voidBlocks=new Map(save.lava.voids||[]);sw.populated=new Set(save.lava.pop||[]);game.dims.lava={world:sw,ents:(save.lava.mobs||[]).filter(m=>MOBDEF[m.type]).map(m=>{const e=new Mob(m.type,m.x,m.y,m.z);e.hp=m.hp;return e}),furn:new Map()}}
     if(save.dim==='nether'&&game.dims.nether){game.dims.over={world,ents:[],furn:new Map()};const nw=game.dims.nether;nw.world.time=world.time;nw.world.day=world.day;world=nw.world;game.pendingMobs=[];entities.push(...nw.ents);game.dims.nether=null}
     else if(save.dim==='end'&&game.dims.end){game.dims.over={world,ents:[],furn:new Map()};const ew=game.dims.end;ew.world.time=world.time;ew.world.day=world.day;world=ew.world;game.pendingMobs=[];entities.push(...ew.ents);game.dims.end=null}
     else if(save.dim==='lava'&&game.dims.lava){game.dims.over={world,ents:[],furn:new Map()};const sw=game.dims.lava;sw.world.time=world.time;sw.world.day=world.day;world=sw.world;game.pendingMobs=[];entities.push(...sw.ents);game.dims.lava=null}
@@ -11684,14 +11708,14 @@ function finishLoad(){const p=player;if(!game.pendingMobs.length&&player.spawn==
 }
 function saveWorld(){if(!world||game.state!=='playing'||game.noSave)return;const p=player;const ridePos=p.riding?[p.x,p.y,p.z]:null;if(ridePos){p.y=p.riding.y}const mods={},bents={};if(world.nether&&player.spawnOver)void 0;
   const other=world.dimKey==='nether'?null:game.dims.nether;let netherSave=null;const endDim=world.end?{world,ents:entities}:game.dims.end;
-  const dimData=(w,ents)=>{for(const c of w.chunks.values()){const k=c.cx+','+c.cz;if(!w.savedMods)w.savedMods={};if(!w.savedBents)w.savedBents={};if(c.mods.size)w.savedMods[k]=Array.from(c.mods);if(c.bents.size)w.savedBents[k]=Array.from(c.bents)}return {mods:w.savedMods||{},bents:w.savedBents||{},pop:Array.from(w.populated),mobs:ents.filter(e=>(e instanceof Mob||e instanceof Wither)&&!e.dead&&!e.dying&&!e.aiEnemy).slice(0,60).map(e=>({type:e instanceof Wither?'wither':e.type,x:e.x,y:e.y,z:e.z,hp:e.hp}))}};
+  const dimData=(w,ents)=>{for(const c of w.chunks.values()){const k=c.cx+','+c.cz;if(!w.savedMods)w.savedMods={};if(!w.savedBents)w.savedBents={};if(c.mods.size)w.savedMods[k]=Array.from(c.mods);if(c.bents.size)w.savedBents[k]=Array.from(c.bents)}return {mods:w.savedMods||{},bents:w.savedBents||{},voids:w.voidBlocks&&w.voidBlocks.size?Array.from(w.voidBlocks):undefined,pop:Array.from(w.populated),mobs:ents.filter(e=>(e instanceof Mob||e instanceof Wither)&&!e.dead&&!e.dying&&!e.aiEnemy).slice(0,60).map(e=>({type:e instanceof Wither?'wither':e.type,x:e.x,y:e.y,z:e.z,hp:e.hp}))}};
   if(world.nether)netherSave=dimData(world,entities);else if(other)netherSave=dimData(other.world,other.ents);
   const lavaDim=world.lava?{world,ents:entities}:game.dims.lava;const lavaSave=lavaDim?dimData(lavaDim.world,lavaDim.ents):null;
   let endSave=null;if(endDim){endSave=dimData(endDim.world,endDim.ents);endSave.dragonDead=!!endDim.world.dragonDead;const dr=endDim.ents.find(e=>e instanceof Dragon&&!e.dead);endSave.dragonHp=dr?dr.hp:null;endSave.crystals=endDim.ents.filter(e=>e instanceof Crystal&&!e.dead).map(c=>[c.x,c.y,c.z])}
   const overSaveWorld=world.dimKey==='over'?world:(game.dims.over?game.dims.over.world:null);
   if(overSaveWorld){for(const c of overSaveWorld.chunks.values()){const k=c.cx+','+c.cz;if(!overSaveWorld.savedMods)overSaveWorld.savedMods={};if(!overSaveWorld.savedBents)overSaveWorld.savedBents={};if(c.mods.size)overSaveWorld.savedMods[k]=Array.from(c.mods);if(c.bents.size)overSaveWorld.savedBents[k]=Array.from(c.bents)}Object.assign(mods,overSaveWorld.savedMods||{});Object.assign(bents,overSaveWorld.savedBents||{})}
   const mobs=[],items=[];const overEnts=world.dimKey==='over'?entities:(game.dims.over?game.dims.over.ents:[]);for(const e of overEnts){if(e.dead)continue;if(e instanceof Wither&&!e.dying)mobs.push({type:'wither',x:e.x,y:e.y,z:e.z,hp:e.hp});else if(e instanceof Mob&&!e.dying&&e.type!=='grok'&&!e.grokDrone)mobs.push({type:e.type,x:e.x,y:e.y,z:e.z,hp:e.hp,baby:e.baby,growT:e.growT,sheared:e.sheared,woolId:e.woolId,prof:e.prof,tradeSeed:e.tradeSeed,vlevel:e.vlevel,vxp:e.vxp,uses:e.trades?e.trades.map(t=>t.uses):undefined,tamed:e.tamed||undefined,sitting:e.sitting||undefined,color:e.color,hspeed:e.hspeed,hjump:e.hjump,saddled:e.saddled||undefined,maxHp:e.type==='horse'?e.maxHp:undefined,size:e.size,demand:e.trades?e.trades.map(t=>t.demand||0):undefined,restocks:e.restocks,tm:e.def.soldier?e.team:undefined,nt:e.def.soldier?e.nation:undefined,kd:e.def.soldier?e.kind:undefined,gn:e.def.soldier?e.gunId:undefined,el:e.elite||undefined,od:e.def.soldier?e.order:undefined,op:e.def.soldier&&e.orderPos?e.orderPos:undefined});else if(e instanceof ItemEntity)items.push({x:e.x,y:e.y,z:e.z,id:e.stack.id,count:e.stack.count,dur:e.stack.dur,ench:e.stack.ench,items:e.stack.items})}
-  const save={v:1,ch:CH,grok:game.grok||undefined,mh:game.mh||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,tt:game.tt&&game.tt.home?game.tt:undefined,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,morph:p.morph||null,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[]),bunkers:overSaveWorld&&overSaveWorld.bunkers&&overSaveWorld.bunkers.length?overSaveWorld.bunkers:undefined};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
+  const save={v:1,ch:CH,grok:game.grok||undefined,mh:game.mh||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,tt:game.tt&&game.tt.home?game.tt:undefined,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,morph:p.morph||null,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[]),bunkers:overSaveWorld&&overSaveWorld.bunkers&&overSaveWorld.bunkers.length?overSaveWorld.bunkers:undefined,voids:overSaveWorld&&overSaveWorld.voidBlocks&&overSaveWorld.voidBlocks.size?Array.from(overSaveWorld.voidBlocks):undefined};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
   const wid=game.worldId;const nt=nukeTimersSave();if(nt)save.nukeT=nt;if(game.warWins)save.warWins=game.warWins;if(game.godOwner&&MP.active&&MP.host)save.godOwner=game.godOwner;if(game.war)save.war=wmpSave();if(game.ctf&&world&&world.war2)save.ctf=ctfSave();if(game.hero)save.hero=heroSave();if(game.ke&&game.ke.active&&typeof keSave==='function')save.ke=keSave(); /* killExpandModV1 */if(game.nm&&game.nm.active&&typeof nmSave==='function')save.nm=nmSave(); /* nightmareModV1 */if(game.spawns&&Object.keys(game.spawns).length)save.spawns=game.spawns;{const fz=fuseSave();if(fz)save.fusions=fz}const packed=packSave(save);SaveDB.put('ic_world_'+wid,packed).then(ok=>{if(ok)return;let done=false;try{localStorage.setItem('ic_world_'+wid,JSON.stringify(save));done=true}catch(e){}if(!done&&game.time-saveFailT>60){saveFailT=game.time;showMessage('Save failed: the browser gave no room to save. Free space by removing old worlds from the world list.')}});
   try{const list=worldList();const m=list.find(w=>w.id===wid);if(m){m.played=Date.now();localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}
   if(ridePos){p.y=ridePos[1]}game.lastSave=game.time;
@@ -13356,7 +13380,7 @@ function mpOnData(conn,d){if(!d||!d.t)return;
     // blocks from other players are applied silently: the sender runs the support checks and sends every knock-on change itself; running them here too deleted half-placed doors and echoed the deletion back
     case 'bs':{if(MP.host||!world||!Array.isArray(d.a)||(d.dim&&d.dim!==world.dimKey))break; // a big build from the host, in one go
       world.batchBegin(false);try{const a=d.a;for(let i=0;i+4<a.length;i+=5)if(BLOCKS[a[i+3]])world.setGen(a[i],a[i+1],a[i+2],a[i+3],a[i+4],false)}finally{world.batchEnd()}break}
-    case 'b':{if(!world||!BLOCKS[d.id])break;if(world.hasChunk(d.x,d.z))world.setBlock(d.x,d.y,d.z,d.id,d.meta,{remote:true,noDrop:true,silent:true});else{const k=(d.x>>4)+','+(d.z>>4);world.savedMods=world.savedMods||{};(world.savedMods[k]||(world.savedMods[k]=[])).push([cidx(d.x&15,d.y,d.z&15),d.id|(d.meta<<8)])}if(MP.host)mpRelay(conn,d);break}
+    case 'b':{if(!world||!BLOCKS[d.id])break;if(d.y<0)world.setBlock(d.x,d.y,d.z,d.id,d.meta,{remote:true,noDrop:true,silent:true});else if(world.hasChunk(d.x,d.z))world.setBlock(d.x,d.y,d.z,d.id,d.meta,{remote:true,noDrop:true,silent:true});else{const k=(d.x>>4)+','+(d.z>>4);world.savedMods=world.savedMods||{};(world.savedMods[k]||(world.savedMods[k]=[])).push([cidx(d.x&15,d.y,d.z&15),d.id|(d.meta<<8)])}if(MP.host)mpRelay(conn,d);break}
     case 'c':{if(MP.public){mpPublicChatIn(conn,d);break}showMessage('<'+String(d.name||'Player').slice(0,16)+'> '+String(d.text||'').slice(0,120));if(MP.host)mpRelay(conn,d);break}
     case 'time':{if(!MP.host&&world){world.time=d.time;world.day=d.day}break}
     case 'wx':{if(!MP.host)mpApplyWeather(d);break}
