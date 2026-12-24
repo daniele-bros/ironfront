@@ -7176,23 +7176,19 @@ Object.assign(World.prototype,{
       for(const [mx,my,mz] of spots)entities.push(new Mob('piglin',mx+0.5,my+0.1,mz+0.5));
       for(const [mx,mz] of [[-3,-3],[3,3],[3,-3]])entities.push(new Mob('piglin_brute',x+mx+0.5,y+1.1,z+mz+0.5));
       entities.push(new Mob('piglin_brute',x+0.5,top+0.1,z+HW-3+0.5))}},
-  /* ---- ancient city: a vast deepslate ruin in the deep dark, crawling with sculk, shriekers and one very light sleeper ---- */
-  placeAncientCity(x,z,rng,yAt){const y=yAt!==undefined?yAt:12+floor(rng()*6);const D=116,B=117,S=118,K=119,E=120,L=121;const key='ac:'+(x>>4)+','+(z>>4);this.populated.add(key);const HW=30,HL=24,H=10;
-    for(let dx=-HW;dx<=HW;dx++)for(let dz=-HL;dz<=HL;dz++){for(let dy=0;dy<H;dy++)this.setGen(x+dx,y+dy,z+dz,0,0,false);this.setGen(x+dx,y-1,z+dz,rng()<0.85?D:B,0,false);this.setGen(x+dx,y+H,z+dz,D,0,false);if(abs(dx)===HW||abs(dz)===HL)for(let dy=0;dy<H;dy++)this.setGen(x+dx,y+dy,z+dz,rng()<0.7?D:B,0,false)}
-    // streets and pillars
-    for(let dx=-HW;dx<=HW;dx++)for(let s=-2;s<=2;s++)this.setGen(x+dx,y-1,z+s,B,0,false);for(let dz=-HL;dz<=HL;dz++)for(let s=-2;s<=2;s++)this.setGen(x+s,y-1,z+dz,B,0,false);
-    for(let dx=-HW+3;dx<=HW-3;dx+=6)for(const sd of [-3,3])for(let dy=0;dy<H;dy++)this.setGen(x+dx,y+dy,z+sd,B,0,false);
-    // ruined houses in the quadrants, with loot
-    for(let i=0;i<10;i++){const hx=x+(rng()<0.5?-1:1)*(6+floor(rng()*20)),hz=z+(rng()<0.5?-1:1)*(6+floor(rng()*14));const hw=2+floor(rng()*2),hh=3+floor(rng()*2);
-      for(let dx=-hw;dx<=hw;dx++)for(let dz=-hw;dz<=hw;dz++)for(let dy=0;dy<=hh;dy++){const wall=abs(dx)===hw||abs(dz)===hw||dy===hh;if(wall&&rng()<0.8)this.setGen(hx+dx,y+dy,hz+dz,rng()<0.75?B:D,0,false);else if(!wall)this.setGen(hx+dx,y+dy,hz+dz,0,0,false)}
-      this.setGen(hx,y,hz-hw,0,0,false);this.setGen(hx,y+1,hz-hw,0,0,false);this.setGen(hx,y+hh+1,hz,L,0,false);if(rng()<0.8)this.setChest(hx+(rng()<0.5?1:-1),y,hz+1,0,'ancient_city',rng,3+floor(rng()*4))}
-    // the centrepiece: a great frame with the sculk heart, shriekers around it
-    for(let dx=-6;dx<=6;dx++)for(let dy=0;dy<=8;dy++){const edge=abs(dx)===6||dy===8||dy===0;if(edge)this.setGen(x+dx,y+dy,z+HL-3,B,0,false)}for(let dx=-4;dx<=4;dx++)for(let dy=1;dy<=7;dy++)this.setGen(x+dx,y+dy,z+HL-3,abs(dx)<=1&&dy>=2&&dy<=5?L:S,0,false);
-    // sculk spreads over the floor; shriekers and sensors sit in it
-    for(let i=0;i<48;i++){const cx=x+floor((rng()-0.5)*2*HW),cz=z+floor((rng()-0.5)*2*HL);const r=1+rng()*2.5;for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++)if(dx*dx+dz*dz<=r*r&&this.getGen(cx+dx,y-1,cz+dz)===D)this.setGen(cx+dx,y-1,cz+dz,S,0,false)}
-    for(let i=0;i<9;i++){const cx=x+floor((rng()-0.5)*2*(HW-3)),cz=z+floor((rng()-0.5)*2*(HL-3));if(this.getGen(cx,y,cz)===0){this.setGen(cx,y,cz,K,0,false)}}
-    for(let i=0;i<14;i++){const cx=x+floor((rng()-0.5)*2*(HW-3)),cz=z+floor((rng()-0.5)*2*(HL-3));if(this.getGen(cx,y,cz)===0)this.setGen(cx,y,cz,E,0,false)}
-  },
+  /* ---- ancient city (ancientCityMegaV1): a true Minecraft-sized (~133x133) Deep Dark underground metropolis with vaulted cavern, towering Warden-head portal statue, secret redstone/wool basement, 4 wool-carpeted grand avenues, 36 structures/wings, rich loot chests, and live sculk shriekers ---- */
+  placeAncientCity(x,z,rng,yAt){const y=yAt!==undefined?yAt:12+floor(rng()*5),d0=floor(rng()*4);const key='ac:'+(x>>4)+','+(z>>4);this.populated.add(key);
+    const pieces=acLayout(rng,x,y,z,d0);acBuild(this,pieces,rng,x,y,z,d0);return pieces},
+  // /spawn ancient city: built deep underground below (x, gy, z) in one batch (see batchBegin), with a deepslate ladder shaft and instant safe arrival on the grand central wool plaza facing the Warden portal statue
+  spawnAncientCity(x,gy,z,rng){const top=Math.max(12,Math.min(gy-34,28)),d0=floor(rng()*4);const pieces=acLayout(rng,x,top,z,d0);
+    const f=SH_F[d0],px=x-f[0]*18,pz=z-f[1]*18,yaw=Math.atan2(-f[0],-f[1]);
+    ensureChunks(x,z,4);
+    this.batchBegin(MP.active);const t0=performance.now();
+    try{acBuild(this,pieces,rng,x,top,z,d0);acShaft(this,x,top,z,d0,Math.max(gy,top+32))}
+    finally{const n=this.batchEnd();let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9,y0=1e9,y1=-1e9;for(const q of pieces){x0=Math.min(x0,q.b[0]);z0=Math.min(z0,q.b[2]);x1=Math.max(x1,q.b[3]);z1=Math.max(z1,q.b[5]);y0=Math.min(y0,q.b[1]);y1=Math.max(y1,q.b[4])}
+      const c={};for(const q of pieces)c[q.k]=(c[q.k]|0)+1;this.lastBuildInfo={pieces:pieces.length,w:x1-x0+1,l:z1-z0+1,y0,y1,top,blocks:n,ms:Math.round(performance.now()-t0),count:c,box:[x0,z0,x1,z1],list:pieces,plaza:[px,top,pz,yaw],ver:'ancientCityMegaV1'}}
+    if(typeof player!=='undefined'&&player&&!this._guestSpawn){player.x=px+0.5;player.y=top+0.1;player.z=pz+0.5;player.vx=0;player.vy=0;player.vz=0;player.fallDist=0;player.yaw=yaw;player.pitch=0.06}
+    return pieces},
   /* ---- trial chamber: a buried complex of tuff and copper with trial spawners and key-locked vaults ---- */
   // world generation: the atrium's back door sits at (x, y, z), deep underground, with a ladder shaft up to the surface;
   // pieces spill into neighbouring chunks through setGen's pending writes
@@ -8272,6 +8268,496 @@ function tcShaft(W,x,top,z,d0,gy,wallTop){const f=SH_F[d0],r=[f[1],-f[0]],at=(lx
     else if(edge)W.setGen(bx,h,bz,h===gy+1?(abs(lx)===2&&(lz===-4||lz===0)?114:171):(h%6===0?175:171),0,false);else W.setGen(bx,h,bz,0,0,false)}
   for(let h=top;h<=gy+1;h++){const [bx,bz]=at(0,-3);W.setGen(bx,h,bz,38,SH_FACING[d0],false)}
   {const [bx,bz]=at(1,-1);W.setGen(bx,top,bz,178,0,false)}}
+/* ---- Ancient City Mega Generator (ancientCityMegaV1): Minecraft-sized Deep Dark metropolis ---- */
+const AC_RX=64,AC_RZ=64,AC_HMAX=28,AC_HMIN=14;
+function acLayout(rng,cx,cy,cz,d0){
+  const f=SH_F[d0],r=[f[1],-f[0]];
+  const toW=(lx,lz)=>[cx+r[0]*lx+f[0]*lz,cz+r[1]*lx+f[1]*lz];
+  const mkBox=(lx0,ly0,lz0,lx1,ly1,lz1)=>{
+    const p0=toW(lx0,lz0),p1=toW(lx1,lz1);
+    return [Math.min(p0[0],p1[0]),cy+ly0,Math.min(p0[1],p1[1]),Math.max(p0[0],p1[0]),cy+ly1,Math.max(p0[1],p1[1])];
+  };
+  const pieces=[];
+  const add=(k,lx,ly,lz,w,h,l,dir)=>{
+    const p=toW(lx,lz);
+    pieces.push({k,ox:p[0],oy:cy+ly,oz:p[1],lx,ly,lz,w,h,l,d:dir,b:mkBox(lx-floor(w/2),ly,lz-floor(l/2),lx+floor(w/2),ly+h,lz+floor(l/2))});
+  };
+  // 1. Grand Central Plaza & Towering Warden-Head Portal Statue
+  add('city_center',0,0,0,27,23,27,d0);
+  // 2. Secret Redstone & Wool Basement Room underneath the portal dais
+  add('secret_basement',0,-6,0,15,5,13,d0);
+  // 3. Four 54-block Wool-Carpeted Grand Avenues (spanning 132+ blocks tip-to-tip!)
+  add('avenue',0,0,40,9,11,52,d0);
+  add('avenue',0,0,-40,9,11,52,(d0+2)&3);
+  add('avenue',40,0,0,52,11,9,(d0+1)&3);
+  add('avenue',-40,0,0,52,11,9,(d0+3)&3);
+  // 4. Outer City Wings & Structures across all 4 quadrants (30 distinct structures -> 36 pieces total!)
+  // Quadrant slots: (sx, sz) in {±1, ±1}. Each quadrant gets 7-8 well-spaced structures inside the 129x129 cavern!
+  const quads=[[1,1],[1,-1],[-1,1],[-1,-1]];
+  for(let qi=0;qi<4;qi++){
+    const [sx,sz]=quads[qi];
+    const dir=(d0+qi)&3;
+    // Tall Watchtower / Spire near the outer diagonal
+    add('watchtower',sx*38,0,sz*38,9,19,9,dir);
+    // Barracks / Dormitory along the X avenue
+    add('barracks',sx*28,0,sz*17,11,8,9,(d0+(sx>0?1:3))&3);
+    // Soul-Fire Shrine along the Z avenue
+    add('shrine',sx*17,0,sz*29,9,11,9,(d0+(sz>0?0:2))&3);
+    // Grand Storage & Camp Ruins near the mid-outer ring
+    add('camp',sx*46,0,sz*18,9,7,9,dir);
+    // Broken Elevated Viaduct Bridge spanning between inner & outer rings
+    add('bridge',sx*28,8,sz*31,7,5,15,(d0+(qi&1))&3);
+    // Ruined House #1 (mid-ring)
+    add('ruined_house',sx*18,0,sz*45,9,8,9,(d0+(sz>0?2:0))&3);
+    // Special wing per quadrant: 2 Ice Boxes (Secret Cryo Labs) + 2 Sculk-Overgrown Side Halls
+    if(qi===0||qi===3){
+      add('ice_box',sx*44,0,sz*30,11,9,11,dir);
+    }else{
+      add('sculk_hall',sx*44,0,sz*30,11,10,13,dir);
+    }
+  }
+  // 2 additional Ruined Houses flanking the outer North/South avenue gateways (total = 36 pieces!)
+  add('ruined_house',-15,0,54,9,8,9,d0);
+  add('ruined_house',15,0,-54,9,8,9,(d0+2)&3);
+  return pieces;
+}
+
+function acBuild(W,pieces,rng,cx,cy,cz,d0){
+  // Block IDs: D=deepslate(116), DB=deepslate_bricks(117), BS=basalt(125), BK=blackstone(140), PB=polished_blackstone_bricks(141),
+  // GB=gilded_blackstone(142), OB=obsidian(31), TB=tuff_bricks(171), CT=chiseled_tuff(172), SC=sculk(118), SK=shrieker(119),
+  // SN=sensor(120), SL=soul_lantern(121), LN=lantern(158), SEA=sea_lantern(93), SS=soul_sand(84), FI=fire(81),
+  // GW=gray_wool(75), BW=black_wool(76), WW=white_wool(20), IB=iron_bars(170), ST=stone_brick_stairs(60), SB=stone_brick_slab(57),
+  // SP=spruce_planks(51), SF=spruce_fence(183), IC=ice(41), SW=snow_block(80), RW=redstone_wire(162), RT=redstone_torch(166),
+  // PS=sticky_pusher(164), LV=lever(154), PP=stone_pressure_plate(90), ID=iron_door(152), LD=ladder(38), CF=campfire(156), POT=decorated_pot(179)
+  const D=116,DB=117,BS=125,BK=140,PB=141,GB=142,OB=31,TB=171,CT=172,SC=118,SK=119,SN=120,SL=121,LN=158,SEA=93,SS=84,FI=81;
+  const GW=75,BW=76,WW=20,IB=170,ST=60,SB=57,SP=51,SF=183,IC=41,SW=80,RW=162,RT=166,PS=164,LV=154,PP=90,ID=152,LD=38,CF=156,POT=179;
+  const f=SH_F[d0],r=[f[1],-f[0]];
+  const toW=(lx,lz)=>[cx+r[0]*lx+f[0]*lz,cz+r[1]*lx+f[1]*lz];
+  const putL=(lx,ly,lz,id,meta)=>{const p=toW(lx,lz);W.setGen(p[0],cy+ly,p[1],id,meta||0,false)};
+  const getL=(lx,ly,lz)=>{const p=toW(lx,lz);return W.getGen(p[0],cy+ly,p[1])};
+  const chestL=(lx,ly,lz,face,n)=>{const p=toW(lx,lz);W.setChest(p[0],cy+ly,p[1],SH_FACING[face&3],'ancient_city',rng,n)};
+  const boxL=(x0,y0,z0,x1,y1,z1,id,meta)=>{for(let a=x0;a<=x1;a++)for(let b=y0;b<=y1;b++)for(let c=z0;c<=z1;c++)putL(a,b,c,typeof id==='function'?id(a,b,c):id,meta)};
+  const masonry=()=>rng()<0.62?DB:rng()<0.84?D:rng()<0.94?BS:TB;
+
+  // === STEP 1: CARVE MASSIVE VAULTED DEEP DARK CAVERN (~129x129, vaulted dome 28->14 blocks tall) ===
+  const RX=AC_RX,RZ=AC_RZ;
+  for(let lx=-RX;lx<=RX;lx++){
+    const nx=lx/RX,nx2=nx*nx;
+    for(let lz=-RZ;lz<=RZ;lz++){
+      const nz=lz/RZ,d2=nx2+nz*nz;
+      if(d2>1.02)continue;
+      const dome=Math.max(0,1-d2);
+      const wave=((lx*13+lz*29)&7)*0.25;
+      const topH=Math.max(AC_HMIN,floor(AC_HMIN+(AC_HMAX-AC_HMIN)*Math.sqrt(dome)+wave));
+      const p=toW(lx,lz),wx=p[0],wz=p[1];
+      // Solid deepslate sub-floor and mosaic main floor
+      W.setGen(wx,cy-2,wz,D,0,false);
+      const fl=((lx+lz)&3)===0&&rng()<0.25?BS:(rng()<0.78?D:DB);
+      W.setGen(wx,cy-1,wz,fl,0,false);
+      // Clear vaulted cavern interior
+      for(let ly=0;ly<topH;ly++)W.setGen(wx,cy+ly,wz,0,0,false);
+      // Vaulted ceiling lining
+      W.setGen(wx,cy+topH,wz,rng()<0.72?D:BS,0,false);
+      // Outer cavern rim walls so the cavern feels naturally enclosed
+      if(d2>0.91){
+        for(let ly=0;ly<topH;ly++)if(d2>0.97||ly>topH-5||((lx*7+lz*11+ly*3)&3)===0)W.setGen(wx,cy+ly,wz,rng()<0.7?D:BS,0,false);
+      }else if(topH>=18&&((lx*17+lz*31)&63)===0&&abs(lx)>14&&abs(lz)>14){
+        // Occasional deepslate ceiling stalactites
+        const stLen=2+((lx+lz)&3);
+        for(let k=1;k<=stLen;k++)W.setGen(wx,cy+topH-k,wz,k===stLen?BS:D,0,false);
+      }
+    }
+  }
+  // Dramatic hanging cavern soul-lantern chandeliers (iron-bar chains + soul lanterns/lanterns so the cavern ceiling glows!)
+  for(let gx=-48;gx<=48;gx+=16)for(let gz=-48;gz<=48;gz+=16){
+    if(gx*gx+gz*gz>52*52)continue;
+    if(abs(gx)<=16&&abs(gz)<=16)continue;
+    const dome=Math.max(0,1-(gx*gx)/(RX*RX)-(gz*gz)/(RZ*RZ));
+    const topH=Math.max(AC_HMIN,floor(AC_HMIN+(AC_HMAX-AC_HMIN)*Math.sqrt(dome)));
+    const drop=Math.min(7,Math.max(3,topH-14));
+    for(let k=1;k<drop;k++)putL(gx,topH-k,gz,IB);
+    putL(gx,topH-drop,gz,DB);
+    for(const [ox,oz] of [[1,0],[-1,0],[0,1],[0,-1]])putL(gx+ox,topH-drop,gz+oz,SL);
+    putL(gx,topH-drop-1,gz,LN);
+  }
+
+  // === STEP 2: 4 GRAND WOOL-CARPETED AVENUES + PERIMETER VIADUCT RING ===
+  const buildAvenue=(alongZ,sign)=>{
+    for(let i=13;i<=62;i++){
+      const lx=alongZ?0:sign*i,lz=alongZ?sign*i:0;
+      for(let w=-3;w<=3;w++){
+        const ax=alongZ?w:lx,az=alongZ?lz:w;
+        // Solid deepslate brick roadbed with silent gray/black/white wool walkway inlaid!
+        let fl=DB;
+        if(abs(w)<=1)fl=(abs(w)===0&&(i&3)===0)?WW:GW;
+        else if(abs(w)===2)fl=BW;
+        putL(ax,0,az,0);putL(ax,1,az,0);putL(ax,-1,az,fl);
+        if(abs(w)===3&&(i&1)===0)putL(ax,0,az,SB);
+      }
+      // Towering deepslate-brick & basalt archways every 8 blocks with hanging soul lanterns!
+      if(i>=16&&i<=56&&i%8===0){
+        for(const s of [-4,4]){
+          const px=alongZ?s:lx,pz=alongZ?lz:s;
+          for(let h=0;h<=8;h++)putL(px,h,pz,h===0||h===8?PB:h%3===0?BS:DB);
+          // Side sconce lantern
+          const ix=alongZ?(s>0?3:-3):lx,iz=alongZ?lz:(s>0?3:-3);
+          putL(ix,5,iz,SL);
+        }
+        // Overhead arch beam & chandelier
+        for(let w=-4;w<=4;w++){
+          const ax=alongZ?w:lx,az=alongZ?lz:w;
+          putL(ax,8,az,abs(w)<=1?PB:DB);
+          if(abs(w)<=2)putL(ax,9,az,abs(w)===0?CT:DB);
+        }
+        putL(lx,7,lz,IB);putL(lx,6,lz,SL);
+      }
+    }
+    // Grand Gateway Arch at the end of each avenue (extends footprint to ±65 -> 131+ blocks!)
+    const endI=64;
+    for(let w=-5;w<=5;w++)for(let h=0;h<=10;h++){
+      const ax=alongZ?w:sign*endI,az=alongZ?sign*endI:w;
+      const frame=abs(w)>=4||h>=9||h===0;
+      if(frame&&!(abs(w)<=3&&h===0))putL(ax,h,az,(abs(w)===4&&h%2===0)?PB:DB);
+    }
+    putL(alongZ?-3:sign*endI,3,alongZ?sign*endI:-3,SL);
+    putL(alongZ?3:sign*endI,3,alongZ?sign*endI:3,SL);
+    putL(alongZ?0:sign*endI,8,alongZ?sign*endI:0,LN);
+  };
+  buildAvenue(true,1);buildAvenue(true,-1);buildAvenue(false,1);buildAvenue(false,-1);
+
+  // Subtle wool-trimmed perimeter connector paths linking quadrants at ±35
+  for(const ring of [-35,35]){
+    for(let k=-35;k<=35;k++){
+      if(abs(k)<=5)continue;
+      putL(k,-1,ring,abs(k)%3===0?GW:DB);
+      putL(ring,-1,k,abs(k)%3===0?GW:DB);
+    }
+  }
+
+  // === STEP 3: ICONIC CITY CENTER — TOWERING WARDEN-HEAD PORTAL STATUE + SECRET REDSTONE/WOOL BASEMENT ===
+  // 3A. Secret Redstone & Wool Basement Room underneath the central portal dais (ly = -6 .. -2)
+  boxL(-7,-7,-6,7,-1,6,D);
+  boxL(-6,-6,-5,6,-2,5,0);
+  // Wool-soundproofed inner walls & checkered floor
+  for(let a=-6;a<=6;a++)for(let c=-5;c<=5;c++){
+    putL(a,-6,c,((a+c)&1)===0?GW:DB);
+    if(abs(a)===6||abs(c)===5)for(let h=-5;h<=-3;h++)putL(a,h,c,h===-4?BW:GW);
+  }
+  // Redstone experiment contraption (iron door, sticky pusher, redstone wire, torches, lever, pressure plate)
+  putL(-5,-5,0,ID,SH_FACING[(d0+1)&3]);putL(-5,-4,0,ID,SH_FACING[(d0+1)&3]|8);
+  putL(-4,-5,0,PP);
+  for(let a=-3;a<=3;a++)putL(a,-5,-3,RW);
+  putL(-3,-5,-2,RT);putL(3,-5,-2,PS,SH_FACING[d0]);putL(0,-4,-4,LV);
+  putL(0,-5,-4,SC);putL(1,-5,-4,SN);
+  // Arcane lab details: bookshelves, enchanting table, anvil, soul lanterns, and 2 treasure chests!
+  for(let a=-4;a<=4;a+=2)putL(a,-5,4,29),putL(a,-4,4,29);
+  putL(0,-5,2,96);putL(-3,-5,2,97);putL(3,-5,2,138);
+  putL(-4,-2,-3,SL);putL(4,-2,-3,SL);putL(-4,-2,3,SL);putL(4,-2,3,SL);putL(0,-2,0,LN);
+  chestL(-4,-5,3,d0,6);chestL(4,-5,3,d0,6);
+
+  // 3B. Grand Ceremonial Dais (27x27, stepped platform rising from cy to cy+2)
+  for(let a=-13;a<=13;a++)for(let c=-13;c<=13;c++){
+    const m=Math.max(abs(a),abs(c));
+    putL(a,-1,c,m===13?PB:(abs(a)<=2||abs(c)<=2)?GW:DB);
+    if(m<=10){putL(a,0,c,m===10?PB:((a+c)&1)===0?DB:D)}
+    if(m<=8){putL(a,1,c,m===8?PB:(abs(a)<=2&&c<0)?GW:DB)}
+  }
+  // 4 Grand Ceremonial Staircases ascending the dais
+  for(let w=-3;w<=3;w++){
+    putL(w,0,-10,ST,SH_FACING[d0]);putL(w,1,-8,ST,SH_FACING[d0]);
+    putL(w,0,10,ST,SH_FACING[(d0+2)&3]);putL(w,1,8,ST,SH_FACING[(d0+2)&3]);
+    putL(-10,0,w,ST,SH_FACING[(d0+1)&3]);putL(-8,1,w,ST,SH_FACING[(d0+1)&3]);
+    putL(10,0,w,ST,SH_FACING[(d0+3)&3]);putL(8,1,w,ST,SH_FACING[(d0+3)&3]);
+  }
+  // Hidden secret-basement staircase tucked behind the portal plinth at (lx=6, lz=3..6)
+  for(let s=0;s<6;s++){
+    putL(6,1-s,2+s,0);putL(6,2-s,2+s,0);putL(6,3-s,2+s,0);
+    putL(6,-s,2+s,ST,SH_FACING[(d0+2)&3]);
+  }
+  putL(6,-5,5,0);putL(6,-4,5,0);putL(5,-5,5,0);putL(5,-4,5,0);
+
+  // 3C. TOWERING WARDEN-HEAD CENTRAL PORTAL STATUE (~22 blocks wide x 21 blocks tall!)
+  // Built at lz = +2 (facing -z toward the approaching player standing at lz = -18!)
+  const pz=2;
+  // Base jaw / reinforced pedestal (ly = 2..4, lx = -10..10)
+  boxL(-10,2,pz-2,10,3,pz+2,PB);
+  for(let a=-8;a<=8;a+=2)putL(a,4,pz-2,CT);
+  // Massive outer reinforced portal frame (lx = -10..10, ly = 4..16, depth 3 blocks!)
+  for(let a=-10;a<=10;a++)for(let h=4;h<=16;h++){
+    const outer=abs(a)>=8||h===4||h>=14;
+    if(!outer){for(let dz=-1;dz<=1;dz++)putL(a,h,pz+dz,0);continue}
+    for(let dz=-1;dz<=1;dz++){
+      const rim=abs(a)===8||h===4||h===14;
+      let id=rim?OB:(abs(a)===10||h===16)?PB:((a+h)&1)?BS:DB;
+      if(dz===-1&&rim&&((a+h)&3)===0)id=GB; // subtle gilded/chiseled ancient runes
+      putL(a,h,pz+dz,id);
+    }
+  }
+  // Glowing inner portal keystone runes & recessed soul-fire altar inside the frame mouth
+  for(let a=-6;a<=6;a++){putL(a,4,pz,SS);if(abs(a)%2===0)putL(a,5,pz,FI);else putL(a,5,pz,SL)}
+  for(let a=-7;a<=7;a+=7)for(let h=6;h<=12;h+=3)putL(a,h,pz-1,SL);
+  // Iconic Warden Crown, Ribbed Brow & Flaring Horn/Ear Crests (ly = 17..22!)
+  for(let a=-9;a<=9;a++)for(let dz=-1;dz<=1;dz++)putL(a,17,pz+dz,abs(a)<=3?OB:PB);
+  for(let a=-6;a<=6;a++)putL(a,18,pz,abs(a)<=2?SEA:PB);
+  // Glowing Warden eyes/tendril glyphs on the upper brow
+  putL(-5,15,pz-2,SEA);putL(5,15,pz-2,SEA);putL(0,15,pz-2,SL);
+  // Towering Warden Horns / Antlers flaring out at lx = ±9..±12, ly = 16..22!
+  for(const s of [-1,1]){
+    for(let h=16;h<=21;h++){
+      const ox=s*(9+floor((h-15)/2));
+      putL(ox,h,pz,OB);putL(ox,h,pz-1,PB);putL(ox+s,h,pz,BS);
+      if(h===18||h===21)putL(ox,h,pz-2,SEA);
+    }
+    putL(s*11,22,pz,SL);putL(s*9,20,pz-1,SL);
+  }
+  // 4 Roaring Soul-Fire Braziers & Soul-Lantern Obelisks framing the Central Plaza
+  for(const [bx,bz] of [[-11,-11],[11,-11],[-11,11],[11,11]]){
+    for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++)putL(bx+a,0,bz+c,PB);
+    putL(bx,1,bz,SS);putL(bx,2,bz,FI);
+    for(const [ox,oz] of [[1,0],[-1,0],[0,1],[0,-1]])putL(bx+ox,1,bz+oz,DB);
+  }
+  for(const [bx,bz] of [[-6,-12],[6,-12],[-6,12],[6,12]]){
+    for(let h=0;h<=6;h++)putL(bx,h,bz,h===0||h===6?PB:DB);
+    putL(bx,7,bz,SL);putL(bx,5,bz+(bz<0?-1:1),LN);
+  }
+  // Flanking ceremonial loot chests on the dais steps
+  chestL(-7,2,-5,d0,5);chestL(7,2,-5,d0,5);
+
+  // === STEP 4: BUILD ALL 30 OUTER CITY STRUCTURES / WINGS ===
+  for(const pc of pieces){
+    const mx=pc.lx,my=pc.ly,mz=pc.lz,hw=floor(pc.w/2),hl=floor(pc.l/2),H=pc.h;
+    if(pc.k==='city_center'||pc.k==='secret_basement'||pc.k==='avenue')continue;
+    switch(pc.k){
+      case 'watchtower':{
+        // Tall 19-block deepslate & basalt watchtower spire with internal ladder, arrow slits, soul-fire beacon & loot chest!
+        for(let a=-hw;a<=hw;a++)for(let c=-hl;c<=hl;c++){
+          const edge=abs(a)===hw||abs(c)===hl,corner=abs(a)===hw&&abs(c)===hl;
+          putL(mx+a,-1,mz+c,PB);
+          for(let h=0;h<=H;h++){
+            if(h===0&&!edge){putL(mx+a,h,mz+c,0);continue}
+            if(h===H){if(edge&&((a+c)&1)===0)putL(mx+a,h,mz+c,PB);else if(!edge)putL(mx+a,h-1,mz+c,DB);continue}
+            if(h===6||h===12){if(!edge)putL(mx+a,h,mz+c,(a===0&&c===0)?0:DB)}
+            if(edge){
+              const door=(a===0&&c===-hl&&h>=0&&h<=2);
+              const slit=(!corner&&(a===0||c===0)&&(h===3||h===4||h===9||h===10||h===15));
+              if(door)putL(mx+a,h,mz+c,0);
+              else if(slit)putL(mx+a,h,mz+c,IB);
+              else putL(mx+a,h,mz+c,corner?PB:masonry());
+            }else if(h!==6&&h!==12)putL(mx+a,h,mz+c,0);
+          }
+        }
+        // Internal ladder + soul lanterns + crowning soul-fire beacon + loot chest
+        for(let h=0;h<H-1;h++)putL(mx,h,mz+hl-1,LD,SH_FACING[(d0+2)&3]);
+        putL(mx,H-1,mz,SS);putL(mx,H,mz,FI);
+        putL(mx-hw,H,mz-hl,SL);putL(mx+hw,H,mz+hl,SL);putL(mx-hw,H,mz+hl,SL);putL(mx+hw,H,mz-hl,SL);
+        putL(mx,5,mz,SL);putL(mx,11,mz,SL);
+        chestL(mx-1,13,mz,pc.d,5);
+        break;
+      }
+      case 'barracks':{
+        // 11x9 deepslate & spruce dormitory ruin with beds, wool rug, crafting table, furnace & supply chests
+        for(let a=-hw;a<=hw;a++)for(let c=-hl;c<=hl;c++){
+          const edge=abs(a)===hw||abs(c)===hl,corner=abs(a)===hw&&abs(c)===hl;
+          putL(mx+a,-1,mz+c,(abs(a)<=2&&abs(c)<=1)?GW:DB);
+          for(let h=0;h<=H;h++){
+            if(h===H){if(rng()<0.82)putL(mx+a,h,mz+c,edge?PB:SP);continue}
+            if(edge){
+              const door=(abs(a)<=1&&c===-hl&&h<=2);
+              const win=(!corner&&h===2&&((a===0&&c===hl)||(abs(a)===hw&&c===0)));
+              if(door)putL(mx+a,h,mz+c,0);
+              else if(win)putL(mx+a,h,mz+c,IB);
+              else if(rng()<0.92)putL(mx+a,h,mz+c,corner?PB:masonry());
+            }else putL(mx+a,h,mz+c,0);
+          }
+        }
+        putL(mx-hw+2,0,mz+hl-2,62);putL(mx+hw-2,0,mz+hl-2,62);
+        putL(mx-hw+1,0,mz,34);putL(mx-hw+1,0,mz+1,37);
+        putL(mx,H-1,mz,SL);putL(mx-hw+1,3,mz-hl+1,SL);putL(mx+hw-1,3,mz-hl+1,SL);
+        chestL(mx+hw-1,0,mz,pc.d,4+floor(rng()*3));
+        break;
+      }
+      case 'ice_box':{
+        // Iconic Ancient City Ice Box / Secret Cryo Lab: ice, snow blocks, iron bars, redstone lab & 2 loot chests!
+        for(let a=-hw;a<=hw;a++)for(let c=-hl;c<=hl;c++){
+          const edge=abs(a)===hw||abs(c)===hl,corner=abs(a)===hw&&abs(c)===hl;
+          putL(mx+a,-1,mz+c,(abs(a)<=3&&abs(c)<=3)?SW:PB);
+          for(let h=0;h<=H;h++){
+            if(h===H){putL(mx+a,h,mz+c,edge?PB:DB);continue}
+            if(edge){
+              const door=(abs(a)<=1&&c===-hl&&h<=3);
+              if(door)putL(mx+a,h,mz+c,0);
+              else putL(mx+a,h,mz+c,corner?PB:(h===3||h===4)&&abs(a)<=2?IC:DB);
+            }else putL(mx+a,h,mz+c,0);
+          }
+        }
+        // Inner cryo chamber encased in ice & iron bars
+        for(let a=-2;a<=2;a++)for(let c=-2;c<=2;c++)for(let h=0;h<=4;h++){
+          const ce=abs(a)===2||abs(c)===2||h===4;
+          if(ce&&!(a===0&&c===-2&&h<=2))putL(mx+a,h,mz+c,h===4?SW:((a+c+h)&1)?IC:IB);
+        }
+        putL(mx,0,mz,138);putL(mx-3,0,mz-3,RW);putL(mx-2,0,mz-3,RW);putL(mx-3,0,mz-2,RT);
+        putL(mx,H-1,mz,SEA);putL(mx-hw+1,4,mz-hl+1,SL);putL(mx+hw-1,4,mz+hl-1,SL);
+        chestL(mx+3,0,mz+3,pc.d,5);chestL(mx-3,0,mz+3,pc.d,5);
+        break;
+      }
+      case 'shrine':{
+        // Soul-Fire Shrine: colonnaded basalt & polished blackstone pavilion with central soul-fire altar & hidden chest
+        for(let a=-hw;a<=hw;a++)for(let c=-hl;c<=hl;c++){
+          const m=Math.max(abs(a),abs(c));
+          putL(mx+a,-1,mz+c,m===hw?PB:((a+c)&1)?DB:BS);
+          if(m<=2)putL(mx+a,0,mz+c,PB);
+        }
+        for(const [px,pz] of [[-hw,-hl],[hw,-hl],[-hw,hl],[hw,hl],[-hw,0],[hw,0],[0,-hl],[0,hl]]){
+          for(let h=0;h<=8;h++)putL(mx+px,h,mz+pz,h===0||h===8?PB:BS);
+          putL(mx+px,5,mz+pz,SL);
+        }
+        // Tiered shrine canopy
+        for(let a=-hw;a<=hw;a++)for(let c=-hl;c<=hl;c++){
+          const m=Math.max(abs(a),abs(c));
+          if(m===hw)putL(mx+a,8,mz+c,PB);
+          else if(m===hw-1)putL(mx+a,9,mz+c,DB);
+          else if(m<=2)putL(mx+a,10,mz+c,CT);
+        }
+        putL(mx,1,mz,SS);putL(mx,2,mz,FI);
+        putL(mx-2,1,mz-2,103);putL(mx+2,1,mz+2,103);
+        putL(mx-2,1,mz+2,POT);putL(mx+2,1,mz-2,POT);
+        putL(mx,8,mz,LN);
+        chestL(mx,1,mz+2,pc.d,5);
+        break;
+      }
+      case 'camp':{
+        // Grand Storage & Camp Ruins: wool tent canopy, campfire, crates, anvil & supply chests
+        for(let a=-hw;a<=hw;a++)for(let c=-hl;c<=hl;c++){
+          putL(mx+a,-1,mz+c,rng()<0.5?GW:DB);
+        }
+        for(const [px,pz] of [[-3,-3],[3,-3],[-3,3],[3,3]])for(let h=0;h<=4;h++)putL(mx+px,h,mz+pz,SF);
+        for(let a=-3;a<=3;a++)for(let c=-3;c<=3;c++){
+          const tentH=4+(abs(a)<=1&&abs(c)<=1?1:0);
+          putL(mx+a,tentH,mz+c,((a+c)&1)===0?GW:BW);
+        }
+        putL(mx,0,mz,CF);putL(mx-2,0,mz+2,97);putL(mx+2,0,mz-2,POT);putL(mx+3,0,mz+2,SP);putL(mx+3,1,mz+2,POT);
+        putL(mx-3,3,mz-3,SL);putL(mx+3,3,mz+3,SL);
+        chestL(mx-2,0,mz-2,pc.d,4+floor(rng()*3));
+        break;
+      }
+      case 'bridge':{
+        // Broken Elevated Viaduct Bridge 8 blocks above the floor with iron-bar railings & hanging soul lanterns!
+        for(let c=-hl;c<=hl;c++){
+          const broken=(c===0||c===1);
+          for(let a=-2;a<=2;a++){
+            if(broken&&abs(a)<=1)continue;
+            putL(mx+a,my,mz+c,abs(a)===2?PB:((c&1)?DB:SB));
+            if(abs(a)===2&&!broken)putL(mx+a,my+1,mz+c,IB);
+          }
+          if(abs(c)===hl){
+            // Support piers down to the cavern floor
+            for(const s of [-2,2])for(let h=-1;h<=my;h++)putL(mx+s,h,mz+c,h%4===0?PB:DB);
+            putL(mx-2,my+2,mz+c,SL);putL(mx+2,my+2,mz+c,SL);
+          }
+        }
+        break;
+      }
+      case 'sculk_hall':{
+        // Sculk-Overgrown Side Hall: pillared deepslate sanctuary encrusted in sculk, sensors, shriekers & guarded chests!
+        for(let a=-hw;a<=hw;a++)for(let c=-hl;c<=hl;c++){
+          const edge=abs(a)===hw||abs(c)===hl;
+          putL(mx+a,-1,mz+c,rng()<0.55?SC:DB);
+          for(let h=0;h<=H;h++){
+            if(h===H){if(edge||rng()<0.7)putL(mx+a,h,mz+c,DB);continue}
+            if(edge){
+              const open=(abs(a)<=2&&abs(c)===hl&&h<=4);
+              if(open)putL(mx+a,h,mz+c,0);
+              else if(rng()<0.88)putL(mx+a,h,mz+c,rng()<0.25?SC:masonry());
+            }else putL(mx+a,h,mz+c,0);
+          }
+        }
+        for(const s of [-hw+2,hw-2])for(let c=-hl+2;c<=hl-2;c+=4){
+          for(let h=0;h<H;h++)putL(mx+s,h,mz+c,h%3===0?BS:DB);
+          putL(mx+s,4,mz+c,SL);
+        }
+        putL(mx,0,mz,SK);putL(mx-2,0,mz-2,SN);putL(mx+2,0,mz+2,SN);
+        putL(mx,H-1,mz,SL);
+        chestL(mx-hw+2,0,mz,pc.d,5+floor(rng()*2));
+        chestL(mx+hw-2,0,mz,pc.d,5+floor(rng()*2));
+        break;
+      }
+      case 'ruined_house':
+      default:{
+        // Ruined Deep Dark House with crumbled walls, cobwebs, bookshelves, wool floor, soul lanterns & loot chest
+        for(let a=-hw;a<=hw;a++)for(let c=-hl;c<=hl;c++){
+          const edge=abs(a)===hw||abs(c)===hl,corner=abs(a)===hw&&abs(c)===hl;
+          putL(mx+a,-1,mz+c,abs(a)<=1&&abs(c)<=1?GW:DB);
+          for(let h=0;h<=H;h++){
+            if(h===H){if(rng()<0.55)putL(mx+a,h,mz+c,masonry());continue}
+            if(edge){
+              const door=(a===0&&c===-hl&&h<=2);
+              const crumble=(h>=H-2&&rng()<0.38);
+              if(door||crumble)putL(mx+a,h,mz+c,0);
+              else putL(mx+a,h,mz+c,corner?PB:masonry());
+            }else putL(mx+a,h,mz+c,0);
+          }
+        }
+        putL(mx-hw+1,0,mz+hl-1,29);putL(mx-hw+1,1,mz+hl-1,29);
+        putL(mx+hw-1,H-2,mz+hl-1,87); // cobweb
+        putL(mx,H-1,mz,SL);putL(mx,3,mz-hl,SL);
+        chestL(mx+hw-1,0,mz,pc.d,4+floor(rng()*3));
+        break;
+      }
+    }
+  }
+
+  // === STEP 5: ORGANIC SCULK ECOLOGY (SCULK PATCHES, SENSORS & SHRIEKERS — PRESERVING WOOL & SAFE LANDING PLAZA!) ===
+  for(let i=0;i<95;i++){
+    const a=rng()*PI*2,dist=14+rng()*(RX-18);
+    const sx=floor(Math.cos(a)*dist),sz=floor(Math.sin(a)*dist);
+    const rad=1.5+rng()*3.2,rr=Math.ceil(rad);
+    for(let dx=-rr;dx<=rr;dx++)for(let dz=-rr;dz<=rr;dz++){
+      if(dx*dx+dz*dz>rad*rad)continue;
+      const gx=sx+dx,gz=sz+dz;
+      if(abs(gx)<=3||abs(gz)<=3)continue; // keep wool-carpeted grand avenues clean!
+      const b=getL(gx,-1,gz);
+      if(b===D||b===DB||b===BS)putL(gx,-1,gz,SC);
+    }
+  }
+  // Place sculk sensors & shriekers across the ruins (always >=12 blocks away from the safe plaza landing at (0, -18)!)
+  let placedK=0,placedE=0;
+  for(let t=0;t<220&&placedK<20;t++){
+    const sx=floor((rng()-0.5)*2*(RX-10)),sz=floor((rng()-0.5)*2*(RZ-10));
+    if(sx*sx+sz*sz>(RX-10)*(RX-10))continue;
+    if(abs(sx)<=4&&abs(sz+18)<=12)continue; // keep arrival plaza safe
+    if(abs(sx)<=2||abs(sz)<=2)continue; // keep wool carpets clear
+    if(getL(sx,0,sz)===0&&getL(sx,-1,sz)!==0){putL(sx,0,sz,SK);placedK++}
+  }
+  for(let t=0;t<260&&placedE<42;t++){
+    const sx=floor((rng()-0.5)*2*(RX-8)),sz=floor((rng()-0.5)*2*(RZ-8));
+    if(sx*sx+sz*sz>(RX-8)*(RX-8))continue;
+    if(abs(sx)<=4&&abs(sz+18)<=10)continue;
+    if(abs(sx)<=2||abs(sz)<=2)continue;
+    if(getL(sx,0,sz)===0&&getL(sx,-1,sz)!==0){putL(sx,0,sz,SN);placedE++}
+  }
+  // Guarantee safe, open, well-lit arrival plaza at (lx=0, ly=0..5, lz=-18)
+  for(let a=-2;a<=2;a++)for(let c=-21;c<=-15;c++){
+    putL(a,-1,c,abs(a)<=1?GW:BW);
+    for(let h=0;h<=5;h++)putL(a,h,c,0);
+  }
+}
+
+// Access shaft with ladder from the surface (gy) down to the grand avenue behind the arrival plaza
+function acShaft(W,cx,cy,cz,d0,gy){
+  const f=SH_F[d0],r=[f[1],-f[0]];
+  const sx=cx-f[0]*25,sz=cz-f[1]*25;
+  const at=(lx,lz)=>[sx+r[0]*lx+f[0]*lz,sz+r[1]*lx+f[1]*lz];
+  for(let h=cy-1;h<=gy+3;h++)for(let lx=-2;lx<=2;lx++)for(let lz=-2;lz<=2;lz++){
+    const [bx,bz]=at(lx,lz),edge=abs(lx)===2||abs(lz)===2;
+    if(lz===2&&h>=cy&&h<=cy+4&&abs(lx)<=1){W.setGen(bx,h,bz,0,0,false);continue}
+    if(h===cy-1)W.setGen(bx,h,bz,117,0,false);
+    else if(h>gy+1){if(!edge)W.setGen(bx,h,bz,0,0,false)}
+    else if(edge)W.setGen(bx,h,bz,h===gy+1?141:(h%6===0?125:117),0,false);
+    else W.setGen(bx,h,bz,0,0,false);
+  }
+  for(let h=cy;h<=gy+1;h++){const [bx,bz]=at(0,-1);W.setGen(bx,h,bz,38,SH_FACING[d0],false)}
+  for(let h=cy+2;h<=gy;h+=8){const [bx,bz]=at(1,0);W.setGen(bx,h,bz,121,0,false)}
+}
 function strongholdNear(x,z){let best=null;const cx0=floor(x)>>4,cz0=floor(z)>>4;const rx0=Math.floor(cx0/40),rz0=Math.floor(cz0/40);
   for(let rx=rx0-2;rx<=rx0+2;rx++)for(let rz=rz0-2;rz<=rz0+2;rz++){const r=mulberry32(hashInt(rx,rz,115,world.seed));const ox=rx*40+floor(r()*40),oz=rz*40+floor(r()*40);const sx=ox*16+8,sz=oz*16+8;const d=(sx-x)**2+(sz-z)**2;if(!best||d<best.d)best={d,x:sx,z:sz}}
   return best}
@@ -12671,7 +13157,7 @@ const TP_STRUCT={
   mineshaft:{size:9,salt:106,ok:(m,r)=>r()<0.55,inside:r=>({dx:0,y:18+floor(r()*24)}),alias:['mine','mine_shaft']},
   fortress:{size:14,salt:107,ok:()=>true,nether:true,inside:r=>({dx:3,y:53+floor(r()*20)}),alias:['nether_fortress'],note:'Ember spawner is just west of you'},
   bastion:{size:16,salt:140,ok:()=>true,nether:true,inside:r=>({dx:0,dz:7,y:40+floor(r()*20)+15+1}),alias:['bastion_remnant','piglin_bastion','brute'],note:'You are on the roof of the keep; the treasure pit is in the middle, guarded by Piglin Brutes'},
-  ancient_city:{size:36,salt:118,ok:m=>m.height>SEA+4,inside:r=>({dx:0,y:12+floor(r()*6)}),alias:['ancient','ancientcity','deep_dark','deepdark'],note:'Sneak. Shriekers hear footsteps, and four shrieks wake the Dreadwarden'},
+  ancient_city:{size:36,salt:118,ok:m=>m.height>SEA+4,inside:r=>{const y=12+floor(r()*5),d0=floor(r()*4),f=SH_F[d0];return {dx:-f[0]*18,dz:-f[1]*18,y,yaw:Math.atan2(-f[0],-f[1])}},alias:['ancient','ancientcity','deep_dark','deepdark'],note:'You are on the grand wool avenue facing the towering Warden Portal Statue! Sneak — shriekers wake the Dreadwarden'}, /* ancientCityMegaV1 */
   trial_chamber:{size:28,salt:117,ok:m=>m.height>SEA,inside:r=>{const y=14+floor(r()*10),f=SH_F[floor(r()*4)];return {dx:f[0]*3,dz:f[1]*3,y,yaw:Math.atan2(-f[0],-f[1])}},alias:['trial','trials','trial_chambers','chamber','chambers'],note:'You are in the atrium. Trial spawners wake when you get close; beat one for a Trial Key and open a vault'},
   end_city:{size:3,salt:116,end:true,radius:60,alias:['endcity','city','end_ship'],note:'You are on top of the city tower; the End ship with the elytra is moored beside it',
     locate:(cx,cz,r)=>{const x=cx*16+8,z=cz*16+8;if(sqrt(x*x+z*z)<170)return null;const c0=world.endIsland(x,z);if(!c0)return null;
@@ -13872,7 +14358,7 @@ function tpNamed(name,say){const p=player;const n=name.toLowerCase().replace(/[\
   // structures (an exact biome name such as jungle or desert is handled as a biome below)
   const def0=BIOMES.includes(n)?null:tpStructDef(n);const def=def0&&world.lava&&def0.lavaVariant?def0.lavaVariant:def0;if(def){goDim(def.nether?'nether':def.end?'end':def.lava?'lava':'over');
     const hit=findStructureNear(def,p.x,p.z,def.radius||250);if(!hit){say('No '+n.replace(/_/g,' ')+' found near you');return true}
-    ensureChunks(hit.x,hit.z,2);
+    ensureChunks(hit.x,hit.z,def===TP_STRUCT.ancient_city?4:2); /* ancientCityMegaV1 */
     if(def.inside){const at=def.inside(hit.r);const x=hit.x+at.dx,z=hit.z+(at.dz||0);for(const yy of [at.y,at.y+1]){const b=world.getBlock(x,yy,z);if(b!==0&&b!==86&&BLOCKS[b].solid)world.setBlock(x,yy,z,0,0,{silent:true})}p.x=x+0.5;p.y=at.y+0.1;p.z=z+0.5;if(at.yaw!==undefined){p.yaw=at.yaw;p.pitch=0}}
     else{const spot=safeSpotNear(hit.x,hit.z);p.x=spot[0];p.y=spot[1];p.z=spot[2]}
     finishTp(say,'Teleported to the nearest '+n.replace(/_/g,' ')+(def.note?'. '+def.note:''));return true}
@@ -14351,7 +14837,7 @@ const SPAWN_STRUCT={ // name -> [label, build(x,y,z,rng)] with (x,y,z) the aimed
   mineshaft:['Mineshaft',(x,y,z,r)=>world.placeMineshaft(x,z,r,y+1)],
   fortress:['Nether Fortress',(x,y,z,r)=>world.placeFortress(x,z,r,y+1)],
   bastion:['Bastion Remnant',(x,y,z,r)=>world.placeBastion(x,z,r,y+1)],
-  ancient_city:['Ancient City',(x,y,z,r)=>world.placeAncientCity(x,z,r,y+1)],
+  ancient_city:['Ancient City',(x,y,z,r)=>world.spawnAncientCity(x,y,z,r)], /* ancientCityMegaV1 */
   trial_chamber:['Trial Chamber',(x,y,z,r)=>world.spawnTrialChamber(x,y,z,r)],
   end_city:['End City',(x,y,z,r)=>world.placeEndCity(x,y+1,z,r)],
   dungeon:['Dungeon',(x,y,z,r)=>world.placeDungeon(x,y+1,z,r)],
@@ -14383,7 +14869,7 @@ function buildStructureAt(key,x,y,z,say,p){ensureChunks(x,z,4);world.lastBuildIn
   try{SPAWN_STRUCT[key][1](x,y,z,rng)}catch(e){console.error('structure build failed',e)}finally{world.liveBuild=false;world.forceMobs=false;world.anywhere=false;world.flatY=undefined}
   // never leave the player buried inside the new build
   if(p){const bx=floor(p.x),bz=floor(p.z);const bad=yy=>{const b=world.getBlock(bx,yy,bz);return b!==0&&(BLOCKS[b].solid||b===8||b===9)};let fy=floor(p.y),n=0;if(bad(fy)||bad(fy+1)){while(n<80&&(bad(fy)||bad(fy+1)))fy++,n++;p.y=fy+0.1;p.vy=0;p.fallDist=0}}
-  const mobs=entities.length-before;if(p)playSound('place_stone',1,0.6);const bi=world.lastBuildInfo;say('Built '+(/^[AEIOU]/.test(SPAWN_STRUCT[key][0])?'an ':'a ')+SPAWN_STRUCT[key][0]+' where you were looking'+(mobs>0?' ('+mobs+' residents)':'')+(bi&&key==='stronghold'?': '+bi.pieces+' rooms and halls, '+bi.w+' x '+bi.l+' blocks, down the ladder shaft':'')+(bi&&key==='trial_chamber'?': '+bi.pieces+' pieces ('+((bi.count.chamber|0)+(bi.count.arena|0))+' trial rooms, '+(bi.count.vault|0)+' vault rooms), '+bi.w+' x '+bi.l+' blocks, down the ladder shaft':'')+(bi&&key==='iron_citadel'?': fort '+bi.fort+' by '+bi.fort+', towers '+bi.h+' tall, line '+bi.w+' blocks, works '+bi.l+' blocks deep, shaft '+bi.shaft+' down to bedrock':''));if(key==='base_bunker')say('Somewhere inside is a secret room. Not every bookshelf is what it seems...');return true}
+  const mobs=entities.length-before;if(p)playSound('place_stone',1,0.6);const bi=world.lastBuildInfo;say('Built '+(/^[AEIOU]/.test(SPAWN_STRUCT[key][0])?'an ':'a ')+SPAWN_STRUCT[key][0]+' where you were looking'+(mobs>0?' ('+mobs+' residents)':'')+(bi&&key==='stronghold'?': '+bi.pieces+' rooms and halls, '+bi.w+' x '+bi.l+' blocks, down the ladder shaft':'')+(bi&&key==='trial_chamber'?': '+bi.pieces+' pieces ('+((bi.count.chamber|0)+(bi.count.arena|0))+' trial rooms, '+(bi.count.vault|0)+' vault rooms), '+bi.w+' x '+bi.l+' blocks, down the ladder shaft':'')+(bi&&key==='ancient_city'?': '+bi.pieces+' structures & wings, '+bi.w+' x '+bi.l+' blocks, with towering Warden Portal Statue & secret basement':'')+(bi&&key==='iron_citadel'?': fort '+bi.fort+' by '+bi.fort+', towers '+bi.h+' tall, line '+bi.w+' blocks, works '+bi.l+' blocks deep, shaft '+bi.shaft+' down to bedrock':''));if(key==='base_bunker')say('Somewhere inside is a secret room. Not every bookshelf is what it seems...');return true}
 // cheats are off on public servers, for guests and the host alike: items, kits, /build, teleports, time, game mode, disaster spawning, healing and xp (/spawn <mob|structure> is allowed with limits, see PUB_SPAWN)
 const PUBLIC_BLOCKED=new Set(['modcapture','give','kit','build','place','structure','tp','time','gamemode','gm','spawn','summon','portal','disaster','disasters','tornado','heal','xp','kill','blizzard','sandstorm','clearweather','quicksand','thinice','mud','geyser','hazardfield']);
 /* ---- guests spawning on a private server: the guest sends {t:'gspawn',k:'struct'|'landmark'|'mob'|'portal',name,x,y,z,g,yaw,n,f}; the host checks it and builds at the guest's spot, then answers {t:'gspawnr',k,ok,msg} ---- */
