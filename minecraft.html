@@ -686,6 +686,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn" id="btnWorldType">World Type: Normal</button>
   <button class="btn" id="btnKillExpand" style="color:#7fffa0">3×3 Kill-to-Expand: OFF</button>
   <button class="btn" id="btnNightmare" style="color:#ff6b6b">☠ Impossible Mode: OFF</button>
+  <button class="btn" id="btnOp1000" style="color:#e0b0ff">✦ Level 1000 Enchants: OFF</button><!-- opEnchants1000V1 -->
   <div id="lifePicker" style="display:none;width:min(92vw,420px);text-align:left;margin:6px 0 8px">
     <div class="hint" style="color:#aaa;margin:0 0 6px">Survive in a real place. Stay warm, drink clean water, hunt and cook. Pick Alaskan Wilderness, Amazon Jungle, Desert, Ocean Only, or Deserted Island.</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
@@ -773,6 +774,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn" id="btnWarBattleP">War Battles...</button>
   <button class="btn" id="btnKillExpandP" style="color:#7fffa0">3×3 Kill-to-Expand: OFF</button>
   <button class="btn" id="btnNightmareP" style="color:#ff6b6b">☠ Impossible Mode: OFF</button>
+  <button class="btn" id="btnOp1000P" style="color:#e0b0ff">✦ Level 1000 Enchants: OFF</button><!-- opEnchants1000V1 -->
   <button class="btn" id="btnModMakerP">Mod Maker...</button>
   <button class="btn" id="btnSaveQuit">Save and Quit to Title</button>
 </div>
@@ -5395,7 +5397,7 @@ if(this.def.vehicle){if(this.hurtT>0)this.hurtT-=dt;if(this.invT>0)this.invT-=dt
   }
   onDeath(){const r=Math.random;if(typeof nmOnMobDeath==='function')nmOnMobDeath(this);if(this.type==='grok')grokDefeated(this);if(this.type==='magma_king')lavaBossDefeated(this);if(this.type==='iron_colossus')citadelBossDown(this); /* lavaBossV1 */if(this.mhHunter)mhHunterDied(this); /* manhuntModV1 */if(typeof keOnMobKill==='function')keOnMobKill(this); /* killExpandModV1 */
     if(this.def.vehicle&&!this.boomed&&!this.def.noBoom){this.boomed=true;explode(this.x,this.y+1,this.z,this.def.vehicle==='bomber'?4:2.5)}if(this.type==='slime'&&this.size>1){const n=2+floor(r()*3);for(let i=0;i<n;i++){const s=new Mob('slime',this.x+(r()-0.5)*this.w,this.y+0.2,this.z+(r()-0.5)*this.w);s.setSize(this.size-1);s.vx=(r()-0.5)*6;s.vz=(r()-0.5)*6;s.vy=4;s.angry=this.angry;entities.push(s)}}
-    const drops=game.randomDrops?randomDrops():this.def.drops(r,this);if(!game.randomDrops&&typeof lootMobDrops==='function')lootMobDrops(this,drops);if(game.mods&&game.mods.guns&&!this.def.passive&&!this.def.animal&&Math.random()<0.6)drops.push([Math.random()<0.75?463:464,2+floor(Math.random()*4)]);const loot=this.lastHit>game.time-5?(this.lootLvl||0):0;for(const d of drops){if(d[0]&&d[1]>0)spawnItem(this.x,this.y+0.3,this.z,{id:d[0],count:d[1]+(loot?floor(r()*(loot+1)):0)},null,undefined,{local:!(MP.active&&MP.host)})}
+    const drops=game.randomDrops?randomDrops():this.def.drops(r,this);if(!game.randomDrops&&typeof lootMobDrops==='function')lootMobDrops(this,drops);if(game.mods&&game.mods.guns&&!this.def.passive&&!this.def.animal&&Math.random()<0.6)drops.push([Math.random()<0.75?463:464,2+floor(Math.random()*4)]);const loot=this.lastHit>game.time-5?(this.lootLvl||0):0;for(const d of drops){if(d[0]&&d[1]>0)spawnItem(this.x,this.y+0.3,this.z,{id:d[0],count:d[1]+(loot?((op1Active()&&loot>=50)?24+floor(r()*9):floor(r()*(loot+1))):0) /* opEnchants1000V1 */},null,undefined,{local:!(MP.active&&MP.host)})}
     if(this.lastHit>game.time-5)spawnXP(this.x,this.y+0.3,this.z,this.def.xp[0]+floor(Math.random()*(this.def.xp[1]-this.def.xp[0]+1)));playSoundAt(this.def.sound+'_death',this.x,this.y,this.z)}
   interact(stack){ // right click by player, returns true if consumed action
     if(this.type==='grok'){grokTalkOpen(this);return true} // grokShowdownV1
@@ -11666,7 +11668,7 @@ function migrateSaveHeight(save){if(!save)return save;const f=idxMapFor(save.ch)
   save.ch=CH;return save}
 function startWorld(meta,save){if(typeof wbCleanup==='function')wbCleanup(true);game.godOwner=null;fuseReset();fuseLoad(save&&save.fusions);morphReset();if(typeof modsPending==='function')modsPending();if(save)migrateSaveHeight(save);if(window.trackEvent)trackEvent('game_start',{game:'Ironcraft',multiplayer:!!(MP&&MP.active),mods:Object.keys(modsOf(meta)).filter(k=>modsOf(meta)[k]).join(',')||'none'});
   game.mods=modsOf(meta);game.nocheatLock=!!(meta.nocheatLock||game.mods.nocheat);if(game.nocheatLock)game.mods.nocheat=true;if(save&&save.player&&save.player.morph)game.mods.morph=true;try{const list=worldList();const w=list.find(x=>x.id===meta.id);if(w){let changed=false;if(game.mods.morph&&!(w.mods&&Object.prototype.hasOwnProperty.call(w.mods,'morph'))){w.mods=Object.assign({},w.mods,{morph:true});changed=true}if(game.nocheatLock){if(!w.nocheatLock){w.nocheatLock=true;changed=true}if(!(w.mods&&w.mods.nocheat)){w.mods=Object.assign({},w.mods,{nocheat:true});changed=true}}if(changed)localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}game.baseDiff=meta.diff;game.noSave=false;game.wx=game.mods.weather?{storm:false,I:0,t:30+Math.random()*60,lt:4,flash:0,tornado:null}:null;game.hx=game.mods.horror?{amb:15,beat:0}:null;game.ax=game.mods.apocalypse?{wave:0,next:75,active:false,mobs:[],warned:{},left:0}:null;
-  game.spawns={};game.mySpawn=null;game.mySpawnShown=false;game.wmpPvp=[];game.wmpPB={};game.pvpHud=null;game.wmpRB=null;game.war=null;game.hero=null;game.heroAsked=false;game.wmpBattle=null;game.wmpCounter=null;wmAsk=false;wmCd=null;game.dims={over:null,nether:null,end:null,lava:null};game.modDimStash={};game.tt=(save&&save.tt)||null; /* timeTravelModV1 */game.nm=(typeof nmLoad==='function')?nmLoad(save):null; /* nightmareModV1 */game.ke=(save&&save.ke&&save.ke.active)?Object.assign({size:3,kills:0,surfY:64},save.ke):(game.mods&&game.mods.killexpand?{active:true,cx:0,cz:0,size:3,kills:0,surfY:64}:null); /* killExpandModV1 */game.homeMsg=null;game.gen=meta.gen||(save&&save.gen)||1;game.ctfSize=[5,10,30,100].includes(+meta.ctfSize)?+meta.ctfSize:10;game.ctf=null;world=new World(meta.seed);game.seed=meta.seed;game.worldId=meta.id;game.worldName=meta.name;game.difficulty=game.mods.hardcore?3:(game.mods.apocalypse?Math.max(1,meta.diff):meta.diff);game.randomDrops=game.mods.random;entities.length=0;particles.length=0;activeFurnaces.clear();game.plates=new Map();game.nukeTimers=new Map();game.nukeTimerDim=new Map();if(MP.active)for(const r of MP.remote.values()){r.dead=false;entities.push(r)}
+  game.spawns={};game.mySpawn=null;game.mySpawnShown=false;game.wmpPvp=[];game.wmpPB={};game.pvpHud=null;game.wmpRB=null;game.war=null;game.hero=null;game.heroAsked=false;game.wmpBattle=null;game.wmpCounter=null;wmAsk=false;wmCd=null;game.dims={over:null,nether:null,end:null,lava:null};game.modDimStash={};game.tt=(save&&save.tt)||null; /* timeTravelModV1 */game.nm=(typeof nmLoad==='function')?nmLoad(save):null; /* nightmareModV1 */game.op1000=(typeof op1Load==='function')?op1Load(save):null; /* opEnchants1000V1 */game.ke=(save&&save.ke&&save.ke.active)?Object.assign({size:3,kills:0,surfY:64},save.ke):(game.mods&&game.mods.killexpand?{active:true,cx:0,cz:0,size:3,kills:0,surfY:64}:null); /* killExpandModV1 */game.homeMsg=null;game.gen=meta.gen||(save&&save.gen)||1;game.ctfSize=[5,10,30,100].includes(+meta.ctfSize)?+meta.ctfSize:10;game.ctf=null;world=new World(meta.seed);game.seed=meta.seed;game.worldId=meta.id;game.worldName=meta.name;game.difficulty=game.mods.hardcore?3:(game.mods.apocalypse?Math.max(1,meta.diff):meta.diff);game.randomDrops=game.mods.random;entities.length=0;particles.length=0;activeFurnaces.clear();game.plates=new Map();game.nukeTimers=new Map();game.nukeTimerDim=new Map();if(MP.active)for(const r of MP.remote.values()){r.dead=false;entities.push(r)}
   {const dk=dimOnlyOf();if(!save&&dk){world=dimOnlyWorld(dk);game.dims.over=null}} // dimOnlyModsV1: a new dimension-only world IS that dimension
   const p=player;if(p._godHp){p._godHp=false;p.maxHp=20}p.godPower=null;game._godAsked=false;game._godAskedWorn=false;p.mode=meta.mode;if(game.mods.nocheat){p.mode='survival'}p.inv.fill(null);p.armor.fill(null);p.off[0]=null;p.sel=0;p.hp=20;p.absorb=0;p.absorbT=0;p.coldT=0;p.frozen=false;p.koT=0;$('koov').style.opacity=0;p.effLvl={};p.swimming=false;p.hunger=20;p.sat=5;p.exh=0;p.xp=0;p.level=0;p.dead=false;p.flying=false;p.effects={};p.spawn=null;p.fireT=0;p.air=300;p.vx=p.vy=p.vz=0;p.riding=null;if(typeof lifeResetStats==='function')lifeResetStats();
   game.grok=(save&&save.grok)||null;game.mh=(save&&save.mh)||null; /* manhuntModV1 */if(game.grok&&game.grok.phase==='fight'){game.grok.phase='talk';game.grok.talkT=-60} /* grokShowdownV1 */
@@ -11716,7 +11718,7 @@ function saveWorld(){if(!world||game.state!=='playing'||game.noSave)return;const
   if(overSaveWorld){for(const c of overSaveWorld.chunks.values()){const k=c.cx+','+c.cz;if(!overSaveWorld.savedMods)overSaveWorld.savedMods={};if(!overSaveWorld.savedBents)overSaveWorld.savedBents={};if(c.mods.size)overSaveWorld.savedMods[k]=Array.from(c.mods);if(c.bents.size)overSaveWorld.savedBents[k]=Array.from(c.bents)}Object.assign(mods,overSaveWorld.savedMods||{});Object.assign(bents,overSaveWorld.savedBents||{})}
   const mobs=[],items=[];const overEnts=world.dimKey==='over'?entities:(game.dims.over?game.dims.over.ents:[]);for(const e of overEnts){if(e.dead)continue;if(e instanceof Wither&&!e.dying)mobs.push({type:'wither',x:e.x,y:e.y,z:e.z,hp:e.hp});else if(e instanceof Mob&&!e.dying&&e.type!=='grok'&&!e.grokDrone)mobs.push({type:e.type,x:e.x,y:e.y,z:e.z,hp:e.hp,baby:e.baby,growT:e.growT,sheared:e.sheared,woolId:e.woolId,prof:e.prof,tradeSeed:e.tradeSeed,vlevel:e.vlevel,vxp:e.vxp,uses:e.trades?e.trades.map(t=>t.uses):undefined,tamed:e.tamed||undefined,sitting:e.sitting||undefined,color:e.color,hspeed:e.hspeed,hjump:e.hjump,saddled:e.saddled||undefined,maxHp:e.type==='horse'?e.maxHp:undefined,size:e.size,demand:e.trades?e.trades.map(t=>t.demand||0):undefined,restocks:e.restocks,tm:e.def.soldier?e.team:undefined,nt:e.def.soldier?e.nation:undefined,kd:e.def.soldier?e.kind:undefined,gn:e.def.soldier?e.gunId:undefined,el:e.elite||undefined,od:e.def.soldier?e.order:undefined,op:e.def.soldier&&e.orderPos?e.orderPos:undefined});else if(e instanceof ItemEntity)items.push({x:e.x,y:e.y,z:e.z,id:e.stack.id,count:e.stack.count,dur:e.stack.dur,ench:e.stack.ench,items:e.stack.items})}
   const save={v:1,ch:CH,grok:game.grok||undefined,mh:game.mh||undefined,gen:game.gen||1,apoc:game.ax?{wave:game.ax.wave}:undefined,dim:world.dimKey,tt:game.tt&&game.tt.home?game.tt:undefined,nether:netherSave,end:endSave,lava:lavaSave,time:world.time,day:world.day,spawn:game.worldSpawn,player:{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,hp:p.morph?Math.min(p.hp,20):p.hp,hunger:p.hunger,sat:p.sat,xp:p.xp,level:p.level,sel:p.sel,inv:p.inv,armor:p.armor,spawn:p.spawn,flying:p.flying,morph:p.morph||null,godPower:p.godPower||null,offhand:p.off[0]||null,thirst:p.thirst,temp:p.temp,stam:p.stam},mods,bents,mobs:mobs.slice(0,120),items:items.slice(0,100),pop:Array.from(overSaveWorld?overSaveWorld.populated:[]),bunkers:overSaveWorld&&overSaveWorld.bunkers&&overSaveWorld.bunkers.length?overSaveWorld.bunkers:undefined,voids:overSaveWorld&&overSaveWorld.voidBlocks&&overSaveWorld.voidBlocks.size?Array.from(overSaveWorld.voidBlocks):undefined};for(const k in MODDIM){const d=world.dimKey===k?{world,ents:entities}:game.dims[k];if(d)save[k]=dimData(d.world,d.ents);else if(game.modDimStash&&game.modDimStash[k])save[k]=game.modDimStash[k]} // modDimsV1
-  const wid=game.worldId;const nt=nukeTimersSave();if(nt)save.nukeT=nt;if(game.warWins)save.warWins=game.warWins;if(game.godOwner&&MP.active&&MP.host)save.godOwner=game.godOwner;if(game.war)save.war=wmpSave();if(game.ctf&&world&&world.war2)save.ctf=ctfSave();if(game.hero)save.hero=heroSave();if(game.ke&&game.ke.active&&typeof keSave==='function')save.ke=keSave(); /* killExpandModV1 */if(game.nm&&game.nm.active&&typeof nmSave==='function')save.nm=nmSave(); /* nightmareModV1 */if(game.spawns&&Object.keys(game.spawns).length)save.spawns=game.spawns;{const fz=fuseSave();if(fz)save.fusions=fz}const packed=packSave(save);SaveDB.put('ic_world_'+wid,packed).then(ok=>{if(ok)return;let done=false;try{localStorage.setItem('ic_world_'+wid,JSON.stringify(save));done=true}catch(e){}if(!done&&game.time-saveFailT>60){saveFailT=game.time;showMessage('Save failed: the browser gave no room to save. Free space by removing old worlds from the world list.')}});
+  const wid=game.worldId;const nt=nukeTimersSave();if(nt)save.nukeT=nt;if(game.warWins)save.warWins=game.warWins;if(game.godOwner&&MP.active&&MP.host)save.godOwner=game.godOwner;if(game.war)save.war=wmpSave();if(game.ctf&&world&&world.war2)save.ctf=ctfSave();if(game.hero)save.hero=heroSave();if(game.ke&&game.ke.active&&typeof keSave==='function')save.ke=keSave(); /* killExpandModV1 */if(game.nm&&game.nm.active&&typeof nmSave==='function')save.nm=nmSave(); /* nightmareModV1 */if(typeof op1Save==='function'&&op1Save())save.op1000=op1Save(); /* opEnchants1000V1 */if(game.spawns&&Object.keys(game.spawns).length)save.spawns=game.spawns;{const fz=fuseSave();if(fz)save.fusions=fz}const packed=packSave(save);SaveDB.put('ic_world_'+wid,packed).then(ok=>{if(ok)return;let done=false;try{localStorage.setItem('ic_world_'+wid,JSON.stringify(save));done=true}catch(e){}if(!done&&game.time-saveFailT>60){saveFailT=game.time;showMessage('Save failed: the browser gave no room to save. Free space by removing old worlds from the world list.')}});
   try{const list=worldList();const m=list.find(w=>w.id===wid);if(m){m.played=Date.now();localStorage.setItem('ic_worlds',JSON.stringify(list))}}catch(e){}
   if(ridePos){p.y=ridePos[1]}game.lastSave=game.time;
 }
@@ -11756,13 +11758,13 @@ function setupMenus(){
   $('btnFunDone').onclick=()=>{if(funLive){funLive=false;applyModsLive(Object.assign({},mods));for(const k in mods)mods[k]=false;mods.hazards=true;refreshFun();showMenu('pauseMenu')}else showMenu('createMenu')};$('btnFunClear').onclick=()=>{const lock=!!(funLive&&game.nocheatLock&&mods.nocheat);for(const k in mods)mods[k]=false;if(lock)mods.nocheat=true;refreshFun();if(lock)showMessage('No Cheating stays on for this world')};refreshFun();hzWireUI();
   let mode='survival',diff=2;$('btnMode').onclick=()=>{mode=mode==='survival'?'creative':'survival';$('btnMode').textContent='Game Mode: '+(mode==='survival'?'Survival':'Creative')};
   $('btnDiff').onclick=()=>{diff=(diff+1)%4;$('btnDiff').textContent='Difficulty: '+['Peaceful','Easy','Normal','Hard'][diff]};
-  $('btnCreateGo').onclick=()=>{initAudio();const _lm=typeof lifeApplyCreateMods==='function'?lifeApplyCreateMods(Object.assign({},mods)):Object.assign({},mods);if(window._keOn)_lm.killexpand=true;if(window._nmOn)_lm.nightmare=true;if(MP.createPublic){MP.createPublic=false;mpCreatePublic($('wName').value||'Public World',$('wSeed').value.trim(),mode,diff,_lm);return}newWorld($('wName').value||'New World',$('wSeed').value.trim(),mode,diff,_lm)};
+  $('btnCreateGo').onclick=()=>{initAudio();const _lm=typeof lifeApplyCreateMods==='function'?lifeApplyCreateMods(Object.assign({},mods)):Object.assign({},mods);if(window._keOn)_lm.killexpand=true;if(window._nmOn)_lm.nightmare=true;if(window._op1000On)_lm.op1000=true; /* opEnchants1000V1 */if(MP.createPublic){MP.createPublic=false;mpCreatePublic($('wName').value||'Public World',$('wSeed').value.trim(),mode,diff,_lm);return}newWorld($('wName').value||'New World',$('wSeed').value.trim(),mode,diff,_lm)};
   $('btnPlay').onclick=()=>{const w=worldList().find(w=>w.id===selWorld);if(w){initAudio();openWorld(w)}};
   $('btnDelete').onclick=()=>{if(!selWorld)return;if(!confirm('Delete this world? This cannot be undone.'))return;deleteWorldSave(selWorld);localStorage.setItem('ic_worlds',JSON.stringify(worldList().filter(w=>w.id!==selWorld)));selWorld=null;refreshWorldList()};
   let optBack='titleMenu';$('btnOptionsT').onclick=()=>{optBack='titleMenu';showMenu('optionsMenu');showOptSeed()};$('btnOptionsP').onclick=()=>{optBack='pauseMenu';showMenu('optionsMenu');showOptSeed()};$('btnOptionsBack').onclick=()=>{saveOpts();showMenu(optBack)};
   $('btnControls').onclick=()=>showMenu('controlsMenu');$('btnControlsBack').onclick=()=>showMenu('moreMenu');$('btnMore').onclick=()=>showMenu('moreMenu');$('btnMoreBack').onclick=()=>showMenu('titleMenu');try{lobbySetup()}catch(e){}try{modShareSetup()}catch(e){}try{skinSetup()}catch(e){console.error(e)}
   $('btnResume').onclick=()=>resumeGame();$('pauseMenu').addEventListener('mousedown',ev=>{if(ev.target===ev.currentTarget&&game.paused&&game.state==='playing')resumeGame()});$('btnSaveQuit').onclick=()=>quitToTitle();
-  $('btnGuideP').onclick=()=>{resumeGame();openGui('guide')};if($('btnWarBattleP'))$('btnWarBattleP').onclick=()=>{resumeGame();wbOpen()};if($('btnKillExpandP'))$('btnKillExpandP').onclick=()=>{resumeGame();if(game.ke&&game.ke.active)keStop();else keStart()};if($('btnNightmareP'))$('btnNightmareP').onclick=()=>{resumeGame();if(game.nm&&game.nm.active)nmStop();else nmStart()};if($('wbHudBtn'))$('wbHudBtn').onclick=ev=>{ev.stopPropagation();wbOpen()};$('btnGuideInv').onclick=ev=>{ev.stopPropagation();closeGui();openGui('guide')};$('btnGuideClose').onclick=()=>closeGui();$('guideSearch').addEventListener('input',renderGuide);$('guideSearch').addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')closeGui()});$('guideCat').addEventListener('change',renderGuide);
+  $('btnGuideP').onclick=()=>{resumeGame();openGui('guide')};if($('btnWarBattleP'))$('btnWarBattleP').onclick=()=>{resumeGame();wbOpen()};if($('btnKillExpandP'))$('btnKillExpandP').onclick=()=>{resumeGame();if(game.ke&&game.ke.active)keStop();else keStart()};if($('btnOp1000P'))$('btnOp1000P').onclick=()=>{resumeGame();if(op1Active())op1Stop();else op1Start()}; /* opEnchants1000V1 */if($('btnNightmareP'))$('btnNightmareP').onclick=()=>{resumeGame();if(game.nm&&game.nm.active)nmStop();else nmStart()};if($('wbHudBtn'))$('wbHudBtn').onclick=ev=>{ev.stopPropagation();wbOpen()};$('btnGuideInv').onclick=ev=>{ev.stopPropagation();closeGui();openGui('guide')};$('btnGuideClose').onclick=()=>closeGui();$('guideSearch').addEventListener('input',renderGuide);$('guideSearch').addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Escape')closeGui()});$('guideCat').addEventListener('change',renderGuide);
   $('btnModeP').onclick=()=>{if(noCheatOn()){noCheatSay();return}if(onPublicServer()){showMessage('Game mode cannot be changed on a public server');return}if(MP.active&&!MP.host){showMessage('Only the host can change the game mode');return}const p=player;p.mode=p.mode==='creative'?'survival':'creative';if(p.mode==='survival')p.flying=false;refreshModeBtn();updateHUD();updateHotbar();showMessage('Game mode: '+p.mode)};
   migrateOldSaves();checkForUpdate();setInterval(checkForUpdate,5*60*1000);$('updateBanner').onclick=()=>{location.href=location.pathname+'?v='+Date.now()};
   $('btnModMaker').onclick=()=>openModMaker('moreMenu');$('btnModMakerP').onclick=()=>openModMaker('pauseMenu');setupModMaker();
@@ -15041,6 +15043,7 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'bot':case 'bots':case 'helperbot':hbCmd(args,say);return; // helperBotsModV1
     case 'expand':case 'killexpand':case '3x3':keCmd(args,say);return; // killExpandModV1
     case 'impossible':case 'nightmare':nmCmd(args,say);return; // nightmareModV1
+    case 'op1000':case 'lvl1000':case 'enchants1000':op1Cmd(args,say);return; // opEnchants1000V1
     case 'landmark':case 'scene':nsCommand(args,say);return;
     case 'portal':spawnNetherPortal(say);return;
     case 'stop':case 'cancel':if(game.tpSearch)cancelBlockSearch();else say('Nothing to stop');return;
@@ -19011,6 +19014,181 @@ function nmBindMenus(){
   },400);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',nmBindMenus);else setTimeout(nmBindMenus,0);
+
+
+/* ===================== opEnchants1000V1: Level 1000 Enchants mod (standalone) ===================== */
+const OP1_LVL=1000;
+const OP1_RT={hud:null,bound:false,kitMsg:false};
+function op1Active(){return !!(typeof game!=='undefined'&&game&&game.op1000&&game.op1000.active)}
+function op1State(){if(!game.op1000)game.op1000={active:false,tier:'netherite',granted:false};return game.op1000}
+function op1Load(save){ // opEnchants1000V1: restore from the world save, or from the New World toggle for a brand-new world
+  if(save&&save.op1000){const s=save.op1000;return {active:!!s.active,tier:s.tier||'netherite',granted:!!s.granted,fresh:false}}
+  if(!save&&game&&game.mods&&game.mods.op1000)return {active:true,tier:'netherite',granted:false,fresh:true};
+  return null}
+function op1Save(){const s=game&&game.op1000;if(!s)return null;if(!s.active&&!s.granted)return null;return {active:!!s.active,tier:s.tier||'netherite',granted:!!s.granted}}
+function op1Id(n){return (typeof I!=='undefined'&&I[n]!==undefined)?I[n]:null}
+function op1Mk(id,ench,count){if(id==null||!ITEMS[id])return null;const st={id,count:count||1};if(ench)st.ench=Object.assign({},ench);if(ITEMS[id].dur)st.dur=0;return st}
+function op1ArmorEnch(slot){const e={protection:OP1_LVL,fire_protection:OP1_LVL,blast_protection:OP1_LVL,projectile_protection:OP1_LVL,thorns:OP1_LVL,unbreaking:OP1_LVL,mending:OP1_LVL};
+  if(slot===0){e.respiration=OP1_LVL;e.aqua_affinity=OP1_LVL}
+  if(slot===2){e.swift_sneak=OP1_LVL}
+  if(slot===3){e.feather_falling=OP1_LVL;e.depth_strider=OP1_LVL;e.soul_speed=OP1_LVL}
+  return e}
+function op1ElytraEnch(){return {unbreaking:OP1_LVL,mending:OP1_LVL,protection:OP1_LVL}}
+function op1IsElytra(st){return !!(st&&ITEMS[st.id]&&(ITEMS[st.id].elytra||ITEMS[st.id].goldElytra))}
+// every full 4-piece armor set that exists in the item table (built-in, God, military...), in C-key cycle order
+function op1ArmorTiers(){const sets=new Map();
+  for(const d of ITEMS){if(!d||d.isBlock||d.armor===undefined||d.hidden||d.elytra||d.goldElytra||d.ghillie||!d.mat)continue;if(typeof MOD_ITEM0!=='undefined'&&d.id>=MOD_ITEM0)continue;if(d.custom)continue;
+    const k=d.godArmor?'god':d.mat;if(!sets.has(k))sets.set(k,[]);sets.get(k)[d.armor]=d.id}
+  const full=[...sets.entries()].filter(e=>e[1].length===4&&e[1].every(x=>x!=null)).map(e=>({k:e[0],ids:e[1].slice(),label:e[0]==='god'?'God':((ARMOR[e[0]]&&ARMOR[e[0]].name)||e[0])}));
+  const order=['netherite','leather','gold','iron','diamond'];
+  full.sort((a,b)=>{const ia=order.indexOf(a.k),ib=order.indexOf(b.k);return (ia<0?50:ia)-(ib<0?50:ib)});
+  return full}
+function op1TierLabel(k){const t=op1ArmorTiers().find(t=>t.k===k);return t?t.label:(k||'Netherite')}
+function op1Put(st){if(!st)return;const left=addToInventory(st);if(left>0&&player)spawnItem(player.x,player.y+1,player.z,Object.assign({},st,{count:left}))}
+function op1HasKit(){const p=player;if(!p)return false;const pick=op1Id('netherite_pickaxe');const all=p.inv.concat(p.armor,p.off||[]);
+  return all.some(s=>s&&s.id===pick&&s.ench&&(s.ench.efficiency||0)>=OP1_LVL)}
+function op1GiveKit(force){const p=player;if(!p)return false;const s=op1State();
+  if(!force&&s.granted&&op1HasKit())return false;
+  const tier=op1ArmorTiers().find(t=>t.k===(s.tier||'netherite'))||op1ArmorTiers()[0];
+  for(let i=0;i<4;i++){const cur=p.armor[i];
+    if(i===1&&op1IsElytra(cur))continue; // never delete a worn Elytra
+    if(cur)op1Put(cur);
+    p.armor[i]=op1Mk(tier.ids[i],op1ArmorEnch(i))}
+  s.tier=tier.k;
+  const kit=[
+    op1Mk(op1Id('netherite_pickaxe'),{efficiency:OP1_LVL,fortune:OP1_LVL,unbreaking:OP1_LVL,mending:OP1_LVL}),
+    op1Mk(op1Id('netherite_sword'),{sharpness:OP1_LVL,smite:OP1_LVL,bane_of_arthropods:OP1_LVL,fire_aspect:OP1_LVL,knockback:OP1_LVL,looting:OP1_LVL,sweeping_edge:OP1_LVL,unbreaking:OP1_LVL,mending:OP1_LVL}),
+    op1Mk(op1Id('netherite_axe'),{efficiency:OP1_LVL,sharpness:OP1_LVL,fortune:OP1_LVL,unbreaking:OP1_LVL,mending:OP1_LVL}),
+    op1Mk(op1Id('netherite_shovel'),{efficiency:OP1_LVL,sharpness:OP1_LVL,fortune:OP1_LVL,unbreaking:OP1_LVL,mending:OP1_LVL}),
+    op1Mk(op1Id('mace'),{density:OP1_LVL,breach:OP1_LVL,wind_burst:OP1_LVL,smite:OP1_LVL,fire_aspect:OP1_LVL,unbreaking:OP1_LVL,mending:OP1_LVL}),
+    op1Mk(op1Id('trident'),{impaling:OP1_LVL,loyalty:OP1_LVL,riptide:OP1_LVL,channeling:OP1_LVL,unbreaking:OP1_LVL,mending:OP1_LVL}),
+    op1Mk(op1Id('bow'),{power:OP1_LVL,punch:OP1_LVL,flame:OP1_LVL,infinity:OP1_LVL,unbreaking:OP1_LVL,mending:OP1_LVL}),
+    op1Mk(op1Id('elytra'),op1ElytraEnch()),
+    op1Mk(op1Id('firework_rocket'),null,64)];
+  // hotbar: keep the kit in slots 0-8; whatever was there moves into the backpack (never deleted)
+  for(let i=0;i<kit.length;i++){if(!kit[i])continue;const cur=p.inv[i];if(cur&&cur.id===kit[i].id&&cur.ench&&kit[i].ench){continue}if(cur){p.inv[i]=null;op1Put(cur)}p.inv[i]=kit[i]}
+  const arrow=op1Id('arrow');let have=0;for(const q of p.inv)if(q&&q.id===arrow)have+=q.count;if(have<64)op1Put(op1Mk(arrow,null,64-have));
+  const spear=op1Mk(op1Id('netherite_spear'),{lunge:OP1_LVL,sharpness:OP1_LVL,knockback:OP1_LVL,fire_aspect:OP1_LVL,looting:OP1_LVL,unbreaking:OP1_LVL,mending:OP1_LVL});
+  if(spear&&!p.inv.some(q=>q&&q.id===spear.id&&q.ench&&(q.ench.lunge||0)>=OP1_LVL))op1Put(spear);
+  s.granted=true;p.sel=0;
+  try{updateHotbar();if(game.gui)renderAllSlots()}catch(e){}
+  return true}
+function op1Start(say,kit){const s=op1State();s.active=true;if(game.mods)game.mods.op1000=true;
+  const gave=(kit||!s.granted||!op1HasKit())?op1GiveKit(!!kit):false;
+  op1SyncButtons();op1UpdateHud();
+  const msg='✦ Level 1000 Enchants ON!'+(gave?' Full Level 1000 '+op1TierLabel(s.tier)+' gear equipped.':'')+' Press C to swap armor tiers. (/op1000 kit | off)';
+  if(say)say(msg);else if(typeof showMessage==='function')showMessage(msg)}
+function op1Stop(say){const s=op1State();s.active=false;if(game.mods)game.mods.op1000=false;op1SyncButtons();op1UpdateHud();
+  const msg='Level 1000 Enchants OFF. Your gear keeps its enchantments, but the OP Level 1000 powers and the C armor swap are paused.';
+  if(say)say(msg);else showMessage(msg)}
+function op1Cmd(args,say){const a=((args&&args[0])||'').toLowerCase();
+  if(a==='kit'||a==='gear'){op1State().active=true;if(game.mods)game.mods.op1000=true;op1GiveKit(true);op1SyncButtons();op1UpdateHud();say('✦ Level 1000 kit granted!');return}
+  if(a==='off'||a==='stop'){op1Stop(say);return}
+  if(a==='on'||a==='start'){op1Start(say,false);return}
+  if(op1Active())op1Stop(say);else op1Start(say,false)}
+function op1AfterStart(save){try{const s=game.op1000;if(!s||!s.active)return;if(!save||!s.granted){op1GiveKit(false)}op1SyncButtons();op1UpdateHud()}catch(e){console.error('opEnchants1000V1 start',e)}}
+// ---- C key armor swap (opEnchants1000V1) ----
+function op1CycleArmor(){const p=player;if(!p)return;const s=op1State();const tiers=op1ArmorTiers();if(!tiers.length)return;
+  let idx=tiers.findIndex(t=>t.k===s.tier);
+  // if the worn armor doesn't match the remembered tier (player changed manually), detect it from the helmet
+  const worn=p.armor[0];if(worn){const wi=tiers.findIndex(t=>t.ids[0]===worn.id);if(wi>=0)idx=wi}
+  const next=tiers[(idx+1)%tiers.length];
+  for(let i=0;i<4;i++){const cur=p.armor[i];
+    if(i===1&&op1IsElytra(cur))continue; // keep the Level 1000 Elytra on: never deleted
+    p.armor[i]=op1Mk(next.ids[i],op1ArmorEnch(i))}
+  s.tier=next.k;
+  const keptElytra=op1IsElytra(p.armor[1]);
+  showMessage('Switched to Level 1000 '+next.label+' Armor!'+(keptElytra?' (Elytra kept on)':''));
+  try{playSound('armor_equip')}catch(e){try{playSound('enchant')}catch(e2){}}
+  try{updateHotbar();if(game.gui)renderAllSlots()}catch(e){}
+  op1UpdateHud()}
+function op1FlyingRide(){const m=player&&player.riding;if(!m||!m.def)return false;return !!(m.def.vehicle||(m.def.spec&&m.def.spec.fly))}
+document.addEventListener('keydown',ev=>{ // opEnchants1000V1: C swaps armor tiers only while the mod is ON
+  if(ev.code!=='KeyC'||ev.repeat||ev.ctrlKey||ev.metaKey||ev.altKey)return;
+  if(!op1Active()||game.state!=='playing'||game.paused||game.gui||game.cmdOpen)return;
+  if(ev.target&&(ev.target.tagName==='INPUT'||ev.target.tagName==='TEXTAREA'||ev.target.isContentEditable))return;
+  if(op1FlyingRide())return; // C still flies vehicles down
+  ev.preventDefault();op1CycleArmor()});
+// ---- HUD pill ----
+function op1EnsureHud(){if(OP1_RT.hud)return;const el=document.createElement('div');el.id='op1000Hud';
+  el.style.cssText='position:fixed;left:10px;top:50%;transform:translateY(-50%);z-index:21;padding:5px 12px;background:linear-gradient(90deg,rgba(70,40,0,.88),rgba(60,10,90,.88));color:#ffe27a;border:2px solid #c060ff;border-radius:14px;font:bold 12px/1.25 inherit;pointer-events:none;display:none;box-shadow:0 0 12px rgba(192,96,255,.6);text-shadow:0 1px 2px #000';
+  document.body.appendChild(el);OP1_RT.hud=el}
+function op1UpdateHud(){op1EnsureHud();const show=op1Active()&&game.state==='playing'&&!game.paused&&!game.gui;
+  OP1_RT.hud.style.display=show?'block':'none';
+  if(show){const s=game.op1000;const ely=op1IsElytra(player&&player.armor&&player.armor[1]);OP1_RT.hud.innerHTML='✦ LVL 1000 OP • '+op1TierLabel(s.tier)+(ely?' + Elytra':'')+' <span style="color:#e0b0ff">[C] Swap Armor</span>'}}
+function op1SyncButtons(){const on=op1Active();const pb=$('btnOp1000P');if(pb)pb.textContent='✦ Level 1000 Enchants: '+(on?'ON':'OFF');
+  const b=$('btnOp1000');if(b&&game.state!=='playing')b.textContent='✦ Level 1000 Enchants: '+(window._op1000On?'ON':'OFF')}
+function op1BindMenus(){if(OP1_RT.bound)return;OP1_RT.bound=true;
+  const b=$('btnOp1000');if(b){window._op1000On=!!window._op1000On;b.onclick=()=>{window._op1000On=!window._op1000On;op1SyncButtons()};op1SyncButtons()}
+  setInterval(()=>{try{op1UpdateHud();const pb=$('btnOp1000P');if(pb)pb.textContent='✦ Level 1000 Enchants: '+(op1Active()?'ON':'OFF');
+    if(op1Active()&&player&&game.state==='playing'){ // keep wild-but-safe speeds: Depth Strider / Swift Sneak / Soul Speed 1000 would otherwise be hundreds of times faster
+      if(!player.flying&&!player.gliding){const h=Math.hypot(player.vx,player.vz);if(h>30){player.vx*=30/h;player.vz*=30/h}}}}catch(e){}},250)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',op1BindMenus);else setTimeout(op1BindMenus,0);
+
+// ---- enchant math hooks (opEnchants1000V1) ----
+function op1Big(st,k){return !!(st&&st.ench&&(st.ench[k]||0)>=50)}
+(function op1Hooks(){
+  // instant mining: Efficiency >= 50 breaks any breakable block (hard >= 0) in one tick
+  const _bdp=breakDamagePerTick;
+  breakDamagePerTick=function(def,item,onGround,inWater){const d=_bdp(def,item,onGround,inWater);
+    if(op1Active()&&def&&def.hard>=0&&item&&item.ench&&(item.ench.efficiency||0)>=50)return Math.max(d,1000);return d};
+  // Fortune >= 50: generous 32-64 drops, never thousands of items
+  const _bd=blockDrops;
+  blockDrops=function(id,meta,toolItem,st){const drops=_bd(id,meta,toolItem,st);
+    if(op1Active()&&st&&st.ench&&(st.ench.fortune||0)>=50&&drops&&drops.length&&!(st.ench.silk_touch)){
+      return drops.map(d=>{const mx=(ITEMS[d[0]]&&ITEMS[d[0]].stack)||64;if(mx<=1)return d;const want=Math.min(mx,32+Math.floor(Math.random()*33));return [d[0],Math.min(mx,Math.max(d[1],want))]})}
+    return drops};
+  // durability: Unbreaking / Mending >= 50 means no durability loss
+  const _di=damageItem;
+  damageItem=function(st,n){if(op1Active()&&st&&st.ench&&((st.ench.unbreaking||0)>=50||(st.ench.mending||0)>=50))return;return _di(st,n)};
+  // damage: OP melee / arrows, safe knockback, near-invincible armor, Thorns revenge
+  const _de=damageEntity;
+  damageEntity=function(e,amount,src){
+    if(op1Active()&&e&&Number.isFinite(amount)){
+      src=src||{};
+      if(e!==player&&(src.type==='player'||src.type==='arrow')&&!src.fromMob){
+        const st=heldStack();const it=st&&ITEMS[st.id];
+        if(src.type==='player'&&it){
+          const sharp=Math.max(enchLevel(st,'sharpness'),enchLevel(st,'smite'),enchLevel(st,'bane_of_arthropods'),enchLevel(st,'impaling'));
+          if(sharp>=50)amount=Math.max(amount,500);
+          if(itHas(it,'mace')&&enchLevel(st,'density')>=50)amount=Math.max(amount,600+Math.min(400,(player.fallDist||0)*40)); // huge smash even on small falls
+        }
+        if(src.type==='arrow'&&(src.loot!==undefined||src.shooter==='player')){amount=Math.max(amount,500)}
+        if(src.loot>=50)src=Object.assign({},src,{loot:24+Math.floor(Math.random()*9)}); // Looting >= 50: +24..32 per drop, stacked
+        if(src.kb>45)src=Object.assign({},src,{kb:45});
+      }
+      if(e===player){
+        let prot=0,th=0;for(const s of player.armor){if(!s||!s.ench)continue;prot=Math.max(prot,s.ench.protection||0,s.ench.fire_protection||0,s.ench.blast_protection||0,s.ench.projectile_protection||0);if(s.ench.feather_falling)prot=Math.max(prot,src.type==='fall'?s.ench.feather_falling:0);th+=s.ench.thorns||0}
+        const t=src.type;
+        if(prot>=50&&t!=='void'&&t!=='starve'&&t!=='kill'){amount=Math.max(0,amount*0.02);if(amount>0&&amount<0.1)amount=0.1}
+        if(th>=50&&src.mob&&src.mob!==player&&!src.mob.dead){try{_de(src.mob,200,{type:'thorns'})}catch(err){}}
+        if(src.kb>45)src=Object.assign({},src,{kb:45});
+      }
+    }
+    if(!Number.isFinite(amount))amount=0;
+    return _de(e,amount,src)};
+  // mob loot: Looting >= 50 adds a generous stacked bonus
+  // trident / projectiles
+  const _stamp=enchStampProjectile;
+  enchStampProjectile=function(ar,st,opts){const r=_stamp(ar,st,opts);if(ar&&ar.loyalty>8)ar.loyalty=8;if(ar&&ar.kb>45)ar.kb=45;return r}; // Loyalty 1000 returns fast but safely
+  const _rip=enchRiptideLaunch;
+  enchRiptideLaunch=function(st,bag){const b=Object.assign({},bag,{riptide:Math.min(bag.riptide||0,6)});return _rip(st,b)}; // Riptide 1000: huge but safe boost
+  const _oi=enchOnImpact;
+  enchOnImpact=function(ar,target){const r=_oi(ar,target);
+    try{const b=ar.enchBag||enchBag(ar.stack);if(op1Active()&&b&&b.channeling>=50&&typeof lightningStrike==='function'){lightningStrike(target?target.x:ar.x,target?target.z:ar.z)}
+      if(player&&player.vy>30)player.vy=30}catch(e){}
+    return r};
+  const _om=enchOnMeleeHit;
+  enchOnMeleeHit=function(st,e,hit){const r=_om(st,e,hit);try{const b=enchBag(st);if(op1Active()&&b&&b.channeling>=50&&e&&typeof lightningStrike==='function')lightningStrike(e.x,e.z);if(player&&player.vy>30)player.vy=30}catch(x){}return r};
+  const _ms=maceSmash;
+  maceSmash=function(hit,fall){const r=_ms(hit,fall);if(player&&player.vy>30)player.vy=30;return r}; // Wind Burst 1000: big bounce, capped safe
+  // Elytra: faster rocket boost while wearing a Level 1000 Elytra
+  const _sw=startWorld;
+  startWorld=function(meta,save){const r=_sw.apply(this,arguments);op1AfterStart(save);return r};
+  // tooltips: levels above 10 show as the plain number (1000), never undefined
+  const _rn=romanNum;
+  romanNum=function(n){n=n|0;if(n>10)return String(n);return _rn(n)};
+})();
 
 boot();
 
