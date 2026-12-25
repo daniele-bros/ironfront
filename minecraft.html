@@ -13172,18 +13172,18 @@ const TP_STRUCT={
   cabin:{size:20,salt:119,ok:m=>(m.biome===BI.snowy_taiga||m.biome===BI.taiga)&&m.height>SEA+2&&m.height<100,spot:()=>world.cabinSpot(),alias:['spruce_cabin','abandoned_cabin','log_cabin'],note:'The world has one abandoned spruce cabin; the door faces south'},
   hut:{size:12,salt:104,ok:m=>m.biome===BI.swamp,alias:['swamp_hut','witch','witch_hut']},
   portal:{size:14,salt:105,ok:(m,r)=>m.height>SEA+1&&r()<0.6,alias:['ruined_portal']},
-  mansion:{size:24,salt:110,ok:m=>[BI.forest,BI.birch_forest,BI.taiga].includes(m.biome)&&m.height>SEA+3,alias:['woodland_mansion']},
-  monument:{size:16,salt:111,ok:m=>m.biome===BI.deep_ocean,alias:['ocean_monument'],note:'It is underwater below you'},
+  mansion:{mega:'mansion',size:24,salt:110,ok:m=>[BI.forest,BI.birch_forest,BI.taiga].includes(m.biome)&&m.height>SEA+3,alias:['woodland_mansion']},
+  monument:{mega:'monument',size:16,salt:111,ok:m=>m.biome===BI.deep_ocean,alias:['ocean_monument'],note:'It is underwater below you'},
   shipwreck:{size:8,salt:112,ok:(m,r)=>(m.biome===BI.ocean||m.biome===BI.deep_ocean)&&r()<0.5,alias:['ship','wreck'],note:'It is underwater below you'},
   jungle_temple:{size:12,salt:113,ok:m=>m.biome===BI.jungle&&m.height>SEA+2,alias:['jungletemple']},
   stronghold:{size:40,salt:115,ok:()=>true,inside:r=>{const y=30+floor(r()*10),f=SH_F[floor(r()*4)];return {dx:f[0],dz:f[1],y,yaw:Math.atan2(-f[0],-f[1])}},note:'You are at the top of the spiral stairs; the halls, libraries and the portal room are below'},
   end_portal:{size:40,salt:115,ok:()=>true,inside:r=>{const y=30+floor(r()*10),pcs=strongholdLayout(r,0,y,0,floor(r()*4),6),pc=pcs.find(p=>p.k==='portal')||pcs[0],f=SH_F[pc.d],rv=[f[1],-f[0]];return {dx:pc.ox+rv[0]*5+f[0]*2,dz:pc.oz+rv[1]*5+f[1]*2,y:pc.oy+1,yaw:Math.atan2(-f[0],-f[1])}},alias:['endportal','end','portal_room'],note:'The End portal frame is on the platform ahead: fill it with eyes of ender to open it'},
   mineshaft:{size:9,salt:106,ok:(m,r)=>r()<0.55,inside:r=>({dx:0,y:18+floor(r()*24)}),alias:['mine','mine_shaft']},
-  fortress:{size:14,salt:107,ok:()=>true,nether:true,inside:r=>({dx:3,y:53+floor(r()*20)}),alias:['nether_fortress'],note:'Ember spawner is just west of you'},
-  bastion:{size:16,salt:140,ok:()=>true,nether:true,inside:r=>({dx:0,dz:7,y:40+floor(r()*20)+15+1}),alias:['bastion_remnant','piglin_bastion','brute'],note:'You are on the roof of the keep; the treasure pit is in the middle, guarded by Piglin Brutes'},
+  fortress:{mega:'fortress',size:14,salt:107,ok:()=>true,nether:true,inside:r=>({dx:3,y:53+floor(r()*20)}),alias:['nether_fortress'],note:'Ember spawner is just west of you'},
+  bastion:{mega:'bastion',size:16,salt:140,ok:()=>true,nether:true,inside:r=>({dx:0,dz:7,y:40+floor(r()*20)+15+1}),alias:['bastion_remnant','piglin_bastion','brute'],note:'You are on the roof of the keep; the treasure pit is in the middle, guarded by Piglin Brutes'},
   ancient_city:{size:36,salt:118,ok:m=>m.height>SEA+4,inside:r=>{const y=12+floor(r()*5),d0=floor(r()*4),f=SH_F[d0];return {dx:-f[0]*18,dz:-f[1]*18,y,yaw:Math.atan2(-f[0],-f[1])}},alias:['ancient','ancientcity','deep_dark','deepdark'],note:'You are on the grand wool avenue facing the towering Warden Portal Statue! Sneak — shriekers wake the Dreadwarden'}, /* ancientCityMegaV1 */
   trial_chamber:{size:28,salt:117,ok:m=>m.height>SEA,inside:r=>{const y=14+floor(r()*10),f=SH_F[floor(r()*4)];return {dx:f[0]*3,dz:f[1]*3,y,yaw:Math.atan2(-f[0],-f[1])}},alias:['trial','trials','trial_chambers','chamber','chambers'],note:'You are in the atrium. Trial spawners wake when you get close; beat one for a Trial Key and open a vault'},
-  end_city:{size:3,salt:116,end:true,radius:60,alias:['endcity','city','end_ship'],note:'You are on top of the city tower; the End ship with the elytra is moored beside it',
+  end_city:{mega:'end_city',size:3,salt:116,end:true,radius:60,alias:['endcity','city','end_ship'],note:'You are on top of the city tower; the End ship with the elytra is moored beside it',
     locate:(cx,cz,r)=>{const x=cx*16+8,z=cz*16+8;if(sqrt(x*x+z*z)<170)return null;const c0=world.endIsland(x,z);if(!c0)return null;
       if(![[6,0],[-6,0],[0,6],[0,-6],[5,5],[-5,-5]].every(o=>{const s=world.endIsland(x+o[0],z+o[1]);return s&&abs(s[0]-c0[0])<=3}))return null;return {x,z}}},
 };
@@ -14383,6 +14383,7 @@ function tpNamed(name,say){const p=player;const n=name.toLowerCase().replace(/[\
   const def0=BIOMES.includes(n)?null:tpStructDef(n);const def=def0&&world.lava&&def0.lavaVariant?def0.lavaVariant:def0;if(def){goDim(def.nether?'nether':def.end?'end':def.lava?'lava':'over');
     const hit=findStructureNear(def,p.x,p.z,def.radius||250);if(!hit){say('No '+n.replace(/_/g,' ')+' found near you');return true}
     ensureChunks(hit.x,hit.z,def===TP_STRUCT.ancient_city?4:2); /* ancientCityMegaV1 */
+    if(def.mega){const ms=megaTpSpot(def.mega,hit);if(ms){p.x=ms[0];p.y=ms[1];p.z=ms[2];p.vx=p.vy=p.vz=0;p.fallDist=0;finishTp(say,'Teleported to the nearest '+n.replace(/_/g,' ')+(def.note?'. '+def.note:''));return true}} /* megaStructuresV1 */
     if(def.inside){const at=def.inside(hit.r);const x=hit.x+at.dx,z=hit.z+(at.dz||0);for(const yy of [at.y,at.y+1]){const b=world.getBlock(x,yy,z);if(b!==0&&b!==86&&BLOCKS[b].solid)world.setBlock(x,yy,z,0,0,{silent:true})}p.x=x+0.5;p.y=at.y+0.1;p.z=z+0.5;if(at.yaw!==undefined){p.yaw=at.yaw;p.pitch=0}}
     else{const spot=safeSpotNear(hit.x,hit.z);p.x=spot[0];p.y=spot[1];p.z=spot[2]}
     finishTp(say,'Teleported to the nearest '+n.replace(/_/g,' ')+(def.note?'. '+def.note:''));return true}
@@ -14888,7 +14889,7 @@ function spawnStructureAt(name,say){const key=structKeyFromName(name);if(!key)re
   if(MP.active&&!MP.host){guestSpawnReq('struct',name,say);return true}
   const t=p.target;let x,y,z;if(t&&t.block){x=t.bx;y=t.by;z=t.bz}else{const d=eyeDir();x=floor(p.x+d[0]*8);z=floor(p.z+d[2]*8);y=findGround(x,z)-1}
   return buildStructureAt(key,x,y,z,say,p)}
-function buildStructureAt(key,x,y,z,say,p){ensureChunks(x,z,4);world.lastBuildInfo=null;const rng=mulberry32(hashInt(x,y,z,(Date.now()&0xffff)^world.seed));
+function buildStructureAt(key,x,y,z,say,p){ensureChunks(x,z,/^(mansion|monument|bastion|fortress|end_city)$/.test(key)?MEGA_R:4); /* megaStructuresV1 */world.lastBuildInfo=null;const rng=mulberry32(hashInt(x,y,z,(Date.now()&0xffff)^world.seed));
   world.liveBuild=true;world.forceMobs=true;world.anywhere=true;world.flatY=y;const before=entities.length;
   try{SPAWN_STRUCT[key][1](x,y,z,rng)}catch(e){console.error('structure build failed',e)}finally{world.liveBuild=false;world.forceMobs=false;world.anywhere=false;world.flatY=undefined}
   // never leave the player buried inside the new build
@@ -19012,6 +19013,356 @@ function nmBindMenus(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',nmBindMenus);else setTimeout(nmBindMenus,0);
 
 boot();
+
+/* ---- megaStructuresV1: the five remaining major structures at Minecraft scale, built across chunk borders through setGen (pending writes /
+   saved edits) exactly like the stronghold, trial chambers and the Ancient City mega generator. Every layout is planned in local
+   coordinates first, then stamped, so the natural worldgen, /spawn, /locate and /tp all agree on where each room and safe spot is. ---- */
+const MEGA_R=7; // 7 chunks = 112 blocks around the centre: enough for the 110-block Nether Fortress and its neighbours' pending writes
+function megaBatchStart(W,x,z){ensureChunks(x,z,MEGA_R);W.batchBegin(typeof MP!=='undefined'&&MP.active)}
+function megaPen(W,x,y,z,rng){const P={W,x,y,z,rng,mobs:[],spots:{},info:{}};
+  P.s=(dx,dy,dz,id,meta=0)=>W.setGen(x+dx,y+dy,z+dz,id,meta||0,false);
+  P.g=(dx,dy,dz)=>W.getBlock(x+dx,y+dy,z+dz);
+  P.box=(x0,y0,z0,x1,y1,z1,id,meta=0)=>{if(x0>x1){const t=x0;x0=x1;x1=t}if(y0>y1){const t=y0;y0=y1;y1=t}if(z0>z1){const t=z0;z0=z1;z1=t}for(let a=x0;a<=x1;a++)for(let b=y0;b<=y1;b++)for(let c=z0;c<=z1;c++)W.setGen(x+a,y+b,z+c,id,meta||0,false)};
+  P.walls=(x0,y0,z0,x1,y1,z1,id)=>{for(let a=x0;a<=x1;a++)for(let c=z0;c<=z1;c++)if(a===x0||a===x1||c===z0||c===z1)for(let b=y0;b<=y1;b++)W.setGen(x+a,y+b,z+c,id,0,false)};
+  P.chest=(dx,dy,dz,f,table,n)=>W.setChest(x+dx,y+dy,z+dz,f,table,rng,n);
+  P.mob=(type,dx,dy,dz,opt)=>{P.mobs.push([type,dx,dy,dz,opt])};
+  P.specialChest=(dx,dy,dz,f,items)=>{W.setGen(x+dx,y+dy,z+dz,39,f,false);const cx=(x+dx)>>4,cz=(z+dz)>>4,c=W.getChunk(cx,cz),i=cidx((x+dx)&15,y+dy,(z+dz)&15);
+    if(c&&c.generated)c.bents.set(i,{items});else if(W.liveBatch){W.savedBents=W.savedBents||{};(W.savedBents[cx+','+cz]||(W.savedBents[cx+','+cz]=[])).push([i,{items}])}
+    else{const k=chunkKey(cx,cz);let l=W.pendingLoot.get(k);if(!l){l=[];W.pendingLoot.set(k,l)}l.push([(x+dx)&15,y+dy,(z+dz)&15,items])}};
+  return P}
+function megaSpawnMobs(P,spawn){if(!spawn||typeof Mob==='undefined')return 0;let n=0;
+  for(const [type,dx,dy,dz,opt] of P.mobs){if(!MOBDEF[type])continue;const wx=P.x+dx,wy=P.y+dy,wz=P.z+dz;const m=new Mob(type,wx+0.5,wy+0.05,wz+0.5);if(opt&&opt.elder){m.megaElder=true;m.maxHp=m.hp=80}m.noDespawn=true;entities.push(m);n++}
+  return n}
+function megaSurf(W,x,z){try{return W.surfaceY(x,z)}catch(e){return SEA}}
+
+
+/* ---- Woodland Mansion (megaStructuresV1): 75 x 71 footprint, cobblestone foundation, 3 storeys of spruce (Ironcraft has no dark oak) and a pitched spruce roof ---- */
+const MS_MAN={W:51,P:46,F:51,C:4,GL:17,DOOR:189,ST:181,SLAB:182,FENCE:183,BOOK:29,BARS:170,WOOL:20,GRAY:75,BLACK:76,BROWN:77,BRICK:27,TORCH:32,LANTERN:158,TABLE:34,BED:62,FURN:37,CHEST:39,GOLD:24,CARPETR:27};
+function megaMansionY(W,x,z){return Math.max(megaSurf(W,x,z),SEA+2)+1}
+function megaMansionRooms(rng){ // 3 floors x 2 sides x 4 bays of themed rooms, shuffled deterministically
+  const names=['library','dining','arena','jail','wool','statue','treasure','bedroom','library','wool','treasure','bedroom','jail','dining','arena','statue','library','bedroom','wool','treasure','jail','bedroom','dining','arena'];
+  for(let i=names.length-1;i>0;i--){const j=floor(rng()*(i+1));const t=names[i];names[i]=names[j];names[j]=t}
+  names[1]='dining';names[2]='library';names[6]='arena';names[9]='jail';names[17]='statue';names[20]='wool';names[22]='treasure';
+  return names}
+function megaMansionBuild(P,rng){const M=MS_MAN,W=P.W;const names=megaMansionRooms(rng);
+  // foundation: cobblestone from the lowest ground under the footprint up to the floor, and clear the trees above
+  let low=P.y-1;for(let dx=-37;dx<=37;dx+=4)for(let dz=-35;dz<=35;dz+=4)low=Math.min(low,megaSurf(W,P.x+dx,P.z+dz)-1);low=Math.max(low,P.y-14);
+  P.box(-37,low-P.y,-35,37,-1,35,M.C);
+  for(let dx=-38;dx<=38;dx++)for(let dz=-36;dz<=36;dz++){const g=megaSurf(W,P.x+dx,P.z+dz);for(let yy=0;yy<=34;yy++)P.s(dx,yy,dz,0)}
+  P.box(-37,low-P.y,-35,37,-1,35,M.C);
+  const FH=7,FL=3;
+  for(let f=0;f<FL;f++){const fy=f*FH;
+    P.box(-37,fy,-35,37,fy,35,f===0?M.C:M.F); // floor
+    // outer walls with log pillars and glass windows
+    for(let dx=-37;dx<=37;dx++)for(let dz=-35;dz<=35;dz++){const ex=abs(dx)===37,ez=abs(dz)===35;if(!ex&&!ez)continue;const corner=ex&&ez;const pillar=corner||(ex&&dz%6===0)||(ez&&dx%6===0);
+      for(let dy=1;dy<FH;dy++){let id=pillar?M.P:M.F;if(!pillar&&(dy===2||dy===3||dy===4)&&((ex&&((dz%6)+6)%6===3)||(ez&&((dx%6)+6)%6===3)))id=M.GL;P.s(dx,fy+dy,dz,id)}}
+    // grand central hall (x -5..5) running north-south, with a wing corridor on each side at z -3..3 ... corridors: x wings along z=0
+    for(let dx=-36;dx<=36;dx++)for(const sz of [-4,4])for(let dy=1;dy<FH;dy++)P.s(dx,fy+dy,sz,M.F);
+    for(let dz=-34;dz<=34;dz++)for(const sx of [-6,6])for(let dy=1;dy<FH;dy++)if(abs(dz)>4)P.s(sx,fy+dy,dz,M.F);
+    // cross walls dividing the wings into bays
+    for(const bx of [-30,-18,18,30])for(const sd of [-1,1])for(let dz=5;dz<=34;dz++)for(let dy=1;dy<FH;dy++)P.s(bx,fy+dy,sd*dz,M.F);
+    for(const bx of [-24,-12,0,12,24])for(const sd of [-1,1]){for(let dz=5;dz<=34;dz++)for(let dy=1;dy<FH;dy++)if(abs(bx)!==0||dz>12)P.s(bx,fy+dy,sd*dz,M.F)}
+    // doorways from the corridors into the bays, and corridor lights
+    const bays=[[-33,-1],[-27,-1],[-21,-1],[-15,-1],[-9,-1],[9,-1],[15,-1],[21,-1],[27,-1],[33,-1]];
+    for(const [bx] of bays)for(const sd of [-1,1])for(let dy=1;dy<=3;dy++){P.s(bx,fy+dy,sd*4,0);if(abs(bx)<36)P.s(bx+ (bx>0?3:-3) ,fy+dy,sd*4,0)}
+    for(let dx=-33;dx<=33;dx+=6)for(const sd of [-1,1])P.s(dx,fy+4,sd*4,M.TORCH,sd>0?1:2);
+    for(let dz=-30;dz<=30;dz+=6)for(const sx of [-5,5])P.s(sx,fy+4,dz,M.TORCH,sx>0?3:1);
+    // bay rooms
+    let ri=f*8;const centres=[-27,-15,15,27];
+    for(const cxr of centres)for(const sd of [-1,1]){const nm=names[(ri++)%names.length];megaMansionRoom(P,rng,cxr,sd,fy,nm,f)}
+    // grand staircase at the north end of the hall: a wide spruce stair up to the next floor
+    if(f<FL-1){for(let k=0;k<FH;k++){const zz=-20-k;for(let dx=-2;dx<=2;dx++){for(let dy=k+1;dy<=FH+2;dy++)P.s(dx,fy+dy,zz,0);P.s(dx,fy+k+1,zz,M.ST,2);for(let dy=0;dy<=k;dy++)P.s(dx,fy+dy,zz,M.F)}}
+      for(let dx=-2;dx<=2;dx++)P.s(dx,fy+FH,-20-FH,0)}
+  }
+  // grand entrance foyer on the south (+z): carpet of white wool and bricks (no red wool in Ironcraft, bricks stand in for red), pillars, double doors
+  for(let dx=-5;dx<=5;dx++)for(let dz=5;dz<=34;dz++){if(abs(dx)<=6&&dz<=-20)continue;P.s(dx,0,dz,(abs(dx)+dz)%2?M.WOOL:M.BRICK)}
+  for(let dz=6;dz<=34;dz++)for(const sx of [-6,6])for(let dy=1;dy<FH;dy++)P.s(sx,dy,dz,0);
+  for(const [px,pz] of [[-4,12],[4,12],[-4,22],[4,22],[-4,30],[4,30]])for(let dy=1;dy<FH;dy++)P.s(px,dy,pz,M.P);
+  for(let dx=-1;dx<=1;dx++)for(let dy=1;dy<=4;dy++)P.s(dx,dy,35,0);
+  P.s(-1,1,35,M.DOOR,0);P.s(-1,2,35,M.DOOR,8);P.s(1,1,35,M.DOOR,0);P.s(1,2,35,M.DOOR,8);
+  P.box(-3,0,36,3,0,38,M.C);P.box(-4,0,39,4,0,40,M.C); // entrance steps
+  for(const sx of [-3,3])P.s(sx,3,34,M.LANTERN);
+  P.spots.entry=[0,1,31];P.spots.outside=[0,1,41];
+  // pitched roof: spruce stairs rising from the eaves to a ridge along x
+  const ry=FL*FH;
+  for(let k=0;k<=36;k++){const zz=36-k;if(zz<0)break;const yy=ry+k;
+    for(let dx=-38;dx<=38;dx++){for(const sd of [1,-1]){const z2=sd*zz;if(k===0){P.s(dx,yy,sd*37,M.ST,sd>0?0:2)}else P.s(dx,yy,z2,zz===0?M.F:M.ST,sd>0?0:2)}
+      if(zz>0)for(let z2=-zz+1;z2<=zz-1;z2++)P.s(dx,yy,z2,0)}
+    for(const sx of [-38,38])for(let z2=-zz;z2<=zz;z2++)P.s(sx,yy,z2,M.P);
+    if(zz<=1)break}
+  P.info={w:77,l:77,h:FL*FH+37};
+}
+function megaMansionRoom(P,rng,cx,sd,fy,nm,f){const M=MS_MAN;const z0=sd>0?5:-34,z1=sd>0?34:-5;const zc=sd>0?20:-20;const x0=cx-5,x1=cx+5;
+  const put=(dx,dz,id,meta)=>P.s(cx+dx,fy+1,zc+sd*dz,id,meta);
+  if(nm==='library'){for(let dx=-5;dx<=5;dx++)for(let dy=1;dy<=3;dy++){P.s(cx+dx,fy+dy,sd>0?z1:z0,M.BOOK);if(dx===-5||dx===5)for(let dz=z0;dz<=z1;dz++)P.s(cx+dx,fy+dy,dz,M.BOOK)}
+    P.s(cx,fy+1,zc,M.TABLE);P.s(cx-2,fy+1,zc,M.SLAB);P.s(cx+2,fy+1,zc,M.SLAB);P.chest(cx+3,fy+1,zc+sd*2,0,'mansion',3+floor(rng()*3))}
+  else if(nm==='dining'){for(let dz=-8;dz<=8;dz++){P.s(cx,fy+1,zc+dz,M.SLAB,0);if(dz%2===0){P.s(cx-1,fy+1,zc+dz,M.FENCE);P.s(cx+1,fy+1,zc+dz,M.FENCE)}}
+    for(let dz=-6;dz<=6;dz+=6)P.s(cx,fy+2,zc+dz,M.LANTERN);P.chest(cx+4,fy+1,zc+sd*8,0,'mansion',3+floor(rng()*3))}
+  else if(nm==='arena'){for(let dx=-4;dx<=4;dx++)for(let dz=-6;dz<=6;dz++){if(abs(dx)===4||abs(dz)===6)P.s(cx+dx,fy+1,zc+dz,M.FENCE);else P.s(cx+dx,fy,zc+dz,(dx+dz)%2?M.GRAY:M.WOOL)}
+    P.s(cx,fy+1,zc+6,0);P.mob('vindicator',cx,fy+1,zc);P.mob('vindicator',cx+2,fy+1,zc-2)}
+  else if(nm==='jail'){for(let k=0;k<3;k++){const jx=cx-4+k*4;for(let dz=-1;dz<=1;dz++)for(let dy=1;dy<=3;dy++)if(dz===1)P.s(jx+dz*0+ (0),fy+dy,zc+sd*4,M.BARS);for(let dx=-1;dx<=1;dx++)for(let dy=1;dy<=3;dy++){P.s(jx+dx,fy+dy,zc+sd*4,M.BARS)}for(let dy=1;dy<=3;dy++){P.s(jx-1,fy+dy,zc+sd*2,M.BARS);P.s(jx+1,fy+dy,zc+sd*2,M.BARS)}P.s(jx,fy+1,zc+sd*3,M.BED)}
+    P.chest(cx+4,fy+1,zc-sd*6,0,'mansion',2+floor(rng()*3))}
+  else if(nm==='wool'){const cols=[M.WOOL,M.GRAY,M.BLACK,M.BROWN];for(let dx=-4;dx<=4;dx+=2)for(let dz=-6;dz<=6;dz+=3)for(let dy=1;dy<=2;dy++)P.s(cx+dx,fy+dy,zc+dz,cols[floor(rng()*4)]);
+    // secret room behind the wool: a hidden chest
+    P.chest(cx,fy+1,zc+sd*8,0,'mansion',5+floor(rng()*3))}
+  else if(nm==='statue'){ // giant wool illager: gray robe, brown head with black brow, white eyes
+    for(let dy=1;dy<=4;dy++)for(let dx=-1;dx<=1;dx++)P.s(cx+dx,fy+dy,zc,M.GRAY);for(let dx=-2;dx<=2;dx++)P.s(cx+dx,fy+3,zc,M.GRAY);
+    for(let dy=5;dy<=6;dy++)for(let dx=-1;dx<=1;dx++)P.s(cx+dx,fy+dy,zc,M.BROWN);P.s(cx-1,fy+6,zc+sd,M.WOOL);P.s(cx+1,fy+6,zc+sd,M.WOOL);P.s(cx,fy+5,zc+sd,M.BROWN);
+    for(let dx=-1;dx<=1;dx++)P.s(cx+dx,fy+7,zc,M.BLACK);P.box(cx-3,fy,-6+zc,cx+3,fy,zc+6,M.F);P.mob('evoker',cx+3,fy+1,zc+sd*3)}
+  else if(nm==='treasure'){P.box(cx-1,fy+1,zc-1,cx+1,fy+1,zc+1,M.GOLD);P.s(cx,fy+2,zc,M.GOLD);P.chest(cx-3,fy+1,zc,0,'mansion',5+floor(rng()*3));P.chest(cx+3,fy+1,zc,0,'mansion',5+floor(rng()*3));P.mob('vindicator',cx,fy+1,zc+sd*3)}
+  else{P.s(cx-3,fy+1,zc+sd*6,M.BED,0);P.s(cx-3,fy+1,zc+sd*7,M.BED,4);P.s(cx+3,fy+1,zc+sd*6,M.BOOK);P.s(cx+3,fy+2,zc+sd*6,M.BOOK);if(rng()<0.5)P.chest(cx,fy+1,zc+sd*7,0,'mansion',2+floor(rng()*3))}
+  P.s(cx,fy+5,zc,M.LANTERN);
+  if(nm!=='arena'&&nm!=='statue'&&rng()<0.45)P.mob(rng()<0.2?'evoker':'vindicator',cx+(rng()<0.5?2:-2),fy+1,zc-sd*2);
+}
+
+
+/* ---- Ocean Monument (megaStructuresV1): 58 x 58 stepped prismarine monument, 23 tall, on 4x4 legs down to the seabed ---- */
+function megaMonumentY(W,x,z){let y=megaSurf(W,x,z);if(y>SEA-10&&!W.anywhere)y=SEA-10;return y}
+function megaMonumentBuild(P,rng){const W=P.W,PR=91,DK=92,SL=93,GOLD=24,HAY=144,WA=8;const H=-29,H2=28; // 58 wide: -29..28
+  const top=22; // y..y+22 = 23 tall
+  // clear water/terrain inside and above the monument volume is not needed: we write everything
+  // legs: 4x4 prismarine pillars at the four corners down to the seabed, plus a central one
+  for(const [lx,lz] of [[-27,-27],[24,-27],[-27,24],[24,24],[0,0]]){let bed=P.y-1;for(let dx=0;dx<4;dx++)for(let dz=0;dz<4;dz++)bed=Math.min(bed,megaSurf(W,P.x+lx+dx,P.z+lz+dz));bed=Math.max(bed,1);
+    for(let yy=bed-P.y;yy<0;yy++)P.box(lx,yy,lz,lx+3,yy,lz+3,yy%5===0?DK:PR)}
+  // base platform and stepped tiers
+  const tier=(x0,x1,z0,z1,y0,y1,wall,roof)=>{P.box(x0,y0,z0,x1,y0,z1,DK);for(let yy=y0+1;yy<=y1;yy++)for(let dx=x0;dx<=x1;dx++)for(let dz=z0;dz<=z1;dz++){const edge=dx===x0||dx===x1||dz===z0||dz===z1;
+      if(edge){const win=(yy-y0)%3===2&&(((dx%4)+4)%4===0||((dz%4)+4)%4===0)&&!(dx===x0||dx===x1)&&(dz===z0||dz===z1)||(edge&&(yy-y0)%3===2&&((dx===x0||dx===x1))&&((dz%4)+4)%4===0);P.s(dx,yy,dz,win?SL:wall)}else P.s(dx,yy,dz,WA)}
+    if(roof)P.box(x0,y1+1,z0,x1,y1+1,z1,DK)};
+  tier(H,H2,H,H2,0,7,PR,false);
+  tier(-23,22,-23,22,8,13,PR,false);
+  tier(-16,15,-16,15,14,18,PR,false);
+  tier(-8,7,-8,7,19,21,DK,true);
+  P.s(0,22,0,SL);P.box(-3,22,-3,3,22,3,PR);P.s(0,23,0,SL);
+  // corner towers
+  for(const [lx,lz] of [[H,H],[H2-2,H],[H,H2-2],[H2-2,H2-2]]){P.box(lx,0,lz,lx+2,10,lz+2,DK);P.s(lx+1,11,lz+1,SL)}
+  // interior water already; build symmetric maze wings: dark prismarine grid walls with gaps
+  for(let dx=H+2;dx<=H2-2;dx++)for(let dz=H+2;dz<=H2-2;dz++){const gx=((dx+29)%6)===0,gz=((dz+29)%6)===0;if(!(gx||gz))continue;if(abs(dx)<=8&&abs(dz)<=8)continue; // keep the centre hall open
+    const gap=(((dx*7+dz*13)%11)+11)%11<3;if(gap)continue;for(let yy=1;yy<=6;yy++)P.s(dx,yy,dz,DK)}
+  // grand entrance archway on the south (+z)
+  for(let dx=-3;dx<=3;dx++)for(let yy=1;yy<=5;yy++){if(abs(dx)===3||yy===5)P.s(dx,yy,H2,yy===5?DK:PR);else for(let zz=H2-1;zz<=H2;zz++)P.s(dx,yy,zz,WA)}
+  for(const sx of [-4,4])for(let yy=0;yy<=7;yy++)P.s(sx,yy,H2,DK);P.s(-4,7,H2+0,SL);P.s(4,7,H2,SL);
+  for(let dz=H2+1;dz<=H2+4;dz++)P.box(-3,0,dz,3,0,dz,PR);
+  // sponge rooms (Ironcraft has no sponge: hay bales stand in) in the four corners of the lower level
+  for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const cx=sx*20,cz=sz*20;P.box(cx-3,1,cz-3,cx+3,5,cz+3,WA);P.walls(cx-4,1,cz-4,cx+4,5,cz+4,DK);P.box(cx-3,6,cz-3,cx+3,6,cz+3,DK);
+    for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let yy=1;yy<=3;yy++)if((dx+dz+yy)%2===0)P.s(cx+dx,yy,cz+dz,HAY);
+    P.s(cx,5,cz,SL);P.chest(cx+sx*3-sx*0,1,cz,0,'monument',3+floor(rng()*3));for(let yy=1;yy<=3;yy++)P.s(cx,yy,cz-sz*4,WA)}
+  // grand central treasure chamber: 8 gold blocks (2x2x2) sealed in dark prismarine
+  P.box(-3,1,-3,3,6,3,DK);P.box(-2,1,-2,2,5,2,WA);P.box(-1,2,-1,0,3,0,GOLD);P.box(-2,1,-2,1,1,1,DK);P.box(-1,2,-1,0,3,0,GOLD);P.s(0,5,0,SL);
+  for(const [dx,dz] of [[3,0],[-3,0],[0,3],[0,-3]])for(let yy=1;yy<=2;yy++)P.s(dx,yy,dz,WA);
+  P.chest(6,1,6,0,'monument',4+floor(rng()*3));P.chest(-7,1,-7,0,'monument',4+floor(rng()*3));
+  // sea lanterns lighting the halls
+  for(let dx=-24;dx<=24;dx+=8)for(let dz=-24;dz<=24;dz+=8){if(abs(dx)<=3&&abs(dz)<=3)continue;P.s(dx,7,dz,SL)}
+  for(let dx=-18;dx<=18;dx+=6)for(let dz=-18;dz<=18;dz+=6)P.s(dx,13,dz,SL);
+  // Elder Guardian chambers: top penthouse, left wing, right wing (Ironcraft has no Elder Guardian mob: big, tough guardians stand in)
+  P.box(-6,19,-6,5,20,5,WA);P.mob('guardian',0,19,0,{elder:true});
+  for(const sx of [-1,1]){const cx=sx*17;P.box(cx-3,8,-3,cx+3,12,3,WA);P.walls(cx-4,8,-4,cx+4,12,4,DK);for(let yy=8;yy<=10;yy++)P.s(cx-sx*4,yy,0,WA);P.s(cx,12,0,SL);P.chest(cx+sx*2,8,2,0,'monument',4+floor(rng()*3));P.mob('guardian',cx,9,0,{elder:true})}
+  for(let i=0;i<12;i++){const a=rng()*PI*2,d=6+rng()*18;P.mob('guardian',Math.round(Math.cos(a)*d),1+floor(rng()*10),Math.round(Math.sin(a)*d))}
+  P.box(-3,0,H2+1,3,0,H2+4,PR);P.spots.entry=[0,1,H2+2];P.spots.top=[0,23,10];
+}
+
+
+/* ---- Bastion Remnant (megaStructuresV1): ~72 x 72 jagged blackstone Piglin fortress, ~35 tall, lava-ringed treasure vault below ---- */
+function megaBastionY(rng){return 40+floor(rng()*20)}
+function megaBastionBuild(P,rng){const B=140,PB=141,G=142,BA=125,LAVA=9,CHAIN=170,SOUL=121,GOLD=24,MAGMA=126;const R=35; // -35..36 = 72
+  const jag=()=>rng()<0.14?G:rng()<0.35?B:PB;
+  // foundation: solid blackstone footing down into the netherrack, and clear the fortress volume
+  for(let dx=-R;dx<=R+1;dx++)for(let dz=-R;dz<=R+1;dz++){for(let dy=-14;dy<=-1;dy++)P.s(dx,dy,dz,dy<-10&&rng()<0.3?BA:B);for(let dy=0;dy<=40;dy++)P.s(dx,dy,dz,0)}
+  // outer ramparts: thick jagged walls, broken towers at the corners
+  for(let dx=-R;dx<=R+1;dx++)for(let dz=-R;dz<=R+1;dz++){const e=Math.min(dx+R,R+1-dx,dz+R,R+1-dz);if(e>3)continue;const corner=(dx<-R+8||dx>R-7)&&(dz<-R+8||dz>R-7);
+    const h=corner?24+floor(rng()*6):15+floor(rng()*5)-(e===3?2:0);for(let dy=0;dy<=h;dy++){if(dy>h-3&&rng()<0.25)continue;P.s(dx,dy,dz,dy%7===6?BA:jag())}
+    if(e<=1&&((dx+dz)%2===0))P.s(dx,h+1,dz,PB)}
+  // gate on the south and a bridge out to the south rampart approach
+  for(let dx=-3;dx<=3;dx++)for(let dy=0;dy<=6;dy++)for(let dz=R-3;dz<=R+1;dz++)if(abs(dx)<3&&dy<6)P.s(dx,dy,dz,0);
+  for(let dz=R+2;dz<=R+12;dz++){P.box(-2,0,dz,2,0,dz,PB);P.s(-3,1,dz,B);P.s(3,1,dz,B)}
+  for(const sx of [-3,3])for(let dy=0;dy<=8;dy++)P.s(sx,dy,R+12,BA);
+  // courtyard floor
+  P.box(-R+4,-1,-R+4,R-3,-1,R-3,PB);
+  // central keep: housing tiers, 4 floors, chains and soul lanterns
+  const K=14;
+  for(let f=0;f<4;f++){const fy=f*6;const k=K-f;
+    P.box(-k,fy,-k,k,fy,k,f===0?PB:B);
+    for(let dx=-k;dx<=k;dx++)for(let dz=-k;dz<=k;dz++){const edge=abs(dx)===k||abs(dz)===k;if(!edge)continue;for(let dy=1;dy<6;dy++){const corner=abs(dx)===k&&abs(dz)===k;let id=corner?BA:jag();if(!corner&&(dy===2||dy===3)&&((dx+dz)%4+4)%4===0)id=0;if(dy===5&&((dx+dz)%2))id=PB;P.s(dx,fy+dy,dz,id)}}
+    // interior rooms: partitions
+    for(let dz=-k+1;dz<=k-1;dz++)for(let dy=1;dy<6;dy++)if(abs(dz)!==3&&abs(dz)!==4)P.s(0,fy+dy,dz,PB);
+    for(const sx of [-7,7])for(let dx=-k+1;dx<=k-1;dx++)for(let dy=1;dy<6;dy++)if(((dx%5)+5)%5!==2)P.s(dx,fy+dy,sx*0+ (0),PB);
+    for(const sz of [-6,6])for(const sx of [-8,8]){P.s(sx,fy+4,sz,CHAIN);P.s(sx,fy+3,sz,SOUL)}
+    for(const [cx,cz,fc] of [[-k+2,-k+2,0],[k-2,k-2,2],[k-2,-k+2,1],[-k+2,k-2,3]])if(rng()<0.75)P.chest(cx,fy+1,cz,fc,'bastion',3+floor(rng()*4));
+    for(let i=0;i<3;i++)P.mob(rng()<0.3?'piglin_brute':'piglin',-k+3+floor(rng()*(2*k-5)),fy+1,-k+3+floor(rng()*(2*k-5)));
+    // stairs up along the inner wall
+    if(f<3)for(let s=0;s<6;s++){P.s(-k+2+0,fy+s+1,-k+2+s,59,0);for(let dy=s+2;dy<7;dy++)P.s(-k+2,fy+dy,-k+2+s,0)}
+  }
+  // openings in keep walls at ground level
+  for(const [dx,dz] of [[K,0],[-K,0],[0,K],[0,-K]])for(let w=-1;w<=1;w++)for(let dy=1;dy<=3;dy++)P.s(dx+(dz?w:0),dy,dz+(dx?w:0),0);
+  // hoglin stables (no hoglin in Ironcraft: piglins and brutes keep the pens) on the west side
+  for(let pen=0;pen<3;pen++){const z0=-24+pen*14;P.box(-31,0,z0,-19,0,z0+10,B);for(let dx=-31;dx<=-19;dx++)for(let dz=z0;dz<=z0+10;dz++){if(dx===-31||dx===-19||dz===z0||dz===z0+10)for(let dy=1;dy<=2;dy++)P.s(dx,dy,dz,CHAIN)}
+    for(let dy=1;dy<=2;dy++)P.s(-19,dy,z0+5,0);P.box(-30,3,z0,-20,3,z0+10,PB);for(const sx of [-31,-19])for(const sz of [z0,z0+10])for(let dy=1;dy<=3;dy++)P.s(sx,dy,sz,BA);
+    P.mob('piglin',-25,1,z0+5);if(pen===1)P.mob('piglin_brute',-24,1,z0+4)}
+  // east side: rampart housing with soul lanterns
+  for(let f=0;f<2;f++){const fy=f*6;P.box(19,fy,-24,31,fy,24,PB);P.walls(19,fy+1,-24,31,fy+5,24,B);for(let dz=-20;dz<=20;dz+=8){P.s(25,fy+4,dz,CHAIN);P.s(25,fy+3,dz,SOUL);P.chest(30,fy+1,dz,1,'bastion',3+floor(rng()*3));P.mob('piglin',25,fy+1,dz)}}
+  for(let s=0;s<6;s++)P.s(20,s+1,-22+s,59,0);
+  // deep treasure vault under the courtyard: lava ring, gold piles, magma cube guards, rich chests
+  const vy=-12;
+  P.box(-12,vy-1,-12,12,vy-1,12,PB);P.box(-12,vy,-12,12,-2,12,0);
+  for(let dx=-12;dx<=12;dx++)for(let dz=-12;dz<=12;dz++){const e=Math.max(abs(dx),abs(dz));if(e>=10)P.s(dx,vy,dz,LAVA);else if(e>=9)P.s(dx,vy,dz,PB)}
+  P.walls(-13,vy,-13,13,-2,13,B);
+  for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++){const d=Math.max(abs(dx),abs(dz));if(d<=4)P.s(dx,vy,dz,rng()<0.35?GOLD:G);if(d<=2)P.s(dx,vy+1,dz,rng()<0.5?GOLD:G);if(d<=1)P.s(dx,vy+2,dz,GOLD)}
+  P.s(0,vy+3,0,GOLD);
+  for(const [cx,cz,fc] of [[-6,0,3],[6,0,1],[0,-6,2],[0,6,0],[-6,-6,0],[6,6,2]])P.chest(cx,vy,cz,fc,'bastion',5+floor(rng()*3));
+  for(let dx=-8;dx<=8;dx+=4)P.s(dx,-3,8,SOUL);
+  for(const [mx,mz] of [[-7,7],[7,-7],[7,7],[-7,-7]])P.mob('magma_cube',mx,vy,mz);
+  P.mob('piglin_brute',5,vy,5);P.mob('piglin_brute',-5,vy,-5);
+  // bridges from the courtyard down into the vault: a staircase shaft on the north side
+  for(let s=0;s<=12;s++){const zz=-16-0;P.s(0,-s,-16+0,59,2);for(let dy=1;dy<=3;dy++)P.s(0,-s+dy,-16,0)}
+  for(let s=0;s<=12;s++){P.box(-1,-s,-16-0,1,-s,-16,PB)}
+  // a walkway from the stair bottom to the vault
+  P.box(-1,vy-1,-16,1,vy-1,-9,PB);
+  P.spots.court=[0,0,24];P.spots.vault=[0,vy,-8];P.spots.bridge=[0,1,R+8];
+}
+
+
+/* ---- Nether Fortress (megaStructuresV1): ~110 x 110 nether-brick bridge network with piers, corridor junctions, lava well, nether wart stairs and blaze balconies ---- */
+function megaFortressY(rng){return 52+floor(rng()*20)}
+function megaFortressBuild(P,rng){const NB=88,FENCE=88,LAVA=9,SOUL=84,WART=139,SPAWN=86,STAIR=60;
+  const bridge=(x0,z0,x1,z1)=>{const ax=x0===x1;const a0=ax?Math.min(z0,z1):Math.min(x0,x1),a1=ax?Math.max(z0,z1):Math.max(x0,x1);
+    for(let a=a0;a<=a1;a++){const cx=ax?x0:a,cz=ax?a:z0;
+      for(let s=-3;s<=3;s++){const px=cx+(ax?s:0),pz=cz+(ax?0:s);for(let hh=1;hh<=6;hh++)P.s(px,hh,pz,0)} // carve the bridge tunnel out of the netherrack (always write air: neighbour chunks may not be generated yet)
+      for(let s=-2;s<=2;s++){const px=cx+(ax?s:0),pz=cz+(ax?0:s);P.s(px,0,pz,NB);if(abs(s)===2)P.s(px,1,pz,NB)}
+      if(((a%10)+10)%10===5){ // pier down into the nether
+        for(let s=-1;s<=1;s++)for(let t=-1;t<=1;t++){for(let yy=-1;yy>-40;yy--){const b=P.g(cx+s,yy,cz+t);if(b===83||b===84||b===7)break;P.s(cx+s,yy,cz+t,NB)}}
+        for(const s of [-2,2])for(let yy=-1;yy>=-6;yy--)P.s(cx+(ax?s:0),yy,cz+(ax?0:s),NB)}
+      if(rng()<0.025){const s=rng()<0.5?1:-1;P.chest(cx+(ax?s:0),1,cz+(ax?0:s),0,'fortress',3+floor(rng()*4));P.s(cx+(ax?s:0),1,cz+(ax?0:s*1),39,0)}
+      if(((a%10)+10)%10===0){P.s(cx+(ax?2:0),2,cz+(ax?0:2),53)}}};
+  const lines=[-54,-27,0,27,54];
+  for(const l of lines){bridge(l,-54,l,54);bridge(-54,l,54,l)}
+  // enclosed corridor junctions where bridges cross: roofed nether brick halls with arches
+  const junction=(cx,cz,big)=>{const r=big?6:4;for(let dx=-r-1;dx<=r+1;dx++)for(let dz=-r-1;dz<=r+1;dz++)for(let yy=1;yy<=7;yy++)P.s(cx+dx,yy,cz+dz,0);P.box(cx-r,0,cz-r,cx+r,0,cz+r,NB);P.box(cx-r,6,cz-r,cx+r,6,cz+r,NB);
+    for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){const edge=abs(dx)===r||abs(dz)===r;if(!edge){for(let yy=1;yy<=5;yy++)P.s(cx+dx,yy,cz+dz,0);continue}
+      for(let yy=1;yy<=5;yy++){const door=(abs(dx)<=2&&abs(dz)===r||abs(dz)<=2&&abs(dx)===r)&&yy<=3;const win=yy===3&&((dx+dz)%3===0);P.s(cx+dx,yy,cz+dz,door||win?0:NB)}}
+    for(const [sx,sz] of [[-r,-r],[r,-r],[-r,r],[r,r]])for(let yy=1;yy<=6;yy++)P.s(cx+sx,yy,cz+sz,NB);
+    P.s(cx,5,cz,53)};
+  for(const lx of lines)for(const lz of lines)junction(lx,lz,lx===0&&lz===0);
+  // central keep tower above the middle junction
+  for(let yy=7;yy<=18;yy++)for(let dx=-6;dx<=6;dx++)for(let dz=-6;dz<=6;dz++)P.s(dx,yy,dz,0);
+  for(let yy=7;yy<=16;yy++)for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++){const edge=abs(dx)===5||abs(dz)===5;P.s(dx,yy,dz,edge?(((yy%4)===1&&(dx+dz)%2===0)?0:NB):0)}
+  P.box(-5,17,-5,5,17,5,NB);for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++)if((abs(dx)===5||abs(dz)===5)&&(dx+dz)%2===0)P.s(dx,18,dz,NB);
+  P.chest(-3,7,-3,0,'fortress',4+floor(rng()*3));P.chest(3,7,3,0,'fortress',4+floor(rng()*3));
+  // lava well room: a nether brick room with a lava well in the middle
+  {const cx=-27,cz=27;junction(cx,cz,true);P.box(cx-1,1,cz-1,cx+1,1,cz+1,NB);P.s(cx,1,cz,LAVA);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)if(dx||dz)P.s(cx+dx,1,cz+dz,NB);P.s(cx,1,cz,LAVA);
+    P.chest(cx-3,1,cz-3,0,'fortress',3+floor(rng()*3))}
+  // nether wart staircase rooms: soul sand terraces with nether wart, stairs climbing the room
+  for(const [cx,cz] of [[27,-27],[-27,-27]]){junction(cx,cz,true);for(let k=0;k<4;k++){const zz=cz-3+k*2;for(let dx=-3;dx<=3;dx++){P.s(cx+dx,1+k,zz,SOUL);P.s(cx+dx,2+k,zz,WART,3)}P.s(cx+4,1+k,zz,STAIR,3)}
+    P.chest(cx+3,1,cz+3,0,'fortress',3+floor(rng()*3))}
+  // blaze spawner balconies: open platforms off the outer bridges with a blaze spawner
+  for(const [cx,cz] of [[54,27],[-54,-27],[27,54],[-27,-54]]){for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++)for(let yy=1;yy<=7;yy++)P.s(cx+dx,yy,cz+dz,0);P.box(cx-4,0,cz-4,cx+4,0,cz+4,NB);for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)if(abs(dx)===4||abs(dz)===4)if((dx+dz)%2===0)P.s(cx+dx,1,cz+dz,NB);
+    P.s(cx,1,cz,SPAWN,3);for(const [sx,sz] of [[-4,-4],[4,-4],[-4,4],[4,4]]){for(let yy=1;yy<=3;yy++)P.s(cx+sx,yy,cz+sz,NB);P.s(cx+sx,4,cz+sz,53)}
+    for(let s=-1;s<=1;s++)for(let t=-1;t<=1;t++)for(let yy=-1;yy>-36;yy--){const b=P.g(cx+s,yy,cz+t);if(b===83||b===7)break;P.s(cx+s,yy,cz+t,NB)}
+    P.mob('blaze',cx+2,2,cz);P.mob('blaze',cx-2,2,cz)}
+  for(let i=0;i<8;i++){const l=lines[floor(rng()*5)],a=-50+floor(rng()*100);P.mob('wither_skeleton',i%2?l:a,1,i%2?a:l)}
+  for(let i=0;i<4;i++)P.mob('blaze',-3+i*2,1,2);
+  P.mob('wither_skeleton',0,7,0);
+  P.spots.center=[0,1,3];P.spots.bridge=[0,1,14];
+}
+
+
+/* ---- End City + floating End Ship (megaStructuresV1): branching purpur towers up to ~65 tall over ~70 x 70, spiral stairs, loot rooms, ship with the elytra ---- */
+function megaEndCityBuild(P,rng){const PU=105,PP=110,EB=109,ROD=106,GL=17,EGG=102,BREW=138,ES=99;
+  const mobs=[];
+  // foundation: end stone footing under the base
+  for(let dx=-12;dx<=12;dx++)for(let dz=-10;dz<=12;dz++){for(let dy=-1;dy>=-8;dy--){const b=P.g(dx,dy,dz);if(b===ES||b===EB)break;P.s(dx,dy,dz,ES)}}
+  const tower=(cx,cz,y0,w,h,floors,loot)=>{ // square purpur tower with pillar corners, windows, floors and loot
+    for(let dx=-w;dx<=w;dx++)for(let dz=-w;dz<=w;dz++)for(let dy=0;dy<=h;dy++){const wall=abs(dx)===w||abs(dz)===w||dy===h;const corner=abs(dx)===w&&abs(dz)===w;
+      const fl=dy>0&&dy%6===0&&dy<h;P.s(cx+dx,y0+dy,cz+dz,wall?(corner?PP:dy===h?EB:PU):fl?EB:0);
+      if(wall&&!corner&&dy%6>=2&&dy%6<=3&&((dx+dz)%2===0)&&dy<h)P.s(cx+dx,y0+dy,cz+dz,GL)}
+    for(let dy=0;dy<h;dy+=6){for(let k=0;k<5&&dy+k<h;k++){const sx=cx-w+1+k;P.s(sx,y0+dy+k+1,cz+w-2,PU);for(let q=1;q<=3;q++)P.s(sx,y0+dy+k+1+q,cz+w-2,0)}}
+    for(const [sx,sz] of [[-w,-w],[w,-w],[-w,w],[w,w]])P.s(cx+sx,y0+h+1,cz+sz,PP);
+    P.s(cx,y0+h+1,cz,ROD);
+    if(loot)for(let dy=0;dy<h;dy+=6){P.chest(cx-w+1,y0+dy+1,cz-w+1,(dy/6)&3,'endcity',4+floor(rng()*4));P.s(cx+w-1,y0+dy+3,cz,ROD);P.mob('shulker',cx,y0+dy+1,cz)}
+    return y0+h};
+  // base entry hall
+  for(let dx=-9;dx<=9;dx++)for(let dz=-7;dz<=7;dz++){const edge=abs(dx)===9||abs(dz)===7;P.s(dx,-1,dz,EB);for(let dy=0;dy<=6;dy++)P.s(dx,dy,dz,dy===6?EB:edge?((abs(dx)===9&&abs(dz)===7)?PP:PU):0)}
+  for(let dx=-1;dx<=1;dx++)for(let dy=0;dy<=2;dy++)P.s(dx,dy,7,0);
+  for(let dz=8;dz<=10;dz++)P.box(-2,-1,dz,2,-1,dz,EB);
+  P.box(-6,0,-4,-4,0,-4,PU);P.chest(-7,0,-5,0,'endcity',4+floor(rng()*3));P.s(0,5,0,ROD);
+  P.mob('shulker',5,0,-4);
+  // main tower rising from the hall
+  tower(0,-1,7,6,30,5,true);
+  // branching side towers on bridges
+  const branch=(x0,z0,x1,z1,by,w,h)=>{const steps=Math.max(abs(x1-x0),abs(z1-z0));for(let i=0;i<=steps;i++){const bx=Math.round(x0+(x1-x0)*i/steps),bz=Math.round(z0+(z1-z0)*i/steps);
+      for(let s=-1;s<=1;s++){const px=bx+(z1===z0?0:s),pz=bz+(z1===z0?s:0);P.s(px,by,pz,PU);if(abs(s)===1&&i%3===0)P.s(px,by+1,pz,PP)}}
+    tower(x1,z1,by+1,w,h,3,true)};
+  branch(6,-1,20,-1,16,4,24);
+  branch(-6,-1,-21,3,22,4,20);
+  branch(0,-7,2,-24,12,5,28);
+  branch(0,5,-12,20,10,4,18);
+  branch(20,-1,26,14,30,3,16);
+  // external spiral staircase around the main tower
+  {const w=7;let k=0;const ring=[];for(let dx=-w;dx<=w;dx++)ring.push([dx,-1-w]);for(let dz=-w+1;dz<=w-1;dz++)ring.push([w,-1+dz]);for(let dx=w;dx>=-w;dx--)ring.push([dx,-1+w]);for(let dz=w-1;dz>=-w+1;dz--)ring.push([-w,-1+dz]);
+    for(let y=0;y<=36;y++){const [dx,dz]=ring[k%ring.length];k++;P.s(dx,y,dz,PU);P.s(dx,y+1,dz,0);P.s(dx,y+2,dz,0);P.s(dx,y+3,dz,0);if(y%4===0)P.s(dx,y-1,dz,PP)}}
+  // bridge pier east to the floating End Ship
+  for(let dx=6;dx<=30;dx++){for(let s=-1;s<=1;s++){P.s(dx,36,-1+s,PU);if(abs(s)===1)P.s(dx,37,-1+s,PP)}}
+  // the End Ship: hovering hull, mast, sail, dragon-egg figurehead (no dragon head block), treasure room with brewing stand and elytra
+  {const sx=44,sy=38,sz=-1;
+    for(let i=-11;i<=11;i++){const hw=i<-7?2:i>8?1:3;for(let s=-hw;s<=hw;s++){for(let dy=-3;dy<=0;dy++){const hull=abs(s)===hw||dy===-3||abs(i)===11;P.s(sx+i,sy+dy,sz+s,hull?(dy===-3?EB:PU):0)}
+        P.s(sx+i,sy+1,sz+s,(abs(s)===hw||abs(i)===11)?PP:0)}}
+    for(let i=12;i<=14;i++){P.s(sx+i,sy+(i-11),sz,PP);P.s(sx+i,sy+1+(i-11),sz,PU)} // prow rises
+    P.s(sx+15,sy+5,sz,EGG);P.s(sx+14,sy+5,sz,PP);
+    for(let dy=-1;dy<=14;dy++)P.s(sx,sy+dy,sz,PP);for(let dy=3;dy<=13;dy++)for(let i=1;i<=13-dy;i++)P.s(sx-i,sy+dy,sz,PU); // mast and sail
+    P.s(sx,sy+15,sz,ROD);P.s(sx-10,sy+2,sz,ROD);
+    // treasure room inside the hull
+    P.chest(sx+6,sy-2,sz-1,0,'endcity',5+floor(rng()*3));P.chest(sx+6,sy-2,sz+1,0,'endcity',5+floor(rng()*3));
+    P.s(sx-6,sy-2,sz+1,BREW);
+    const items=new Array(27).fill(null);items[13]={id:395,count:1};items[4]={id:532,count:3+floor(rng()*4)};P.specialChest(sx-4,sy-2,sz,0,items);
+    P.mob('shulker',sx+2,sy-2,sz+1);P.mob('shulker',sx-2,sy-2,sz-1);P.mob('shulker',sx,sy+2,sz+2);
+    P.spots.ship=[sx+3,sy-2,sz];
+  }
+  // a return gateway beside the city
+  P.s(-3,-1,12,7);P.s(-3,0,12,108);P.s(-3,1,12,0);P.s(-3,2,12,0);
+  P.spots.entry=[0,0,4];P.spots.outside=[0,0,11];
+}
+
+
+/* ---- megaStructuresV1 hooks: replace the five small generators; one mob spawn per structure key; /spawn builds in one batch ---- */
+function megaRun(W,kind,x,y,z,rng,key,build){const fresh=(!W.populated.has(key)||W.forceMobs);W.populated.add(key);
+  const live=!!W.liveBuild;if(live)megaBatchStart(W,x,z);
+  const P=megaPen(W,x,y,z,rng);const t0=performance.now();let n=0;
+  try{build(P,rng)}finally{if(live)n=W.batchEnd()}
+  megaSpawnMobs(P,fresh&&!(typeof noMobsOn==='function'&&noMobsOn()));
+  W.megaSpots=W.megaSpots||{};W.megaSpots[kind+':'+x+','+z]={y,spots:P.spots};
+  if(live)W.lastBuildInfo={kind,x,y,z,spots:P.spots,blocks:n,ms:Math.round(performance.now()-t0),ver:'megaStructuresV1'};
+  return P}
+Object.assign(World.prototype,{
+  placeMansion(x,z,mid,rng){const y=megaMansionY(this,x,z);return megaRun(this,'mansion',x,y,z,rng,'m:'+(x>>4)+','+(z>>4),megaMansionBuild)},
+  placeMonument(x,z,mid,rng){const y=megaMonumentY(this,x,z);return megaRun(this,'monument',x,y,z,rng,'o:'+(x>>4)+','+(z>>4),megaMonumentBuild)},
+  placeBastion(x,z,rng,yAt){const y=yAt!==undefined?yAt:megaBastionY(rng);return megaRun(this,'bastion',x,y,z,rng,'bs:'+(x>>4)+','+(z>>4),megaBastionBuild)},
+  placeFortress(x,z,rng,yAt){const y=yAt!==undefined?yAt:megaFortressY(rng);return megaRun(this,'fortress',x,y,z,rng,'nf:'+(x>>4)+','+(z>>4),megaFortressBuild)},
+  placeEndCity(x,y,z,rng){return megaRun(this,'end_city',x,y,z,rng,'ec:'+(x>>4)+','+(z>>4),megaEndCityBuild)},
+});
+// /tp <structure>: land on a safe spot recorded by the generator (or recomputed), never inside blocks, lava or the void
+function megaTpSpot(kind,hit){const W=world;ensureChunks(hit.x,hit.z,MEGA_R);const rec=W.megaSpots&&W.megaSpots[kind+':'+hit.x+','+hit.z];
+  let y,spots;
+  if(rec){y=rec.y;spots=rec.spots}
+  else{ // not recorded (e.g. after a reload): rebuild the same deterministic layout on paper to learn its height and safe spots
+    const cx=hit.x>>4,cz=hit.z>>4,salt={mansion:110,monument:111,bastion:140,fortress:107,end_city:116}[kind];
+    const rr=W.regionOrigin(cx,cz,TP_STRUCT[kind].size,salt)||mulberry32(hashInt(cx,cz,salt,W.seed));
+    if(kind==='mansion')y=megaMansionY(W,hit.x,hit.z);else if(kind==='monument')y=megaMonumentY(W,hit.x,hit.z);
+    else if(kind==='bastion')y=megaBastionY(rr);else if(kind==='fortress')y=megaFortressY(rr);
+    else{const c0=W.endIsland(hit.x,hit.z);y=(c0?c0[0]:60)+1}
+    spots={mansion:{entry:[0,1,31],outside:[0,1,41]},monument:{entry:[0,1,30]},bastion:{court:[0,0,24],bridge:[0,1,43]},fortress:{center:[0,1,3],bridge:[0,1,14]},end_city:{entry:[0,0,4],outside:[0,0,11]}}[kind]}
+  const order={mansion:['entry','outside'],monument:['entry'],bastion:['court','bridge'],fortress:['center','bridge'],end_city:['entry','outside']}[kind]||[];
+  const MAT={mansion:[4,51,46,20,27,181],monument:[91,92,93],bastion:[140,141,142,125],fortress:[88],end_city:[105,109,110,99]}[kind];
+  const pass=b=>b===0||(BLOCKS[b]&&!BLOCKS[b].solid&&!BLOCKS[b].liquid&&b!==81);
+  const ok=(px,py,pz)=>{const fl=W.getBlock(px,py-1,pz);return pass(W.getBlock(px,py,pz))&&pass(W.getBlock(px,py+1,pz))&&MAT.includes(fl)};
+  const cands=[];for(const k of order){const s=spots[k];if(s)cands.push([hit.x+s[0],y+s[1],hit.z+s[2]])}
+  for(const [px,py,pz] of cands)for(let dy=0;dy<6;dy++)if(ok(px,py+dy,pz))return [px+0.5,py+dy+0.05,pz+0.5];
+  // the spot was buried or overwritten by a neighbour (e.g. a bastion overlapping a fortress): look for the nearest safe floor of this structure's own blocks
+  const R={mansion:40,monument:30,bastion:40,fortress:56,end_city:30}[kind],c0=cands[0]||[hit.x,y+1,hit.z];let best=null;
+  for(let dx=-R;dx<=R;dx++)for(let dz=-R;dz<=R;dz++)for(let dy=-14;dy<=24;dy++){const px=hit.x+dx,py=y+dy,pz=hit.z+dz;if(!ok(px,py,pz))continue;
+    const d=(px-c0[0])*(px-c0[0])+(pz-c0[2])*(pz-c0[2])+(py-c0[1])*(py-c0[1])*2;if(!best||d<best.d)best={d,p:[px+0.5,py+0.05,pz+0.5]}}
+  if(best)return best.p;
+  // nothing left standing: make a small safe platform at the recorded spot
+  const [px,py,pz]=c0;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){W.setBlock(px+dx,py-1,pz+dz,MAT[0],0,{silent:true});for(const yy of [py,py+1,py+2]){const b=W.getBlock(px+dx,yy,pz+dz);if(b!==0)W.setBlock(px+dx,yy,pz+dz,0,0,{silent:true})}}
+  return [px+0.5,py+0.05,pz+0.5]}
+
 </script>
 </body>
 </html>
