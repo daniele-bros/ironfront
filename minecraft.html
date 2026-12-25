@@ -718,6 +718,8 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn" id="btnFancy">Graphics: Fancy</button>
   <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Fancy adds swaying leaves and grass, shimmering water, a richer sky and sunset glow, and biome-tinted fog. Fast is lighter on the computer. The game starts in Fancy and will switch to Fast if frames stay low.</div>
   <button class="btn" id="btnClouds">Clouds: ON</button>
+  <button class="btn" id="btnAntiLag" style="color:#7fd4ff">Anti-Lag / Smooth FPS: ON</button><!-- antiLagPerfV1 -->
+  <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Anti-Lag keeps frames smooth: it spreads chunk building across frames, merges dropped items, caps particles and rests far-away mobs. If FPS stays low it briefly lowers the view distance, then restores it. Type /antilag or /fps in chat.</div>
   <button class="btn" id="btnKeepInv">Keep Inventory on Death: ON</button>
   <button class="btn" id="btnTimber">Tree Chopping: ON</button>
   <div class="hint" style="color:#aaa;width:440px;margin:0 0 4px">Chop a tree's log with an axe and the whole tree falls: every log drops and the leaves fall off (saplings and apples too). Sneak while chopping to cut a single log. Log houses and placed leaves are left alone.</div>
@@ -775,6 +777,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
   <button class="btn" id="btnModeP">Game Mode: Survival</button>
   <button class="btn" id="btnGuideP">Crafting Guide...</button>
   <button class="btn" id="btnWarBattleP">War Battles...</button>
+  <button class="btn" id="btnAntiLagP" style="color:#7fd4ff">Anti-Lag / Smooth FPS: ON</button><!-- antiLagPerfV1 -->
   <button class="btn" id="btnModMakerP">Mod Maker...</button>
   <button class="btn" id="btnSaveQuit">Save and Quit to Title</button>
 </div>
@@ -2393,6 +2396,7 @@ class World{
     if(old!==id&&c.bents.has(i)&&BLOCKS[old].gui){if(!opt.keepEntity){const be=c.bents.get(i);c.bents.delete(i);if(!opt.noDrop&&be&&be.items&&typeof dropInventory==='function')dropInventory(be.items,x,y,z)}}
     if(c.lit){if(opt.noLight)c.relight=true;else this.updateLightAt(x,y,z,old,id)}
     this.markDirtyAround(x,y,z);
+    if(!opt.gen){const pdx=(x>>4)-((player&&player.x||0)>>4),pdz=(z>>4)-((player&&player.z||0)>>4);if(pdx*pdx+pdz*pdz<=9){c._alEdit=true}} // antiLagPerfV1
     if(!opt.gen&&!opt.silent){this.neighborChanged(x,y,z);}
     if(id===81&&!opt.gen)this.scheduleTick(x,y,z,25+floor(Math.random()*15));
     return true;
@@ -3760,6 +3764,7 @@ function snowRoof(x,z){
 // True when this point is inside a block or under a roof, wall, leaf or overhang in its column.
 function snowInside(x,y,z){const by=floor(y);if(by<=snowRoof(x,z))return true;return snowBlocks(world.getBlock(floor(x),by,floor(z)))}
 function spawnParticles(type,x,y,z,n,extra){
+  if(opts.antiLag!==false&&typeof AL==='object'){const cap=AL.pCap;if(particles.length>=cap)return;if(particles.length+n>cap)n=Math.max(1,cap-particles.length)} // antiLagPerfV1: particle budget
   for(let i=0;i<n;i++){const p={x,y,z,vx:(Math.random()-0.5)*2,vy:Math.random()*2+1,vz:(Math.random()-0.5)*2,age:0,life:1,tile:TEX.white,u0:0,v0:0,us:1,size:0.1,col:[1,1,1],grav:20,fade:false,bright:0};
     switch(type){
       case 'block':{const def=BLOCKS[extra];p.tile=def.faces[2];p.u0=floor(Math.random()*12)/16;p.v0=floor(Math.random()*12)/16;p.us=0.25;p.size=0.08+Math.random()*0.05;p.life=0.6+Math.random()*0.6;p.vx*=1.5;p.vz*=1.5;p.vy=Math.random()*3+0.5;break}
@@ -11128,26 +11133,33 @@ function lifeApplyCreateMods(m){
 
 lifeRegItems();lifeRegMobs();
 
-const opts=Object.assign({renderDist:8,fov:70,sens:100,brightness:50,volume:100,music:50,smooth:true,clouds:true,keepInv:true,timber:true,hearts:false,info:false,fancy:true},JSON.parse(localStorage.getItem('ic_opts')||'{}'));
+const opts=Object.assign({renderDist:8,fov:70,sens:100,brightness:50,volume:100,music:50,smooth:true,clouds:true,keepInv:true,timber:true,hearts:false,info:false,fancy:true,antiLag:true,showFps:false},JSON.parse(localStorage.getItem('ic_opts')||'{}'));
 if(!localStorage.getItem('ic_opts')&&matchMedia('(pointer:coarse)').matches)opts.renderDist=5; // tablets and phones start lighter
+if(opts.antiLag===undefined)opts.antiLag=true; // antiLagPerfV1: Anti-Lag / Smooth FPS is ON by default
 let world=null;
 function saveOpts(){localStorage.setItem('ic_opts',JSON.stringify(opts))}
 /* ---- chunk streaming ---- */
-function chunkRange(){const n=opts.renderDist|0;return R.webgl2?n:Math.min(n,4)} // WebGL1 keeps a short view: integrated GPUs fill too slowly past 4 chunks
+function chunkRange(){const n=opts.renderDist|0;let r=R.webgl2?n:Math.min(n,4);if(typeof AL==='object'&&AL.trim>0&&opts.antiLag!==false)r=Math.max(3,r-AL.trim);return r} // antiLagPerfV1: stabilizer trims 1-2 chunks only while FPS is low // WebGL1 keeps a short view: integrated GPUs fill too slowly past 4 chunks
 function meshSmooth(){return R.webgl2?!!opts.smooth:!!R.liteSmooth}
 function updateChunks(budgetMs){
   const t0=performance.now();const pcx=floor(player.x)>>4,pcz=floor(player.z)>>4;const rd=chunkRange();
+  const al=opts.antiLag!==false; // antiLagPerfV1: frame-budgeted background generation + meshing
   // generate: spiral outwards
   let gen=0;
   outer:for(let r=0;r<=rd+1;r++){for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(Math.max(abs(dx),abs(dz))!==r)continue;if(dx*dx+dz*dz>(rd+1.5)*(rd+1.5))continue;const cx=pcx+dx,cz=pcz+dz;const c=world.getChunk(cx,cz);if(c&&c.generated)continue;
-    populateChunk(world.generateChunk(cx,cz));gen++;if(performance.now()-t0>budgetMs)break outer}}
+    populateChunk(world.generateChunk(cx,cz));gen++;if(performance.now()-t0>budgetMs)break outer;if(al&&gen>=1&&r>1)break outer}}
   // mesh dirty chunks (nearest first) that have all 4 neighbours
   const dirty=[];for(const c of world.chunks.values()){if(!c.dirty||!c.generated)continue;const dx=c.cx-pcx,dz=c.cz-pcz;if(dx*dx+dz*dz>(rd+0.5)*(rd+0.5))continue;
     if(!world.hasChunk((c.cx-1)*16,c.cz*16)||!world.hasChunk((c.cx+1)*16,c.cz*16)||!world.hasChunk(c.cx*16,(c.cz-1)*16)||!world.hasChunk(c.cx*16,(c.cz+1)*16))continue;dirty.push([dx*dx+dz*dz,c])}
   dirty.sort((a,b)=>a[0]-b[0]);
-  for(const [d,c] of dirty){const m=buildChunkMesh(world,c,meshSmooth());uploadChunkMesh(c,m);c.dirty=false;if(performance.now()-t0>budgetMs*1.6)break}
-  // unload far chunks
+  // player edits (break/place near the player) are meshed right away so building never feels laggy
+  const rest=[];for(const [d,c] of dirty){if(al&&c._alEdit&&d<=36){const m=buildChunkMesh(world,c,meshSmooth());uploadChunkMesh(c,m);c.dirty=false;c._alEdit=false}else rest.push([d,c])}
+  let meshed=0;const meshBudget=al?budgetMs*1.6:budgetMs*1.6;
+  for(const [d,c] of rest){if(al&&gen>0&&meshed>=1)break;if(al&&gen>0&&performance.now()-t0>budgetMs)break;if(al&&meshed>=1&&performance.now()-t0>budgetMs)break;const m=buildChunkMesh(world,c,meshSmooth());uploadChunkMesh(c,m);c.dirty=false;c._alEdit=false;meshed++;if(performance.now()-t0>meshBudget)break}
+  // unload far chunks (GPU buffers are deleted with the mesh)
   if(game.tick%40===0){for(const [k,c] of world.chunks){const dx=c.cx-pcx,dz=c.cz-pcz;if(dx*dx+dz*dz>(rd+4)*(rd+4)&&!siloKeeps(c)&&!mpKeeps(c)){stashChunk(c);deleteChunkMesh(c);world.chunks.delete(k)}}}
+  // antiLagPerfV1: release GPU buffers of loaded-but-not-drawn chunks beyond render distance (rebuilt when you come back)
+  if(al&&game.tick%20===0){const lim=(rd+1.2)*(rd+1.2);for(const c of world.chunks.values()){if(!c.mesh)continue;const dx=c.cx-pcx,dz=c.cz-pcz;if(dx*dx+dz*dz>lim){deleteChunkMesh(c);c.dirty=true}}}
 }
 function stashChunk(c){if(!world.savedMods)world.savedMods={};if(!world.savedBents)world.savedBents={};const k=c.cx+','+c.cz;if(c.mods.size)world.savedMods[k]=Array.from(c.mods);else delete world.savedMods[k];if(c.bents.size)world.savedBents[k]=Array.from(c.bents);else delete world.savedBents[k]}
 /* ---- dimensions (overworld / nether) ---- */
@@ -15049,6 +15061,8 @@ function runCommand(line){const p=player;const raw=line.trim().replace(/^\/+/,''
     case 'expand':case 'killexpand':case '3x3':keCmd(args,say);return; // killExpandModV1
     case 'impossible':case 'nightmare':nmCmd(args,say);return; // nightmareModV1
     case 'op1000':case 'lvl1000':case 'enchants1000':op1Cmd(args,say);return; // opEnchants1000V1
+    case 'antilag':case 'smoothfps':alCmd(args,say);return; // antiLagPerfV1
+    case 'fps':alFpsCmd(args,say);return; // antiLagPerfV1
     case 'landmark':case 'scene':nsCommand(args,say);return;
     case 'portal':spawnNetherPortal(say);return;
     case 'stop':case 'cancel':if(game.tpSearch)cancelBlockSearch();else say('Nothing to stop');return;
@@ -16019,7 +16033,7 @@ function mhTpCmd(args,say){const n=args.join('_').toLowerCase().replace(/-/g,'_'
 /* ---- main loop ---- */
 let lastT=performance.now();
 function loop(now){
-  requestAnimationFrame(loop);let dt=(now-lastT)/1000;lastT=now;if(dt>0.1)dt=0.1;
+  requestAnimationFrame(loop);const rawDt=(now-lastT)/1000;let dt=rawDt;lastT=now;if(dt>0.1)dt=0.1;alFrame(rawDt); // antiLagPerfV1
   if(game.state!=='playing')return;
   if(game.tpSearch)stepBlockSearch();
   game.frames++;game.fpsT+=dt;if(game.fpsT>=1){game.fps=game.frames;game.frames=0;game.fpsT=0;if(typeof gfxWatchFps==='function')gfxWatchFps()}
@@ -16027,9 +16041,9 @@ function loop(now){
     game.time+=dt;if(typeof tickFrostMelt==='function')tickFrostMelt(dt);if(typeof tickFrostMobs==='function')tickFrostMobs(dt);if(game.state==='playing'&&game.time-game.lastSave>45)saveWorld();
     updateChunks(6);
     edgeLook(dt);keyLook(dt);updatePlayer(dt);if(typeof lifeTick==='function')lifeTick(dt);if(!player.dead)tickSuffocation(player,dt);
-    for(let i=entities.length-1;i>=0;i--){const e=entities[i];if(typeof noMobsOn==='function'&&noMobsOn()&&hostileEntity(e)){if(e.rider&&e.dismount){try{e.dismount()}catch(err){}}e.dead=true}const dx=e.x-player.x,dz=e.z-player.z;if(!e.dead&&(dx*dx+dz*dz<96*96||e instanceof RemotePlayer||(MP.active&&MP.host&&e instanceof Mob&&mpNearRemote(e.x,e.z,96))||e instanceof FallingBlock||e instanceof NukeMissile||((e instanceof Mob||e instanceof ItemEntity)&&!e.onGround&&!e.inWater&&world.hasChunk(floor(e.x),floor(e.z))))){e.update(dt);if(e instanceof Mob)tickSuffocation(e,dt)}if(e.dead){entities[i]=entities[entities.length-1];entities.pop()}}
+    for(let i=entities.length-1;i>=0;i--){const e=entities[i];if(typeof noMobsOn==='function'&&noMobsOn()&&hostileEntity(e)){if(e.rider&&e.dismount){try{e.dismount()}catch(err){}}e.dead=true}const dx=e.x-player.x,dz=e.z-player.z;if(!e.dead&&(dx*dx+dz*dz<96*96||e instanceof RemotePlayer||(MP.active&&MP.host&&e instanceof Mob&&mpNearRemote(e.x,e.z,96))||e instanceof FallingBlock||e instanceof NukeMissile||((e instanceof Mob||e instanceof ItemEntity)&&!e.onGround&&!e.inWater&&world.hasChunk(floor(e.x),floor(e.z))))){let edt=dt,skip=false;if(opts.antiLag!==false&&e instanceof Mob&&!alProtected(e)){const d2=dx*dx+dz*dz;const stride=d2>48*48?4:d2>32*32?2:1;if(stride>1){e._alAcc=(e._alAcc||0)+dt;e._alN=(e._alN||0)+1;if(e._alN<stride)skip=true;else{edt=Math.min(0.25,e._alAcc);e._alAcc=0;e._alN=0}}else if(e._alAcc){edt=dt+e._alAcc;e._alAcc=0;e._alN=0}}if(!skip){e.update(edt);if(e instanceof Mob)tickSuffocation(e,edt)}} /* antiLagPerfV1: distant mob AI throttle */if(e.dead){entities[i]=entities[entities.length-1];entities.pop()}}
     if(typeof tickCitadelCannons==='function')tickCitadelCannons(dt);
-    updateParticles(dt);if(game.nuke)tickNuke(dt);fusionTick(dt);tickClimate(dt);if(game.wx)tickWeather(dt);hzTick(dt);if(game.hx)tickHorror(dt);if(game.ax)tickApocalypse(dt);if(game.disasters&&game.disasters.length)tickDisasters(dt);
+    updateParticles(dt);alTick(dt);if(game.nuke)tickNuke(dt);fusionTick(dt);tickClimate(dt);if(game.wx)tickWeather(dt);hzTick(dt);if(game.hx)tickHorror(dt);if(game.ax)tickApocalypse(dt);if(game.disasters&&game.disasters.length)tickDisasters(dt);
     // fixed 20 tps
     game.tickAcc+=dt;let n=0;while(game.tickAcc>=0.05&&n<4){game.tickAcc-=0.05;n++;game.tick++;modAdvanceTime();
       world.runScheduledTicks();
@@ -16046,10 +16060,100 @@ function loop(now){
     updateMusic(dt);
     if(player.sleeping>0&&player.sleeping>2.2)$('sleepfade').style.opacity=1;
   }
+  alFlushEdits(); // antiLagPerfV1: player edits reach the screen on this same frame
   renderFrame(dt);
   if($('debug').style.display==='block'){const p=player;const b=world.chunkAt(floor(p.x),floor(p.z));const bi=b?BIOMES[b.biomes[((floor(p.x)&15)*16)+(floor(p.z)&15)]]:'?';
     $('debug').textContent=`Ironcraft 1.0 (${game.fps} fps)\nXYZ: ${p.x.toFixed(2)} / ${p.y.toFixed(2)} / ${p.z.toFixed(2)}\nBlock: ${floor(p.x)} ${floor(p.y)} ${floor(p.z)}\nChunk: ${floor(p.x)>>4} ${floor(p.z)>>4}\nFacing: ${['south','west','north','east'][lookFacing()]} (yaw ${(p.yaw*180/PI).toFixed(1)}, pitch ${(p.pitch*180/PI).toFixed(1)})\nBiome: ${bi}\nLight: sky ${world.getSky(floor(p.x),floor(p.y),floor(p.z))} block ${world.getLight(floor(p.x),floor(p.y),floor(p.z))}\nTime: ${fmtTime(world.time)} day ${world.day}\nChunks: ${world.chunks.size} loaded, ${R.visibleChunks} visible\nEntities: ${entities.length}  Particles: ${particles.length}\nSeed: ${game.seed}\nDimension: ${DIM_NAME[world.dimKey]}\nMode: ${p.mode} diff ${['Peaceful','Easy','Normal','Hard'][game.difficulty]}\nHunger ${p.hunger.toFixed(1)} sat ${p.sat.toFixed(1)} exh ${p.exh.toFixed(2)}`}
 }
+
+/* ---- antiLagPerfV1: Anti-Lag / Smooth FPS ---- */
+const AL={trim:0,lowT:0,okT:0,fps:60,frames:[],pCap:280,itemCap:120,mobCap:70,mergeT:0,coolT:0,fpsEl:null,lastFpsTxt:''};
+function alFlushEdits(){ // antiLagPerfV1
+  if(opts.antiLag===false||!world||!player||game.state!=='playing')return;
+  const pcx=floor(player.x)>>4,pcz=floor(player.z)>>4;let n=0;
+  for(const c of world.chunks.values()){if(!c._alEdit)continue;if(!c.dirty||!c.generated){c._alEdit=false;continue}
+    const dx=c.cx-pcx,dz=c.cz-pcz;if(dx*dx+dz*dz>36)continue;
+    if(!world.hasChunk((c.cx-1)*16,c.cz*16)||!world.hasChunk((c.cx+1)*16,c.cz*16)||!world.hasChunk(c.cx*16,(c.cz-1)*16)||!world.hasChunk(c.cx*16,(c.cz+1)*16))continue;
+    const m=buildChunkMesh(world,c,meshSmooth());uploadChunkMesh(c,m);c.dirty=false;c._alEdit=false;if(++n>=6)break}
+}
+function alProtected(e){
+  if(!e)return true;
+  if(e instanceof Dragon||e instanceof Wither)return true;
+  if(e.helperBot||e.tamed||e.named||e.customName||e.rider===player||e===player.riding)return true;
+  const d=e.def;if(!d)return true;
+  if(d.boss||d.nemesis||d.vehicle||d.noDespawn||d.villager||d.soldier||d.citadel||e.aiEnemy)return true;
+  const t=e.type;if(t==='villager'||t==='warden'||t==='iron_colossus'||t==='magma_king'||t==='void_executioner'||t==='iron_golem'||t==='grok')return true;
+  if(e.team==='player')return true;
+  return false;
+}
+function alSameStack(a,b){
+  if(!a||!b||a.id!==b.id)return false;
+  if((a.dur||0)!==(b.dur||0))return false;
+  const ea=a.ench,eb=b.ench;if(!!ea!==!!eb)return false;if(ea&&JSON.stringify(ea)!==JSON.stringify(eb))return false;
+  if(!!a.items!==!!b.items)return false;if(a.items&&JSON.stringify(a.items)!==JSON.stringify(b.items))return false;
+  return true;
+}
+function alMergeItems(){
+  const items=[];for(const e of entities)if(e instanceof ItemEntity&&!e.dead&&e.stack)items.push(e);
+  const R2=2.5*2.5;
+  for(let i=0;i<items.length;i++){const a=items[i];if(a.dead)continue;const def=ITEMS[a.stack.id];const max=def&&def.stack||64;if(max<=1||a.stack.count>=max)continue;
+    for(let j=i+1;j<items.length;j++){const b=items[j];if(b.dead||!alSameStack(a.stack,b.stack))continue;
+      const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z;if(dx*dx+dy*dy+dz*dz>R2)continue;
+      const mv=Math.min(max-a.stack.count,b.stack.count);if(mv<=0)continue;a.stack.count+=mv;b.stack.count-=mv;
+      if(MP.active){if(b.nid&&b.stack.count<=0)mpSend({t:'ir',nid:b.nid});if(a.nid)mpSend({t:'ic',nid:a.nid,count:a.stack.count})}
+      if(b.stack.count<=0)b.dead=true;if(a.stack.count>=max)break}}
+  // hard cap: prune oldest far drops first (never drops within 6 blocks of the player)
+  let live=items.filter(e=>!e.dead);
+  if(live.length>AL.itemCap){const p=player;live.sort((a,b)=>(b.age||0)-(a.age||0));
+    for(const e of live){if(live.length<=AL.itemCap)break;const dx=e.x-p.x,dz=e.z-p.z;if(dx*dx+dz*dz<36)continue;e.dead=true;live=live.filter(o=>o!==e)}}
+}
+function alCullMobs(){
+  const p=player;const far=[];
+  for(const e of entities){if(!(e instanceof Mob)||e.dead||e.dying)continue;if(!hostileEntity(e)||alProtected(e))continue;const dx=e.x-p.x,dz=e.z-p.z;const d2=dx*dx+dz*dz;if(d2>56*56)far.push([d2,e])}
+  if(far.length<=0)return;
+  let host=0;for(const e of entities)if(e instanceof Mob&&!e.dead&&hostileEntity(e))host++;
+  if(host<=AL.mobCap)return;
+  far.sort((a,b)=>b[0]-a[0]);
+  let extra=host-AL.mobCap;for(const [,e] of far){if(extra<=0)break;e.dead=true;extra--}
+}
+function alTick(dt){
+  if(opts.antiLag===false||!world||game.state!=='playing')return;
+  AL.mergeT+=dt;if(AL.mergeT>=0.25){AL.mergeT=0;alMergeItems();if(particles.length>AL.pCap+40)particles.splice(0,particles.length-(AL.pCap+40))}
+  AL.coolT+=dt;if(AL.coolT>=1){AL.coolT=0;alCullMobs()}
+  alFpsHud();
+}
+function alFrame(rawDt){
+  if(!(rawDt>0)||rawDt>2)return;
+  const f=AL.frames;f.push(rawDt);if(f.length>90)f.shift();
+  let sum=0;for(const v of f)sum+=v;AL.fps=f.length/sum;
+  if(opts.antiLag===false){if(AL.trim)AL.trim=0;AL.lowT=0;AL.pCap=280;return}
+  if(AL.fps<35){AL.lowT+=rawDt;AL.okT=0}else{AL.lowT=0;if(AL.fps>48)AL.okT+=rawDt;else AL.okT=0}
+  if(AL.lowT>1.5){AL.lowT=0.6;if(AL.trim<2)AL.trim++;AL.pCap=Math.max(120,AL.pCap-60)}
+  if(AL.okT>3){AL.okT=0;if(AL.trim>0)AL.trim--;AL.pCap=Math.min(280,AL.pCap+60)}
+}
+function alSyncButtons(){const t='Anti-Lag / Smooth FPS: '+(opts.antiLag!==false?'ON':'OFF');for(const id of ['btnAntiLag','btnAntiLagP']){const b=$(id);if(b&&b.textContent!==t)b.textContent=t}}
+function alSet(on,say){opts.antiLag=!!on;if(!on){AL.trim=0;AL.pCap=280}saveOpts();alSyncButtons();if(say)say('Anti-Lag / Smooth FPS: '+(on?'ON':'OFF'))}
+function alCmd(args,say){const a=(args[0]||'').toLowerCase();if(a==='on')alSet(true,say);else if(a==='off')alSet(false,say);else alSet(opts.antiLag===false,say)}
+function alFpsCmd(args,say){const a=(args[0]||'').toLowerCase();opts.showFps=a==='on'?true:a==='off'?false:!opts.showFps;saveOpts();alFpsHud();say('FPS counter: '+(opts.showFps?'ON':'OFF'))}
+function alFpsHud(){
+  if(!opts.showFps){if(AL.fpsEl&&AL.fpsEl.style.display!=='none')AL.fpsEl.style.display='none';return}
+  if(!AL.fpsEl){const el=document.createElement('div');el.id='fpsHud';el.style.cssText='position:fixed;right:6px;top:6px;z-index:40;padding:2px 6px;background:rgba(0,0,0,.45);color:#9dff9d;font:bold 13px monospace;pointer-events:none';document.body.appendChild(el);AL.fpsEl=el}
+  if(AL.fpsEl.style.display!=='block')AL.fpsEl.style.display='block';
+  const txt=Math.round(AL.fps)+' FPS'+(AL.trim?' · trim '+AL.trim:'');if(txt!==AL.lastFpsTxt){AL.lastFpsTxt=txt;AL.fpsEl.textContent=txt}
+}
+function alBindButtons(){for(const id of ['btnAntiLag','btnAntiLagP']){const b=$(id);if(b)b.onclick=()=>{alSet(opts.antiLag===false)}}alSyncButtons()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',alBindButtons);else alBindButtons();
+/* dirty-checked DOM writes: skip identical text/style writes so the browser does not restyle every frame */ // antiLagPerfV1
+(function(){
+  try{
+    const patch=(proto,prop)=>{const d=Object.getOwnPropertyDescriptor(proto,prop);if(!d||!d.set)return;Object.defineProperty(proto,prop,{configurable:true,enumerable:d.enumerable,get:d.get,set(v){if(d.get.call(this)===String(v))return;d.set.call(this,v)}})};
+    patch(Node.prototype,'textContent');
+    const ih=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+    if(ih&&ih.set)Object.defineProperty(Element.prototype,'innerHTML',{configurable:true,enumerable:ih.enumerable,get:ih.get,set(v){if(this.childNodes.length&&ih.get.call(this)===String(v))return;ih.set.call(this,v)}});
+    for(const prop of ['display','width','opacity','animation','transform']){const d=Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype,prop);if(!d||!d.set)continue;Object.defineProperty(CSSStyleDeclaration.prototype,prop,{configurable:true,enumerable:d.enumerable,get:d.get,set(v){if(d.get.call(this)===String(v))return;d.set.call(this,v)}})}
+  }catch(e){}
+})();
+
 /* ---- boot ---- */
 function showGraphicsHelp(detail){
   const esc=s=>String(s||'').replace(/[&<>]/g,c=>c==='&'?'&amp;':c==='<'?'&lt;':'&gt;');
