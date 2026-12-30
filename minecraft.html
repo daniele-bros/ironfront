@@ -2574,6 +2574,7 @@ class World{
     hzDecorate(this,c,infos);if(this._wt)wtApplyChunk(this,c);
     // pending writes from neighbours' trees etc.
     const pk=chunkKey(cx,cz);const pend=this.pending.get(pk);if(pend){for(const [lx,ly,lz,id,meta,onlyAir] of pend){const i=cidx(lx,ly,lz);if(onlyAir&&bl[i]!==0&&!BLOCKS[bl[i]].leaves)continue;bl[i]=id;mt[i]=meta}}
+    this.clearBigAlaskaYard(c); // alaskaCabinBigV1
     this.applyPendingLoot(c);
     if(this.killExpand&&typeof this.keMaskChunk==='function')this.keMaskChunk(c,_keEntN); /* killExpandRealWorldV1 */
     // saved modifications
@@ -7439,7 +7440,462 @@ Object.assign(World.prototype,{
     this.setGen(x-2,y+1,z-1,62,0,false);this.setGen(x-2,y+1,z,62,4,false);this.setGen(x+2,y+1,z-1,37,0,false);this.setGen(x+2,y+1,z+1,34,0,false);this.setGen(x,y+2,z-3,32,1,false);this.setChest(x-2,y+1,z+2,0,'igloo',rng,2+floor(rng()*3));
   },
   /* ---- abandoned spruce cabin: log posts, cobble foundation, pitched roof, a wide porch ---- */
+  // alaskaCabinBigV1: three-times-wide and three-times-long Alaskan cabin, same height as the original
+  // alaskaCabinBigV1: clear the yard even when neighboring chunks generate before or after the cabin
+  clearBigAlaskaYard(c){
+    if(this.war2||typeof lifePlace!=='function'||lifePlace()!=='alaska')return;
+    const wx=c.cx*16,wz=c.cz*16;
+    const cs=this.cabinSpot();if(!cs)return;
+    if(wx>cs.x+20||wx+15<cs.x-19||wz>cs.z+26||wz+15<cs.z-14)return;
+    for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){
+      const dx=wx+lx-cs.x,dz=wz+lz-cs.z;
+      if(dx< -19||dx>20||dz< -14||dz>26)continue;
+      if(dx>=-15&&dx<=17&&dz>=-11&&dz<=16)continue; // cabin, porch and woodpile
+      const th=c.heights[lx*16+lz];
+      for(let yy=Math.max(1,th-12);yy<=Math.min(CH-1,th+20);yy++){
+        const i=cidx(lx,yy,lz),id=c.blocks[i],d=BLOCKS[id];
+        if(d&&(d.log||d.leaves)){c.blocks[i]=0;c.meta[i]=0}
+      }
+    }
+  },
+
+  placeBigAlaskaCabin(x,z,rng){
+    const SL=46,SP=51,ST=181,SS=182,SF=183,COB=4,CS=59,SB=52,MS=30,GL=17,BARS=170;
+    const DOOR=54,BED=62,CRAFT=34,FURN=37,CHEST=39,BOOK=29,LAN=158,TORCH=32,CAMP=156,POT=179;
+    const POPPY=22,DANDE=21,VINE=148,SNOW=40,WOOL=77,DIRT=3,GRAV=11,WEB=87;
+    const W=this;
+    const AK_CABIN_SCALE=3; // alaskaCabinBigV1: change width and length together; never the height
+    const HW=(9*AK_CABIN_SCALE-1)/2,HL=(7*AK_CABIN_SCALE-1)/2;
+    const E=HW+1,N=-HL,S=HL,PZ=S+4;
+    const set=(dx,yy,dz,id,m=0)=>W.setGen(x+dx,yy,z+dz,id,m,false);
+    const get=(dx,yy,dz)=>W.getBlock(x+dx,yy,z+dz);
+    const loaded=(dx,dz)=>W.hasChunk(x+dx,z+dz);
+    const box=(x0,y0,z0,x1,y1,z1,id,m=0)=>{for(let a=x0;a<=x1;a++)for(let b=y0;b<=y1;b++)for(let c=z0;c<=z1;c++)set(a,b,c,id,m)};
+    const official=W._cabinSpot&&W._cabinSpot.x===x&&W._cabinSpot.z===z;
+    const hs=[];let minH=1e9,maxH=-1e9;
+    for(let dx=-E;dx<=E;dx+=2)for(let dz=N-1;dz<=PZ+2;dz+=2){
+      const h=W.columnInfo(x+dx,z+dz).height;hs.push(h);minH=Math.min(minH,h);maxH=Math.max(maxH,h);
+    }
+    hs.sort((a,b)=>a-b);
+    const med=hs[hs.length>>1];
+    if(!W.anywhere&&W.flatY===undefined){
+      if(med<=SEA+2||med>105)return;
+      if(maxH-minH>12&&!official)return;
+    }
+    const y=(W.flatY!==undefined?W.flatY:med)+1;
+    const snowy=(W.columnInfo(x,z).biome===BI.snowy_taiga)||(W.columnInfo(x,z).temp!==undefined&&W.columnInfo(x,z).temp<0);
+    const FX0=-E-1,FX1=E+3,FZ0=N-1,FZ1=PZ+2;
+    const topOf=(dx,dz,th)=>{
+      let top=Math.max(th,y)+12;
+      if(loaded(dx,dz)){
+        for(let yy=Math.min(CH-1,Math.max(th,y)+40);yy>top;yy--){const id=get(dx,yy,dz);if(id){top=yy;break}}
+      }
+      return Math.min(CH-1,top);
+    };
+    const veg=id=>{const d=BLOCKS[id];return !!(d&&(d.leaves||d.log||d.plant||id===40||id===148))};
+
+    // Keep neighboring trees out. The cabin's own logs must still be allowed while it is built.
+    const savedClear=W.keepClear;
+    if(official&&!W.liveBuild){
+      const inZone=(X,Z)=>X>=x+FX0&&X<=x+FX1&&Z>=z+FZ0&&Z<=z+FZ1;
+      // Remove queued vegetation from neighbors that generated before this cabin.
+      for(let cx=((x+FX0)>>4);cx<=((x+FX1)>>4);cx++)for(let cz=((z+FZ0)>>4);cz<=((z+FZ1)>>4);cz++){
+        const k=chunkKey(cx,cz),p=W.pending.get(k),c=W.getChunk(cx,cz);
+        if(p&&c&&c.generated){
+          // Only the currently generating origin chunk still has unapplied pending writes.
+          if(cx===(x>>4)&&cz===(z>>4)){
+            W.pending.set(k,p.filter(([lx,ly,lz,id])=>{const X=cx*16+lx,Z=cz*16+lz;return !(inZone(X,Z)&&ly>=y&&veg(id))}));
+          }
+        }
+      }
+    }
+
+    try{
+      W.keepClear=null;
+      // clear the yard
+      for(let dx=-19;dx<=20;dx++)for(let dz=-14;dz<=26;dz++){
+        if(dx>=FX0&&dx<=FX1&&dz>=FZ0&&dz<=FZ1)continue;
+        if(!loaded(dx,dz))continue;
+        const th=W.columnInfo(x+dx,z+dz).height;
+        for(let yy=y-1;yy<=Math.min(CH-1,Math.max(th,y)+16);yy++){
+          if(veg(get(dx,yy,dz)))set(dx,yy,dz,0);
+        }
+      }
+
+      // unconditional clearing and a solid foundation, safe across unloaded chunks
+      for(let dx=FX0;dx<=FX1;dx++)for(let dz=FZ0;dz<=FZ1;dz++){
+        const th=W.flatY!==undefined?Math.min(W.flatY,W.columnInfo(x+dx,z+dz).height):W.columnInfo(x+dx,z+dz).height;
+        const top=topOf(dx,dz,W.columnInfo(x+dx,z+dz).height);
+        const isLoaded=loaded(dx,dz);
+        for(let yy=y;yy<=top;yy++){if(!isLoaded||get(dx,yy,dz)!==0)set(dx,yy,dz,0)}
+        const found=y-1;
+        let down=Math.max(1,Math.min(th-1,found-2));
+        // follow any actual cave or water directly below the foundation
+        if(isLoaded){
+          while(down>1&&down>found-40){const id=get(dx,down-1,dz),d=BLOCKS[id];if(id&&d&&d.solid&&!d.liquid&&!d.leaves&&!d.plant)break;down--}
+        }
+        for(let yy=found;yy>=down;yy--){
+          if(yy===found){set(dx,yy,dz,COB);continue}
+          if(isLoaded){
+            const id=get(dx,yy,dz),d=BLOCKS[id];
+            if(!id||!d||!d.solid||d.liquid||d.leaves||d.log||d.plant||yy>=th)set(dx,yy,dz,yy===found-1?DIRT:1);
+          }else if(yy>=th||yy>=found-2)set(dx,yy,dz,yy===found-1?DIRT:1);
+        }
+      }
+
+      // ---- outer shell ----
+      box(-HW,y,N,HW,y,S,SP);
+      for(let dx=-HW;dx<=HW;dx++)for(let dz=N;dz<=S;dz++){
+        const side=dx===-HW||dx===HW,end=dz===N||dz===S;
+        if(!side&&!end)continue;
+        const axis=side?2:1;
+        const corner=side&&end;
+        const stud=corner||(end?[-4,3,4,-9,9].includes(dx):[0,-5,5].includes(dz));
+        for(let yy=y;yy<=y+4;yy++){
+          if(stud)set(dx,yy,dz,SL,0);
+          else if(yy===y||yy===y+4)set(dx,yy,dz,SL,axis);
+          else set(dx,yy,dz,SP);
+        }
+      }
+
+      // ---- five rooms ----
+      const rooms=[
+        {name:'Living room',x0:-12,x1:2,z0:1,z1:9,st:[[-3,9],[-2,9]],face:2},
+        {name:'Kitchen',x0:4,x1:12,z0:1,z1:9,st:[[6,9],[7,9]],face:2},
+        {name:'West bedroom',x0:-12,x1:-5,z0:-9,z1:-1,st:[[-5,-3],[-5,-2]],face:1},
+        {name:'Storage and gear room',x0:-3,x1:3,z0:-9,z1:-1,st:[[3,-7],[3,-6]],face:1},
+        {name:'East bedroom',x0:5,x1:12,z0:-9,z1:-1,st:[[5,-3],[5,-2]],face:3}
+      ];
+
+      // low-pitched spruce gable roof: same eaves (y+5) and same ridge (y+9) as the small cabin
+      const lift=ad=>ad>=HW?0:Math.round((HW-ad)*4/HW);
+      const roofY=ad=>y+5+lift(abs(ad));
+      const roofZ0=N-1,roofZ1=PZ+1;
+
+      const partition=(dx,dz,axis)=>{
+        const top=roofY(dx)-1;
+        for(let yy=y+1;yy<=top;yy++){
+          if(yy===y+4)set(dx,yy,dz,SL,axis);
+          else set(dx,yy,dz,SP);
+        }
+      };
+      for(let dx=-HW+1;dx<HW;dx++)partition(dx,0,1);
+      for(const px of [-4,4])for(let dz=N+1;dz<0;dz++)partition(px,dz,2);
+      for(let dz=1;dz<S;dz++)partition(3,dz,2);
+      // log posts where interior walls meet
+      for(const [px,pz] of [[-4,N+1],[4,N+1],[-4,0],[4,0],[3,0],[3,S-1]]){
+        for(let yy=y+1;yy<roofY(px);yy++)set(px,yy,pz,SL,0);
+      }
+      // log-framed open doorways, two wide and three high
+      const doorwayZ=(cx,cz)=>{ // opening in a wall running along X
+        for(const dx of [cx,cx+1]){for(let yy=y+1;yy<=y+3;yy++)set(dx,yy,cz,0);set(dx,y+4,cz,SL,1)}
+        for(const dx of [cx-1,cx+2])for(let yy=y+1;yy<=y+3;yy++)set(dx,yy,cz,SL,0);
+      };
+      const doorwayX=(cx,cz)=>{ // opening in a wall running along Z
+        for(const dz of [cz,cz+1]){for(let yy=y+1;yy<=y+3;yy++)set(cx,yy,dz,0);set(cx,y+4,dz,SL,2)}
+        for(const dz of [cz-1,cz+2])for(let yy=y+1;yy<=y+3;yy++)set(cx,yy,dz,SL,0);
+      };
+      doorwayZ(-9,0);  // west bedroom <-> living room
+      doorwayZ(0,0);   // storage <-> living room
+      doorwayZ(8,0);   // east bedroom <-> kitchen
+      doorwayX(3,5);   // living room <-> kitchen
+
+      // front door, same working oak door as before
+      set(0,y+1,S,DOOR,2);set(0,y+2,S,DOOR,2|8);
+      set(0,y,S,SP);
+
+      const window=(dx,dz,axis,broken=0)=>{
+        set(dx,y+1,dz,SL,0);
+        const ox=axis==='x'?1:0,oz=axis==='z'?1:0;
+        for(const s of [-1,1])for(const yy of [y+2,y+3])set(dx+s*ox,yy,dz+s*oz,SL,0);
+        if(broken===1){set(dx,y+2,dz,0);set(dx,y+3,dz,GL)}
+        else if(broken===2){set(dx,y+2,dz,BARS);set(dx,y+3,dz,BARS)}
+        else{set(dx,y+2,dz,GL);set(dx,y+3,dz,GL)}
+      };
+      for(const dx of [-10,-6,-3,6,10]){
+        window(dx,S,'x',0);set(dx,y+4,S+1,ST,2|4);
+      }
+      for(const dx of [-10,-7,-2,2,7,10]){
+        window(dx,N,'x',dx===10?1:0);set(dx,y+4,N-1,ST,0|4);
+        set(dx,y,N-1,SP);set(dx,y+1,N-1,(dx&1)?POPPY:DANDE);
+      }
+      for(const dz of [-8,-4,8]){
+        window(-HW,dz,'z',0);set(-E,y+4,dz,ST,1|4);
+        set(-E,y,dz,SP);set(-E,y+1,dz,POPPY);
+      }
+      for(const dz of [-7,-3,3,7]){
+        window(HW,dz,'z',dz===7?2:0);set(E,y+4,dz,ST,3|4);
+        set(E,y,dz,SP);set(E,y+1,dz,DANDE);
+      }
+
+      // ---- roof ----
+      for(let dz=roofZ0;dz<=roofZ1;dz++){
+        for(let ad=E;ad>=0;ad--){
+          const ry=roofY(ad);
+          if(ad===0){
+            set(0,ry,dz,SS,0);
+            if(dz>=N&&dz<=S)set(0,ry-1,dz,SL,2);
+          }else{
+            // the high side of each stair faces the ridge; flat runs use spruce planks
+            const rises=lift(ad)>lift(ad+1);
+            if(rises||ad===E){
+              set(-ad,ry,dz,ST,3);set(ad,ry,dz,ST,1);
+            }else{
+              set(-ad,ry,dz,SP);set(ad,ry,dz,SP);
+            }
+            if(ad!==HW){set(-ad,ry-1,dz,ST,3|4);set(ad,ry-1,dz,ST,1|4)} // keep the log tops of the side walls
+            // alaskaCabinBigV1: the side walls retain their original log plate
+          }
+        }
+      }
+      for(let dx=-E;dx<=E;dx++){set(dx,y+4,roofZ0,SL,1);set(dx,y+4,roofZ1,SL,1)}
+      const gable=zz=>{
+        for(let dx=-E;dx<=E;dx++){
+          if(zz!==roofZ1&&abs(dx)>HW)continue;
+          for(let yy=y+5;yy<roofY(dx);yy++)set(dx,yy,zz,SP);
+        }
+      };
+      gable(N);gable(S);gable(roofZ1);
+      box(-E,y+4,S+1,E,y+4,PZ-1,SP);
+      if(snowy){
+        for(let dz=roofZ0;dz<=roofZ1;dz++)for(let dx=-E;dx<=E;dx++){
+          if(rng()<0.16){
+            // only put snow where the roof is exposed
+            set(dx,roofY(dx)+1,dz,SNOW,0);
+          }
+        }
+      }
+
+      // ---- west chimney and living-room fireplace ----
+      const FZ=4;
+      for(let dz=FZ-1;dz<=FZ;dz++){
+        for(let yy=y-1;yy<=y+9;yy++){
+          const id=yy>y+6?(rng()<0.35?MS:(rng()<0.5?SB:COB)):((yy+dz)&1?COB:SB);
+          set(-E,yy,dz,id);
+        }
+        set(-E,y+10,dz,56);
+      }
+      set(-HW,y,FZ,COB);
+      set(-HW,y+1,FZ,CAMP,0);set(-HW,y+2,FZ,0);
+      for(const dz of [FZ-1,FZ+1])for(let yy=y+1;yy<=y+3;yy++)set(-HW,yy,dz,COB);
+      set(-HW,y+3,FZ,COB);
+      for(let dz=FZ-1;dz<=FZ+1;dz++){set(-HW+1,y,dz,COB);set(-HW+1,y+3,dz,SS,1)}
+      set(-HW,y+4,FZ,SB);
+
+      // ---- living room ----
+      box(-10,y,2,-5,y,6,WOOL);
+      set(-9,y+1,2,ST,1);set(-9,y+1,6,ST,1);
+      set(-7,y+1,3,ST,1);set(-7,y+1,5,ST,1);
+      set(-8,y+1,4,SS,1);
+      for(const dz of [7,8,9]){set(-12,y+1,dz,BOOK);set(-12,y+2,dz,BOOK)}
+      set(2,y+1,8,POT);set(2,y+2,8,POPPY);
+      set(-11,y+3,1,LAN,1);
+
+      // ---- kitchen and dining ----
+      box(9,y,4,12,y,7,COB);
+      for(let dz=3;dz<=7;dz++){set(12,y+1,dz,SS,1)}
+      set(12,y+2,3,POT);set(12,y+2,7,POT);
+      W.setChest(x+12,y+1,z+8,1,'cabin',rng,3);
+      box(7,y+1,4,8,y+1,5,SS,1);
+      set(6,y+1,4,ST,3);set(6,y+1,5,ST,3);
+      set(9,y+1,4,ST,1);set(9,y+1,5,ST,1);
+      set(5,y+1,9,POT);set(5,y+2,9,DANDE);
+
+      // ---- two bedrooms ----
+      const bedroom=(side)=>{
+        const outer=side<0?-12:12,second=side<0?-9:9;
+        for(const bx of [outer,second]){set(bx,y+1,-9,BED,0);set(bx,y+1,-8,BED,4)}
+        const mid=side<0?-11:11;
+        set(mid+(side<0?0:0),y+1,-9,BOOK);
+        // nightstand between the beds
+        const night=side<0?-11:11;
+        set(night,y+1,-9,SS,1);set(night,y+2,-9,LAN,0);
+        const chestX=side<0?-7:7;
+        W.setChest(x+chestX,y+1,z-9,0,'cabin',rng,2+floor(rng()*2));
+        const rx0=side<0?-10:7;
+        box(rx0,y,-7,rx0+2,y,-4,WOOL);
+        const bookX=side<0?-12:12;
+        set(bookX,y+1,-3,BOOK);set(bookX,y+2,-3,BOOK);set(bookX,y+1,-2,BOOK);
+        set(side<0?-12:12,y+1,-1,POT);set(side<0?-12:12,y+2,-1,POPPY);
+      };
+      bedroom(-1);bedroom(1);
+
+      // ---- storage and gear room: preserve both original cabin loot chests ----
+      W.setChest(x,y+1,z-9,0,'cabin',rng,3+floor(rng()*3));
+      W.setChest(x+1,y+1,z-9,0,'cabin',rng,2+floor(rng()*3));
+      W.setChest(x+2,y+1,z-9,0,'cabin',rng,3);
+      set(3,y+1,-9,SL,0);set(3,y+2,-9,SL,0);
+      set(3,y+1,-2,BOOK);set(3,y+2,-2,BOOK);
+      set(3,y+1,-1,POT);
+      set(-3,y+1,-9,SL,1);
+
+      // alaskaCabinBigV1: every room gets a real furnace and a real crafting table
+      for(const r of rooms){
+        const [[fx,fz],[cx,cz]]=r.st;
+        set(fx,y+1,fz,FURN,r.face);set(fx,y+2,fz,0);
+        set(cx,y+1,cz,CRAFT,0);set(cx,y+2,cz,0);
+        const front=r.face===2?[0,-1]:r.face===1?[-1,0]:[1,0];
+        for(const [sx,sz] of r.st){set(sx+front[0],y+1,sz+front[1],0);set(sx+front[0],y+2,sz+front[1],0)}
+        // lantern hanging from a short log support beneath the roof
+        const lx=Math.floor((r.x0+r.x1)/2),lz=Math.floor((r.z0+r.z1)/2);
+        set(lx,y+3,lz,LAN,1);
+      }
+
+      // alaskaCabinBigV1: sealed, run-down basement underneath the back of the cabin
+      if(y>=8){
+        const BX0=-9,BX1=7,BZ0=-9,BZ1=1;
+        const BF=y-4;
+        const rough=[DIRT,COB,MS,DIRT,COB,MS,GRAV,1];
+        const pick=()=>rough[floor(rng()*rough.length)];
+        for(let dx=BX0-1;dx<=BX1+1;dx++)for(let dz=BZ0-1;dz<=BZ1+1;dz++){
+          const edge=dx===BX0-1||dx===BX1+1||dz===BZ0-1||dz===BZ1+1;
+          for(let yy=BF-1;yy<y;yy++){
+            if(yy===BF-1)set(dx,yy,dz,COB);
+            else if(yy===BF){const r=rng();set(dx,yy,dz,edge?COB:r<0.4?DIRT:r<0.7?GRAV:r<0.85?COB:MS)}
+            else if(edge){let id=pick();if(id===GRAV)id=DIRT;set(dx,yy,dz,id)}
+            else set(dx,yy,dz,0);
+          }
+        }
+        // two-wide staircase down from the storage room, heading north through an opening in the floor
+        for(const dx of [-3,-2]){
+          for(let i=1;i<=3;i++){
+            const dz=-2-i,sy=y-i;
+            for(let yy=BF+1;yy<sy;yy++)set(dx,yy,dz,COB);
+            set(dx,sy,dz,CS,0); // high side faces south, toward the top of the stairs
+            for(let yy=sy+1;yy<=y;yy++)set(dx,yy,dz,0);
+          }
+          set(dx,y,-6,0); // extra headroom at the bottom
+          set(dx,y,-2,CS,0); // alaskaCabinBigV1: top stair makes the last half-step back onto the cabin floor walkable
+        }
+        // broken-looking railing beside the opening; the south end stays open
+        for(const dz of [-3,-4,-6])set(-1,y+1,dz,SF);
+        for(const dx of [-3,-2])set(dx,y+1,-7,0);
+
+        // contained puddle sunk into the basement floor
+        for(let dx=3;dx<=7;dx++)for(let dz=-3;dz<=1;dz++){
+          set(dx,BF-1,dz,COB);
+          if(dx>=4&&dx<=6&&dz>=-2&&dz<=0&&!(dx===4&&dz===-2))set(dx,BF,dz,8,0);
+          else set(dx,BF,dz,MS);
+        }
+        // cobwebs in corners and along the ceiling
+        for(const [dx,dy,dz] of [[BX0,-1,BZ0],[BX0+1,-1,BZ0],[BX0,-2,BZ0],[BX1,-1,BZ0],[BX1,-2,BZ0],[BX1-1,-1,BZ0],[BX0,-1,BZ1],[BX1,-1,BZ1],[BX1,-1,0],[2,-1,BZ0]])set(dx,y+dy,dz,WEB);
+        // old support posts and a broken barrel-like pile
+        for(const [dx,dz] of [[-6,-3],[5,-5]])for(let yy=BF+1;yy<y;yy++)set(dx,yy,dz,SL,0);
+        set(-8,BF+1,-1,COB);set(-8,BF+1,0,MS);set(-7,BF+1,0,56);
+        set(1,BF+1,-9,POT);set(-1,BF+1,-9,56);
+        // only two torches
+        set(-8,BF+1,-5,TORCH,0);set(6,BF+1,-7,TORCH,0);
+
+        const jx=x+5,jy=BF+1,jz=z-9;
+        const junk=[{id:282,count:3},{id:256,count:4},{id:283,count:2},{id:286,count:2}];
+        W.setGen(jx,jy,jz,CHEST,0,false);
+        const jc=W.getChunk(jx>>4,jz>>4),ji=cidx(jx&15,jy,jz&15);
+        if(jc&&jc.generated){
+          if(W.killExpand&&jc._keReal&&!W.liveBuild)jc._keReal.bents.set(ji,{items:junk});
+          jc.bents.set(ji,{items:junk});
+        }else if(W.liveBatch){
+          W.savedBents=W.savedBents||{};
+          const key=(jx>>4)+','+(jz>>4);
+          (W.savedBents[key]||(W.savedBents[key]=[])).push([ji,{items:junk}]);
+        }else{
+          const k=chunkKey(jx>>4,jz>>4);let l=W.pendingLoot.get(k);if(!l){l=[];W.pendingLoot.set(k,l)}
+          l.push([jx&15,jy,jz&15,junk]);
+        }
+      }
+
+      // a few vines on the outer walls
+      for(const [dx,dz,meta] of [[-E,-6,3],[-E,1,3],[E,-5,1],[E,0,1],[E,5,1]]){
+        for(let yy=y+2;yy<=y+3;yy++)if(rng()<0.7){
+          if(!loaded(dx,dz)||get(dx,yy,dz)===0)set(dx,yy,dz,VINE,meta);
+        }
+      }
+
+      // ---- wide front porch ----
+      box(-E,y,S+1,E,y,PZ,SP);
+      const posts=[-E,-9,-3,3,9,E];
+      for(const px of posts){
+        for(const pz of [S+1,PZ]){
+          if(pz===S+1&&abs(px)!==E)continue;
+          for(let yy=y-1;yy<=y+3;yy++)set(px,yy,pz,SL,0);
+        }
+      }
+      for(let dx=-E;dx<=E;dx++){
+        if(abs(dx)<=1||posts.includes(dx))continue;
+        set(dx,y+1,PZ,SF);
+      }
+      for(let dz=S+2;dz<PZ;dz++){set(-E,y+1,dz,SF);set(E,y+1,dz,SF)}
+      for(let dx=-1;dx<=1;dx++){
+        set(dx,y,PZ+1,ST,2);set(dx,y-1,PZ+1,COB);
+        set(dx,y-1,PZ+2,ST,2);set(dx,y-2,PZ+2,COB);
+      }
+      for(const side of [-1,1]){
+        for(const ad of [6,7,11,12])set(side*ad,y+1,S+2,ST,0);
+        for(const ad of [3,9]){
+          set(side*ad,y+1,S+1,POT);
+          set(side*ad,y+2,S+1,side<0?POPPY:DANDE);
+        }
+        set(side*5,y+3,PZ-1,LAN,1);
+        set(side*11,y+3,PZ-1,LAN,1);
+      }
+      set(-3,y+2,PZ+1,SS,1);
+      for(let dx=-E;dx<=E;dx++)if(!loaded(dx,PZ)||get(dx,y+4,PZ)!==SL)set(dx,y+4,PZ,SL,1);
+
+      // ---- gravel path ----
+      for(let i=0;i<=8;i++){
+        const dz=PZ+3+i;
+        const bend=(i>=4&&i<=6)?1:0;
+        for(let k=-1;k<=1;k++){
+          const dx=bend+k,th=W.columnInfo(x+dx,z+dz).height;
+          const top=Math.min(CH-1,Math.max(th,y-1)+3);
+          for(let yy=y;yy<=top;yy++){if(!loaded(dx,dz)||get(dx,yy,dz)!==0)set(dx,yy,dz,0)}
+          for(let yy=y-2;yy>=Math.max(1,Math.min(th,y-2));yy--){
+            if(yy===th&&loaded(dx,dz)){const id=get(dx,yy,dz);if(id&&BLOCKS[id]&&BLOCKS[id].solid&&!BLOCKS[id].liquid)continue}
+            set(dx,yy,dz,1);
+          }
+          set(dx,y-1,dz,rng()<0.15?COB:GRAV);
+        }
+      }
+      for(const [dx,dz,fl] of [[-4,PZ+4,POPPY],[4,PZ+4,DANDE],[-4,PZ+8,DANDE],[5,PZ+8,POPPY]]){
+        const th=W.columnInfo(x+dx,z+dz).height;
+        if(loaded(dx,dz)&&th===y-1&&get(dx,y,dz)===0)set(dx,y,dz,fl);
+      }
+
+      // firewood pile east of the cabin
+      for(let dz=5;dz<=7;dz++){
+        set(E+1,y,dz,SL,2);set(E+2,y,dz,SL,2);
+        set(E+1,y+1,dz,SL,2);
+      }
+      set(E+2,y+1,6,SS,0);
+
+      // a few spruce trees outside the clearing
+      let planted=0;
+      for(const [dx,dz] of [[-22,-15],[23,-15],[-22,8],[23,10]]){
+        if(planted>=3)break;
+        if(!loaded(dx,dz))continue;
+        const info=W.columnInfo(x+dx,z+dz);
+        if(info.height<=SEA+1||info.height>110)continue;
+        const gy=info.height+1,id=get(dx,gy,dz);
+        if(id!==0&&!(BLOCKS[id]&&BLOCKS[id].plant))continue;
+        W.placeTree(x+dx,gy,z+dz,2,rng);planted++;
+      }
+    }finally{
+      W.keepClear=savedClear;
+    }
+
+    if(official&&!W.liveBuild){
+      const zones=W.keepClear||(W.keepClear=[]);
+      const add=b=>{if(!zones.some(o=>o.every((v,i)=>v===b[i])))zones.push(b)};
+      add([x+FX0,z+FZ0,x+FX1,z+FZ1,y-6]);
+      add([x-1,z+FZ1+1,x+2,z+PZ+11,y-1]);
+    }
+    for(let cx=((x+FX0-4)>>4);cx<=((x+FX1+3)>>4);cx++)for(let cz=((z+FZ0-3)>>4);cz<=((z+FZ1+10)>>4);cz++){
+      const c=W.getChunk(cx,cz);if(c&&c.generated){c.dirty=true;if(c.lit)c.relight=true}
+    }
+  },
+
   placeCabin(x,z,rng){
+    // alaskaCabinBigV1: enlarge the cabin only in Alaskan Wilderness worlds
+    if(typeof lifePlace==='function'&&lifePlace()==='alaska'&&!this.nether&&!this.end&&!this.lava)return this.placeBigAlaskaCabin(x,z,rng);
     const SL=46,SP=51,ST=181,SS=182,SF=183,COB=4,CS=59,SB=52,MS=30,GL=17,BARS=170;
     const DOOR=54,BED=62,CRAFT=34,FURN=37,CHEST=39,BOOK=29,LAN=158,TORCH=32,CAMP=156,POT=179;
     const POPPY=22,DANDE=21,VINE=148,SNOW=40,WOOL=77,DIRT=3,GRAV=11;
@@ -11505,7 +11961,7 @@ function wtScore(W,place,x,z,sx,sz,wet,cab){
   if(place==='war'){ // Jungle War: a finite map, so stay on the blue half and out of the two bases
     if(abs(x)>205||z<110||z>470)return null;
     for(const b of [[-24,416,24,464],[110,360,190,440]])if(x>b[0]-22&&x<b[2]+22&&z>b[1]-22&&z<b[3]+22)return null}
-  if(cab&&Math.hypot(x-cab.x,z-cab.z)<34)return null; // keep clear of the Alaskan cabin
+  if(cab&&Math.hypot(x-cab.x,z-cab.z)<52)return null; // alaskaCabinBigV1: keep clear of the larger Alaskan cabin
   let hmin=1e9,hmax=-1e9,wetN=0;
   for(let dx=-6;dx<=6;dx+=2)for(let dz=-6;dz<=6;dz+=2){const i=W.columnInfo(x+dx,z+dz);if(i.wvoid)return null;const h=i.height;if(h<hmin)hmin=h;if(h>hmax)hmax=h;if(h<=SEA+1)wetN++}
   const spread=hmax-hmin;
@@ -14444,6 +14900,19 @@ function tpNamed(name,say){const p=player;const n=name.toLowerCase().replace(/[\
     if(def.mega){const ms=megaTpSpot(def.mega,hit);if(ms){p.x=ms[0];p.y=ms[1];p.z=ms[2];p.vx=p.vy=p.vz=0;p.fallDist=0;finishTp(say,'Teleported to the nearest '+n.replace(/_/g,' ')+(def.note?'. '+def.note:''));return true}} /* megaStructuresV1 */
     if(def.inside){const at=def.inside(hit.r);const x=hit.x+at.dx,z=hit.z+(at.dz||0);for(const yy of [at.y,at.y+1]){const b=world.getBlock(x,yy,z);if(b!==0&&b!==86&&BLOCKS[b].solid)world.setBlock(x,yy,z,0,0,{silent:true})}p.x=x+0.5;p.y=at.y+0.1;p.z=z+0.5;if(at.yaw!==undefined){p.yaw=at.yaw;p.pitch=0}}
     else{const spot=safeSpotNear(hit.x,hit.z);p.x=spot[0];p.y=spot[1];p.z=spot[2]}
+    // alaskaCabinBigV1: land on the front porch instead of on the larger cabin's roof
+    if(!def.inside&&def===TP_STRUCT.cabin&&typeof lifePlace==='function'&&lifePlace()==='alaska'){
+      const dx=hit.x,dz=hit.z+10;
+      for(let yy=Math.min(CH-3,Math.max(1,world.columnInfo(hit.x,hit.z).height+40));yy>=1;yy--){
+        if(world.getBlock(dx,yy,dz)===54&&world.getBlock(dx,yy+1,dz)===54){
+          const fy=yy,px=hit.x,pz=hit.z+12,fl=world.getBlock(px,fy-1,pz);
+          if(fl===51&&world.getBlock(px,fy,pz)===0&&world.getBlock(px,fy+1,pz)===0){
+            p.x=px+0.5;p.y=fy+0.05;p.z=pz+0.5;p.yaw=0;p.pitch=0;
+          }
+          break;
+        }
+      }
+    }
     finishTp(say,'Teleported to the nearest '+n.replace(/_/g,' ')+(def.note?'. '+def.note:''));return true}
   // mobs and bosses
   const mob=tpMobType(n);if(mob){tpToMob(mob,say);return true}
