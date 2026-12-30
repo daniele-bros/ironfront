@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="ironcraft-build" content="20261230-dark-caves">
+<meta name="ironcraft-build" content="20261230-ore-specks">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title>Ironcraft – Free Voxel Survival Sandbox in Your Browser | Iron Games</title>
 <meta name="description" content="Ironcraft is a free browser-based voxel survival sandbox with building, exploration, private or safety-limited public multiplayer, and optional weather, horror and survival challenges. By Daniele Bros.">
@@ -1552,6 +1552,24 @@ function buildAtlas(){
 }
 function tileUV(i){return [(i%ATLAS_W)*16/(ATLAS_W*16),floor(i/ATLAS_W)*16/atlasCanvas.height]}
 function tileCanvas(i){const c=document.createElement('canvas');c.width=16;c.height=16;c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(TEXDATA[i]),16,16),0,0);return c}
+function oreSpeck(name,r,g,b){ // colored ore pixels glow; the stone, basalt, netherrack or dark host stays unlit. Coal never glows.
+  if(name==='coal_ore'||!name.endsWith('_ore'))return false;
+  if(name==='nether_quartz_ore')return Math.min(r,g,b)>120;
+  if(name==='scorch_ore')return r>140&&r>b+40;
+  if(name==='obsidian_gem_ore')return b>90&&b>g+30;
+  if(name==='crystal_ore')return (Math.max(r,g,b)-Math.min(r,g,b)>30)||(r>200&&g>200&&b>200);
+  return Math.max(r,g,b)-Math.min(r,g,b)>28}
+let oreGlowCanvas=null;
+function buildOreGlowAtlas(){
+  if(!atlasCanvas)return null;
+  const c=document.createElement('canvas');c.width=atlasCanvas.width;c.height=atlasCanvas.height;const ctx=c.getContext('2d');
+  const img=ctx.createImageData(c.width,c.height);
+  for(let i=0;i<TEXDEFS.length;i++){const name=TEXDEFS[i][0],src=TEXDATA[i];if(!src||!name.endsWith('_ore')||name==='coal_ore')continue;
+    const ox=(i%ATLAS_W)*16,oy=floor(i/ATLAS_W)*16;
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++){const s=(y*16+x)*4,r=src[s],g=src[s+1],b=src[s+2];if(!oreSpeck(name,r,g,b))continue;const d=((oy+y)*c.width+ox+x)*4;img.data[d]=r;img.data[d+1]=g;img.data[d+2]=b;img.data[d+3]=255}}
+  ctx.putImageData(img,0,0);oreGlowCanvas=c;return c}
+function oreGlowImage(){if(!oreGlowCanvas)buildOreGlowAtlas();return R.webgl2?oreGlowCanvas:padPot(oreGlowCanvas)}
+function uploadOreGlow(){if(!R.gl)return;const img=oreGlowImage();if(!img)return;const gl=R.gl;if(!R.oreGlowTex)R.oreGlowTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,R.oreGlowTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
 /* ===================== BLOCK & ITEM REGISTRY ===================== */
 const BLOCKS=[],B={},ITEMS=[],I={};
 // face order: 0:+x east,1:-x west,2:+y top,3:-y bottom,4:+z south,5:-z north
@@ -3040,7 +3058,7 @@ function buildChunkMesh(W,c,smooth){
           const t1s=cu?1:-1,t2s=cv?1:-1;vertLight(nx,ny,nz,U[0]*t1s,U[1]*t1s,U[2]*t1s,V[0]*t2s,V[1]*t2s,V[2]*t2s);
           let u,w;if(d<2){u=pz;w=1-py}else if(d>3){u=px;w=1-py}else{u=px;w=pz}if(logRot){const t=u;u=w;w=t}
           const ao=sh*AO_F[vA];if(k===0)a0=ao;else if(k===1)a1=ao;else if(k===2)a2=ao;else a3=ao;
-          v[o++]=x+px;v[o++]=y+py;v[o++]=z+pz;v[o++]=ox+u*SU;v[o++]=oy+w*SV;v[o++]=vS/15;v[o++]=Math.max(vB/15,(id!==14&&def.light&&def.name.endsWith('_ore'))?0.92:0)+(R.webgl2&&def.leaves?2:0);v[o++]=ao}
+          v[o++]=x+px;v[o++]=y+py;v[o++]=z+pz;v[o++]=ox+u*SU;v[o++]=oy+w*SV;v[o++]=vS/15;v[o++]=vB/15+(id!==14&&def.light&&def.name.endsWith('_ore')?8:0)+(R.webgl2&&def.leaves?2:0);v[o++]=ao}
         buf.vn=o;buf._tri((a0+a2)<(a1+a3));
       }
     } else if(model==='cross'||model==='crop'||model==='fire'||model==='portal'){
@@ -3089,41 +3107,41 @@ function buildChunkMesh(W,c,smooth){
 }
 
 /* ===================== RENDERER ===================== */
-const R={gl:null,canvas:null,progC:null,progE:null,atlasTex:null,itemTex:null,vp:null,proj:null,view:null,planes:null,eye:[0,0,0],aspect:1,fogColor:[0.6,0.7,1],day:1,gamma:0.5,stars:null,cloudNoise:new Simplex(4242)};
+const R={gl:null,canvas:null,progC:null,progE:null,atlasTex:null,oreGlowTex:null,itemTex:null,vp:null,proj:null,view:null,planes:null,eye:[0,0,0],aspect:1,fogColor:[0.6,0.7,1],day:1,gamma:0.5,stars:null,cloudNoise:new Simplex(4242)};
 const VS_C=`#version 300 es
 precision highp float;layout(location=0) in vec3 aPos;layout(location=1) in vec2 aUV;layout(location=2) in vec3 aLight;
-uniform mat4 uVP;uniform vec3 uOffset;uniform vec3 uCam;uniform float uTime;uniform float uFancy;out vec2 vUV;out vec3 vLight;out float vDist;out vec3 vPos;out float vWave;
-void main(){vec3 p=aPos+uOffset;float wave=0.0;float ly=aLight.y;if(ly>=3.5){wave=2.0;ly-=4.0;}else if(ly>=1.5){wave=1.0;ly-=2.0;}if(uFancy>0.5&&wave>0.5&&wave<1.5){float h=fract(aPos.y);p.x+=sin(uTime*1.4+p.x*0.45+p.z*0.37)*0.07*(0.25+h);p.z+=cos(uTime*1.1+p.z*0.4)*0.05*(0.25+h);}vLight=vec3(aLight.x,ly,aLight.z);vWave=wave;gl_Position=uVP*vec4(p,1.0);vUV=aUV;vDist=length(p-uCam);vPos=p;}`;
+uniform mat4 uVP;uniform vec3 uOffset;uniform vec3 uCam;uniform float uTime;uniform float uFancy;out vec2 vUV;out vec3 vLight;out float vDist;out vec3 vPos;out float vWave;out float vOre;
+void main(){vec3 p=aPos+uOffset;float wave=0.0;float ore=0.0;float ly=aLight.y;if(ly>=7.5){ore=1.0;ly-=8.0;}if(ly>=3.5){wave=2.0;ly-=4.0;}else if(ly>=1.5){wave=1.0;ly-=2.0;}if(uFancy>0.5&&wave>0.5&&wave<1.5){float h=fract(aPos.y);p.x+=sin(uTime*1.4+p.x*0.45+p.z*0.37)*0.07*(0.25+h);p.z+=cos(uTime*1.1+p.z*0.4)*0.05*(0.25+h);}vLight=vec3(aLight.x,ly,aLight.z);vWave=wave;vOre=ore;gl_Position=uVP*vec4(p,1.0);vUV=aUV;vDist=length(p-uCam);vPos=p;}`;
 const VS_E=`#version 300 es
 precision highp float;layout(location=0) in vec3 aPos;layout(location=1) in vec2 aUV;layout(location=2) in vec3 aLight;layout(location=3) in vec3 aColor;
-uniform mat4 uVP;uniform vec3 uOffset;uniform vec3 uCam;out vec2 vUV;out vec3 vLight;out float vDist;out vec3 vColor;out vec3 vPos;out float vWave;
-void main(){vec3 p=aPos+uOffset;gl_Position=uVP*vec4(p,1.0);vUV=aUV;vLight=aLight;vDist=length(p-uCam);vColor=aColor;vPos=p;vWave=0.0;}`;
+uniform mat4 uVP;uniform vec3 uOffset;uniform vec3 uCam;out vec2 vUV;out vec3 vLight;out float vDist;out vec3 vColor;out vec3 vPos;out float vWave;out float vOre;
+void main(){vec3 p=aPos+uOffset;float ly=aLight.y;float ore=0.0;if(ly>=7.5){ore=1.0;ly-=8.0;}gl_Position=uVP*vec4(p,1.0);vUV=aUV;vLight=vec3(aLight.x,ly,aLight.z);vDist=length(p-uCam);vColor=aColor;vPos=p;vWave=0.0;vOre=ore;}`;
 const FS=(entity)=>`#version 300 es
-precision highp float;uniform sampler2D uTex;uniform float uDay;uniform float uGamma;uniform vec3 uFog;uniform float uFogStart;uniform float uFogEnd;uniform vec4 uColor;uniform float uAlphaTest;uniform float uNoLight;uniform float uAmbient;uniform vec4 uHand;
+precision highp float;uniform sampler2D uTex;uniform sampler2D uGlow;uniform float uDay;uniform float uGamma;uniform vec3 uFog;uniform float uFogStart;uniform float uFogEnd;uniform vec4 uColor;uniform float uAlphaTest;uniform float uNoLight;uniform float uAmbient;uniform vec4 uHand;
 uniform float uTime;uniform float uFancy;
-in vec2 vUV;in vec3 vLight;in float vDist;in vec3 vPos;in float vWave;${entity?'in vec3 vColor;':''}out vec4 o;
+in vec2 vUV;in vec3 vLight;in float vDist;in vec3 vPos;in float vWave;in float vOre;${entity?'in vec3 vColor;':''}out vec4 o;
 void main(){vec2 uv=vUV;if(uFancy>0.5&&vWave>1.5)uv+=vec2(sin(uTime*0.9+vPos.x*1.7)*0.003,cos(uTime*0.7+vPos.z*1.5)*0.003);vec4 t=texture(uTex,uv);if(t.a<uAlphaTest)discard;
  float sky=max(0.0,vLight.x*15.0-11.0*(1.0-uDay))/15.0;float hd=clamp(1.0-length(vPos-uHand.xyz)/12.0,0.0,1.0);float l=max(max(sky,vLight.y),uHand.w*hd*hd);float b=l/(4.0-3.0*l);b=mix(b,sqrt(b),uGamma);b=max(b,uAmbient);b=mix(b,1.0,uNoLight);
- vec3 col=t.rgb*vLight.z*b${entity?'*vColor':''}*uColor.rgb;if(uFancy>0.5&&vWave>1.5){float sh=0.10+0.12*sin(uTime*2.0+vPos.x*2.0+vPos.z*1.6);col+=vec3(0.12,0.18,0.24)*sh*uDay;}if(uFancy>0.5)col*=0.96+0.06*uDay;float f=clamp((vDist-uFogStart)/(uFogEnd-uFogStart),0.0,1.0);
+ vec3 col=t.rgb*vLight.z*b${entity?'*vColor':''}*uColor.rgb;if(vOre>0.5){vec4 g=texture(uGlow,uv);if(g.a>0.4)col=max(col,g.rgb*uColor.rgb);}if(uFancy>0.5&&vWave>1.5){float sh=0.10+0.12*sin(uTime*2.0+vPos.x*2.0+vPos.z*1.6);col+=vec3(0.12,0.18,0.24)*sh*uDay;}if(uFancy>0.5)col*=0.96+0.06*uDay;float f=clamp((vDist-uFogStart)/(uFogEnd-uFogStart),0.0,1.0);
  o=vec4(mix(col,uFog,f),t.a*uColor.a);}`;
 // GLSL ES 1.00. Positions stay highp in the vertex shader. Varyings are mediump so a Mali or old Intel
 // fragment shader does less work. The hand-light distance is computed before it is packed into a varying.
 const VS_C100=`precision highp float;
 attribute vec3 aPos;attribute vec2 aUV;attribute vec3 aLight;
 uniform mat4 uVP;uniform vec3 uOffset;uniform vec3 uCam;uniform vec4 uHand;
-varying mediump vec2 vUV;varying mediump vec3 vLight;varying mediump float vDist;varying mediump float vHand;
-void main(){vec3 p=aPos+uOffset;gl_Position=uVP*vec4(p,1.0);vUV=aUV;vLight=aLight;vDist=length(p-uCam);vHand=length(p-uHand.xyz);}`;
+varying mediump vec2 vUV;varying mediump vec3 vLight;varying mediump float vDist;varying mediump float vHand;varying mediump float vOre;
+void main(){vec3 p=aPos+uOffset;float ly=aLight.y;float ore=0.0;if(ly>=7.5){ore=1.0;ly-=8.0;}gl_Position=uVP*vec4(p,1.0);vUV=aUV;vLight=vec3(aLight.x,ly,aLight.z);vDist=length(p-uCam);vHand=length(p-uHand.xyz);vOre=ore;}`;
 const VS_E100=`precision highp float;
 attribute vec3 aPos;attribute vec2 aUV;attribute vec3 aLight;attribute vec3 aColor;
 uniform mat4 uVP;uniform vec3 uOffset;uniform vec3 uCam;uniform vec4 uHand;
-varying mediump vec2 vUV;varying mediump vec3 vLight;varying mediump float vDist;varying mediump float vHand;varying mediump vec3 vColor;
-void main(){vec3 p=aPos+uOffset;gl_Position=uVP*vec4(p,1.0);vUV=aUV;vLight=aLight;vDist=length(p-uCam);vHand=length(p-uHand.xyz);vColor=aColor;}`;
+varying mediump vec2 vUV;varying mediump vec3 vLight;varying mediump float vDist;varying mediump float vHand;varying mediump vec3 vColor;varying mediump float vOre;
+void main(){vec3 p=aPos+uOffset;float ly=aLight.y;float ore=0.0;if(ly>=7.5){ore=1.0;ly-=8.0;}gl_Position=uVP*vec4(p,1.0);vUV=aUV;vLight=vec3(aLight.x,ly,aLight.z);vDist=length(p-uCam);vHand=length(p-uHand.xyz);vColor=aColor;vOre=ore;}`;
 const FS100=(entity)=>`precision mediump float;
-uniform sampler2D uTex;uniform float uDay;uniform float uGamma;uniform vec3 uFog;uniform float uFogStart;uniform float uFogEnd;uniform vec4 uColor;uniform float uAlphaTest;uniform float uNoLight;uniform float uAmbient;uniform vec4 uHand;
-varying mediump vec2 vUV;varying mediump vec3 vLight;varying mediump float vDist;varying mediump float vHand;${entity?'varying mediump vec3 vColor;':''}
+uniform sampler2D uTex;uniform sampler2D uGlow;uniform float uDay;uniform float uGamma;uniform vec3 uFog;uniform float uFogStart;uniform float uFogEnd;uniform vec4 uColor;uniform float uAlphaTest;uniform float uNoLight;uniform float uAmbient;uniform vec4 uHand;
+varying mediump vec2 vUV;varying mediump vec3 vLight;varying mediump float vDist;varying mediump float vHand;varying mediump float vOre;${entity?'varying mediump vec3 vColor;':''}
 void main(){vec4 t=texture2D(uTex,vUV);if(t.a<uAlphaTest)discard;
  float sky=max(0.0,vLight.x*15.0-11.0*(1.0-uDay))/15.0;float hd=clamp(1.0-vHand/12.0,0.0,1.0);float l=max(max(sky,vLight.y),uHand.w*hd*hd);float b=l/(4.0-3.0*l);b=mix(b,sqrt(b),uGamma);b=max(b,uAmbient);b=mix(b,1.0,uNoLight);
- vec3 col=t.rgb*vLight.z*b${entity?'*vColor':''}*uColor.rgb;float f=clamp((vDist-uFogStart)/(uFogEnd-uFogStart),0.0,1.0);
+ vec3 col=t.rgb*vLight.z*b${entity?'*vColor':''}*uColor.rgb;if(vOre>0.5){vec4 g=texture2D(uGlow,vUV);if(g.a>0.4)col=max(col,g.rgb*uColor.rgb);}float f=clamp((vDist-uFogStart)/(uFogEnd-uFogStart),0.0,1.0);
  gl_FragColor=vec4(mix(col,uFog,f),t.a*uColor.a);}`;
 // The first request is the one the game has always used. Some phones, iPads and Chromebooks
 // return null for that exact option set (high-performance GPU, or a canvas with no alpha)
@@ -3197,7 +3215,7 @@ function padPot(src){const W=potDim(src.width),H=potDim(src.height);if(W===src.w
 function atlasImage(){return R.webgl2?atlasCanvas:padPot(atlasCanvas)}
 function mkProg(gl,vs,fs){const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh)||'shader');gl.attachShader(p,sh)}
   gl.bindAttribLocation(p,'aPos',0);gl.bindAttribLocation(p,'aUV',1);gl.bindAttribLocation(p,'aLight',2);gl.bindAttribLocation(p,'aColor',3);
-  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p)||'link');const u={};for(const n of ['uVP','uOffset','uCam','uTex','uDay','uGamma','uFog','uFogStart','uFogEnd','uColor','uAlphaTest','uNoLight','uAmbient','uHand','uTime','uFancy'])u[n]=gl.getUniformLocation(p,n);return {p,u}}
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p)||'link');const u={};for(const n of ['uVP','uOffset','uCam','uTex','uGlow','uDay','uGamma','uFog','uFogStart','uFogEnd','uColor','uAlphaTest','uNoLight','uAmbient','uHand','uTime','uFancy'])u[n]=gl.getUniformLocation(p,n);return {p,u}}
 function linkProg(gl,vs,fs){try{return mkProg(gl,vs,fs)}catch(e){if(R.webgl2)throw e;const med=s=>s.replace(/precision highp float/g,'precision mediump float');return mkProg(gl,med(vs),med(fs))}}
 function initGL(){
   const got=acquireGL();if(!got)throw new Error('no-context');
@@ -3210,7 +3228,7 @@ function initGL(){
   const vsC=R.webgl2?VS_C:VS_C100,vsE=R.webgl2?VS_E:VS_E100,fs=R.webgl2?FS:FS100;
   R.progC=linkProg(gl,vsC,fs(false));R.progE=linkProg(gl,vsE,fs(true));
   const atlas=buildAtlas();const img=R.webgl2?atlas:padPot(atlas);TILE_W=16/img.width;TILE_H=16/img.height;
-  R.atlasTex=mkTex(gl,img,true);buildIcons();R.itemTex=mkTex(gl,itemAtlas,false);applyCustomMods();
+  R.atlasTex=mkTex(gl,img,true);buildOreGlowAtlas();uploadOreGlow();buildIcons();R.itemTex=mkTex(gl,itemAtlas,false);applyCustomMods();
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);
   // stars
   const rng=mulberry32(99);const st=[];for(let i=0;i<600;i++){const u=rng()*2-1,th=rng()*PI*2;const r=sqrt(1-u*u);st.push([r*Math.cos(th),u,r*Math.sin(th),0.4+rng()*0.8])}R.stars=st;
@@ -3261,11 +3279,12 @@ class EBatch{constructor(){this.v=new Float32Array(44*4096);this.vn=0;this.ix=ne
     gl.bindVertexArray(null)}
 }
 function setCommonUniforms(prog,o){const gl=R.gl;const u=prog.u;gl.uniformMatrix4fv(u.uVP,false,o.vp||R.vp);gl.uniform3f(u.uOffset,...(o.offset||[0,0,0]));gl.uniform3f(u.uCam,...R.eye);gl.uniform1f(u.uDay,R.day);gl.uniform1f(u.uGamma,R.gamma);
-  gl.uniform3f(u.uFog,...R.fogColor);gl.uniform1f(u.uFogStart,o.fogStart!==undefined?o.fogStart:R.fogStart);gl.uniform1f(u.uFogEnd,o.fogEnd!==undefined?o.fogEnd:R.fogEnd);gl.uniform4f(u.uColor,...(o.color||[1,1,1,1]));gl.uniform1f(u.uAlphaTest,o.alphaTest!==undefined?o.alphaTest:0.1);gl.uniform1f(u.uNoLight,o.noLight||0);gl.uniform1f(u.uAmbient,R.ambient||0.02);gl.uniform4f(u.uHand,...(R.hand||[0,0,0,0]));if(typeof gfxSetUniforms==='function')gfxSetUniforms(u)}
+  gl.uniform3f(u.uFog,...R.fogColor);gl.uniform1f(u.uFogStart,o.fogStart!==undefined?o.fogStart:R.fogStart);gl.uniform1f(u.uFogEnd,o.fogEnd!==undefined?o.fogEnd:R.fogEnd);gl.uniform4f(u.uColor,...(o.color||[1,1,1,1]));gl.uniform1f(u.uAlphaTest,o.alphaTest!==undefined?o.alphaTest:0.1);gl.uniform1f(u.uNoLight,o.noLight||0);gl.uniform1f(u.uAmbient,R.ambient||0.02);gl.uniform4f(u.uHand,...(R.hand||[0,0,0,0]));if(u.uGlow&&R.oreGlowTex){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,R.oreGlowTex);gl.uniform1i(u.uGlow,1);gl.activeTexture(gl.TEXTURE0)}if(typeof gfxSetUniforms==='function')gfxSetUniforms(u)}
 const EB=new EBatch(),EBI=new EBatch(),EBS=new EBatch();
 function lightAt(x,y,z){const s=world.getSky(floor(x),floor(y),floor(z)),b=world.getLight(floor(x),floor(y),floor(z));return [s/15,b/15]}
-const ORE_GLOW=new Set([12,13,18,33,69,70,71,85,124,198,253,259,261,263,264,265,266,267,311,490,566,659]); // ores and their chunks glow; coal ore 14 and coal 257 do not
+const ORE_GLOW=new Set([259,261,263,264,265,266,267,311,490,566,659]); // raw ore chunks glow; coal 257 does not. Ore blocks use the speck mask instead.
 function oreGlowLight(id,l){if(!ORE_GLOW.has(id))return l;return [Math.max(l[0],0.35),Math.max(l[1],0.95)]}
+function oreSpeckLight(id,l){const d=BLOCKS[id];if(!d||id===14||!d.light||!d.name||!d.name.endsWith('_ore'))return l;return [l[0],l[1]+8]}
 /* transform helper: rotation about pivot */
 function makeTF(ox,oy,oz,yaw,pitch,roll,px,py,pz,scale){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch||0),sp=Math.sin(pitch||0),cr=Math.cos(roll||0),sr=Math.sin(roll||0);const s=scale||1;
   return (x,y,z)=>{x=(x-px)*s;y=(y-py)*s;z=(z-pz)*s; // roll (z), pitch (x), yaw (y)
@@ -3437,7 +3456,7 @@ function drawHand(dt){const gl=R.gl;const p=player;const st=p.inv[p.sel];const i
     drawWeapon(EB,tf,id,l,ch,id===301&&ch>0&&hasArrow());EB.draw(R.progE,R.atlasTex,{vp:proj,fogStart:100,fogEnd:200});return}
   if(def.isBlock&&(def.model==='cube'||def.model==='slab'||def.model==='stairs'||def.model==='chest'||def.model==='fence'||def.model==='cactus'||def.model==='snow'||def.model==='farmland'||def.model==='liquid')){
     EB.clear();const tf=makeTF(0.55+bob,-0.62+swingY+bob-eat,-0.9,-0.6+swingR*0.4,swingR*0.4,0,0.5,0.5,0.5,0.4);
-    const rb=renderBoxes(id,def.facing?0:0,0,0,0);for(const b of rb)EB.box(tf,b[0],b[1],b[2],b[3],b[4],b[5],b[6],b[8]?[b[8][0]/255,b[8][1]/255,b[8][2]/255]:[1,1,1],l,false);
+    const rb=renderBoxes(id,def.facing?0:0,0,0,0);const hl=oreSpeckLight(id,l);for(const b of rb)EB.box(tf,b[0],b[1],b[2],b[3],b[4],b[5],b[6],b[8]?[b[8][0]/255,b[8][1]/255,b[8][2]/255]:[1,1,1],hl,false);
     EB.draw(R.progE,R.atlasTex,{vp:proj,fogStart:100,fogEnd:200});
   } else {
     EBI.clear();const tile=ITEMTILE[id];if(tile===undefined)return;const tf=makeTF(0.6+bob-useT,-0.5+swingY+bob-eat+useT*0.3,-0.9,-0.35+swingR*0.3+useT,swingR*0.5,0.4-useT*0.6,0,0,0,1);
@@ -3504,7 +3523,7 @@ class ItemEntity extends Entity{
     // pickup
     if(this.pickupDelay<=0&&!player.dead&&!godBlocked(this.stack)){const p=player;if(abs(p.x-this.x)<1.0&&this.y>p.y-0.5&&this.y<p.y+p.h+0.5&&abs(p.z-this.z)<1.0){const left=addToInventory(this.stack);if(left===0){this.dead=true;playSound('pop');updateHotbar();if(this.nid&&MP.active)mpSend({t:'ir',nid:this.nid})}else if(left!==this.stack.count){this.stack.count=left;if(this.nid&&MP.active)mpSend({t:'ic',nid:this.nid,count:left})}}}
   }
-  render(EB,EBI){const s=this.stack;const def=ITEMS[s.id];const l=oreGlowLight(s.id,lightAt(this.x,this.y+0.2,this.z));const bob=Math.sin(game.time*2+this.bobOff)*0.06+0.1;
+  render(EB,EBI){const s=this.stack;const def=ITEMS[s.id];const base=lightAt(this.x,this.y+0.2,this.z);const l=def.isBlock&&ITEMTILE[s.id]===undefined?oreSpeckLight(s.id,base):oreGlowLight(s.id,base);const bob=Math.sin(game.time*2+this.bobOff)*0.06+0.1;
     const n=s.count>=48?4:s.count>=16?3:s.count>=2?2:1;
     for(let k=0;k<n;k++){const off=k*0.05;
     if(def.isBlock&&ITEMTILE[s.id]===undefined){const tf=makeTF(this.x+off*0.5,this.y+bob+off,this.z+off*0.5,this.rot,0,0,0,0,0,0.25);const rb=renderBoxes(s.id,0,0,0,0);for(const b of rb)EB.box(tf,b[0]-0.5,b[1],b[2]-0.5,b[3]-0.5,b[4],b[5]-0.5,b[6],b[8]?[b[8][0]/255,b[8][1]/255,b[8][2]/255]:[1,1,1],l,false)}
@@ -11931,7 +11950,7 @@ function saveCustomMods(m){try{localStorage.setItem('ic_custom_mods',JSON.string
 function b64ToBytes(str){const b=atob(str);const a=new Uint8ClampedArray(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a}
 function bytesToB64(a){let r='';for(let i=0;i<a.length;i++)r+=String.fromCharCode(a[i]);return btoa(r)}
 function setCustomTexture(k,rgba){const idx=TEX['custom'+k];if(idx===undefined)return;TEXDATA[idx]=rgba;if(typeof atlasCanvas!=='undefined'&&atlasCanvas)atlasCanvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba),16,16),(idx%ATLAS_W)*16,floor(idx/ATLAS_W)*16)}
-function uploadAtlas(){if(!R.gl||!R.atlasTex||typeof atlasCanvas==='undefined'||!atlasCanvas)return;const gl=R.gl;const img=atlasImage();gl.bindTexture(gl.TEXTURE_2D,R.atlasTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);if(gl.TEXTURE_MAX_LEVEL)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,2)}
+function uploadAtlas(){if(!R.gl||!R.atlasTex||typeof atlasCanvas==='undefined'||!atlasCanvas)return;const gl=R.gl;const img=atlasImage();gl.bindTexture(gl.TEXTURE_2D,R.atlasTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);if(gl.TEXTURE_MAX_LEVEL)gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,2);buildOreGlowAtlas();uploadOreGlow()}
 function customKeyFor(k){return I[CUSTOM_KEYS[k%CUSTOM_KEYS.length]]}
 function applyCustomMods(){const m=loadCustomMods();const pieces=m.pieces.slice(0,CUSTOM_SLOTS);modKindsReset();
   for(const t in customOrig.faces)TEX[t+'_face']=customOrig.faces[t];
@@ -14032,7 +14051,7 @@ class RemotePlayer extends Entity{constructor(id,name){super(0,-100,0);this.pid=
       else if(wpnH&&this.held===467){const k=0.5,ca=Math.cos(1.3),sa=Math.sin(1.3);const gtf=(x,y,z)=>atf(x*k+3.4,-9.5+(y*ca-z*sa)*k,(y*sa+z*ca)*k-0.8);drawWeapon(EB,gtf,this.held,l,0,false)} // hammer carried almost upright beside the fist, head up at the hip, face forward
       else if(wpnH){const k=0.42;const gtf=(x,y,z)=>atf(x*k,z*k-9.5,-y*k-1.6);drawWeapon(EB,gtf,this.held,l,0,false)}
       else if(def.shieldKind){const k=0.42;const gtf=(x,y,z)=>atf(x*k,-z*k-8.5,y*k-1.6);const panel=drawShield(EB,gtf,def.shieldKind,l,0);if(panel)for(const b of panel)gunBox(EB,gtf,b[0],b[1],b[2],b[3],b[4],b[5],'white',[0.72,0.86,1],l)}
-      else if(def.isBlock&&ITEMTILE[this.held]===undefined){const rb=renderBoxes(this.held,0,0,0,0);for(const b of rb)EB.box(atf,b[0]*6-3,b[1]*6-14,b[2]*6-9,b[3]*6-3,b[4]*6-14,b[5]*6-9,b[6],b[8]?[b[8][0]/255,b[8][1]/255,b[8][2]/255]:[1,1,1],l,false)}
+      else if(def.isBlock&&ITEMTILE[this.held]===undefined){const rb=renderBoxes(this.held,0,0,0,0);const hl=oreSpeckLight(this.held,l);for(const b of rb)EB.box(atf,b[0]*6-3,b[1]*6-14,b[2]*6-9,b[3]*6-3,b[4]*6-14,b[5]*6-9,b[6],b[8]?[b[8][0]/255,b[8][1]/255,b[8][2]/255]:[1,1,1],hl,false)}
       else if(EBI&&ITEMTILE[this.held]!==undefined){const tile=ITEMTILE[this.held];const uv=[[(tile%32)/32,floor(tile/32)/32],[(tile%32+1)/32,floor(tile/32)/32],[(tile%32+1)/32,(floor(tile/32)+1)/32],[(tile%32)/32,(floor(tile/32)+1)/32]];
         const rx=Math.sin(0.8)*10,rz=-Math.cos(0.8)*10;const P=[atf(0,-3,-1),atf(rx,-3,-1+rz),atf(rx,-13,-1+rz),atf(0,-13,-1)];EBI.quad(P,uv,[l[0],l[1],1],[1,1,1]);EBI.quad([P[3],P[2],P[1],P[0]],[uv[3],uv[2],uv[1],uv[0]],[l[0],l[1],1],[1,1,1])}}}}
 /* ===================== FUN MODS: weather, tornadoes, horror ===================== */
