@@ -1852,11 +1852,7 @@ function showGarageSection(id){
 function garageUI(){const hero=TANK[battleTankId()]||TANKS[0];
   if($('heroname')){$('heroname').textContent=hero.n;$('herosub').textContent=NATIONS[hero.nat].flag+' '+NATIONS[hero.nat].n+'  ·  Tier '+ROMAN[hero.t]+' '+CLS[hero.c]+(hero.branch?'  ·  '+hero.branch:'');$('heronote').textContent=hero.note||'Your tank for the next battle.'}
   const sb=$('sellbtn');if(sb){const v=sellValue(hero.id),last=ownedCount()<=1;sb.disabled=last;sb.textContent=last?'KEEP THIS TANK':'SELL FOR '+v.total.toLocaleString()+' COINS';const sn=$('sellnote');if(sn)sn.textContent=last?'You have to keep at least one tank.':'Half price: tank '+v.tank.toLocaleString()+' + modules '+v.mods.toLocaleString()+' coins. Research and XP stay.'}
-  const wal=$('wallet');if(wal){ // secretCreditsCodeV1
-    const text=walletText(),credits='CR '+(save.cr|0).toLocaleString();
-    const credit=document.createElement('span');credit.id='walletcredits';credit.textContent=credits;
-    wal.textContent=text.slice(0,text.length-credits.length);wal.appendChild(credit);
-  }
+  const wal=$('wallet');if(wal)wal.textContent=walletText();
   const box=$('boostbox');
   if(box){let bh='';for(const id of ['xp2','xp3','cr2','fxp3']){const on=save.on[BOOST[id].k]===id;bh+=`<div class="kitrow"><button type="button" class="chip${on?' on':''}" data-act="boost" data-id="${id}" style="width:auto;flex:1">${on?'ON · ':''}${BOOST[id].n} · ${save.bag[id]||0} left</button><button type="button" data-act="buyboost" data-id="${id}" ${(save.cr|0)<BOOST[id].cr?'disabled':''}>Buy ${BOOST[id].cr.toLocaleString()}</button></div>`}box.innerHTML=bh;wireActs(box)}
   const bm=$('boostmsg');if(bm)bm.textContent=lockNote||'';
@@ -2515,61 +2511,6 @@ if(friendsTab)friendsTab.addEventListener('click',()=>{net.unread=0;markFriends(
 setInterval(()=>{presenceTick();if($('flist'))friendsUI()},1000);
 startPresence();
 
-// secretCreditsCodeV1
-// A hash turns the typed code into a number, so the code itself doesn't need to be written here.
-// This keeps a casual search from finding it; it is not real security.
-{
-  const redeemHash=text=>{let h=2166136261;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619)>>>0;return h.toString(16)};
-  const style=document.createElement('style');
-  style.textContent="#walletcredits{touch-action:manipulation;white-space:nowrap}\n#creditredeem{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.75);pointer-events:auto;touch-action:manipulation}\n#creditredeem .panel{position:relative;width:min(92vw,420px);background:#14120a;text-align:left}\n#creditredeem h2{font-family:Oswald,sans-serif;color:var(--gold);font-size:25px;letter-spacing:1px;margin:0 36px 16px 0}\n#creditredeem label{display:block;font-size:16px;margin-bottom:8px}\n#creditredeemclose{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;background:transparent;color:var(--cream);font-size:28px;cursor:pointer}\n#creditredeeminput{display:block;width:100%;padding:12px;font-family:inherit;font-size:20px;background:#1a1810;color:var(--cream);border:1px solid var(--border);border-radius:3px;user-select:text;-webkit-user-select:text;touch-action:auto}\n#creditredeeminput:focus{outline:none;border-color:var(--gold)}\n#creditredeemmsg{min-height:24px;margin:10px 0;color:#ff7a5c;font-size:16px}\n#creditredeem .panel .controls{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}\n#creditredeem .controls .btn{min-height:44px;touch-action:manipulation}\n#creditredeemok{background:var(--gold);color:#000}\n#creditredeemtoast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:101;display:none;pointer-events:none;padding:10px 18px;background:#14120a;border:1px solid var(--border);border-radius:4px;color:var(--cream);font-size:16px}";
-  document.head.appendChild(style);
-  const dlg=document.createElement('div');dlg.id='creditredeem';
-  dlg.innerHTML='<form class="panel" id="creditredeemform" role="dialog" aria-modal="true" aria-labelledby="creditredeemtitle"><button type="button" id="creditredeemclose" aria-label="Close">×</button><h2 id="creditredeemtitle">Redeem Credits Code</h2><label for="creditredeeminput">Enter code</label><input id="creditredeeminput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32"><div id="creditredeemmsg" role="status" aria-live="polite"></div><div class="controls"><button class="btn" type="button" id="creditredeemcancel">Cancel</button><button class="btn" type="submit" id="creditredeemok">Redeem</button></div></form>';
-  document.body.appendChild(dlg);
-  const toast=document.createElement('div');toast.id='creditredeemtoast';toast.setAttribute('role','status');toast.setAttribute('aria-live','polite');document.body.appendChild(toast);
-  const input=$('creditredeeminput');let taps=[],toastTimer=null;
-  const isOpen=()=>dlg.style.display==='flex';
-  const open=()=>{input.value='';$('creditredeemmsg').textContent='';dlg.style.display='flex';input.focus({preventScroll:true})};
-  const close=()=>{input.value='';dlg.style.display='none';taps=[];if(document.activeElement&&dlg.contains(document.activeElement))document.activeElement.blur()};
-  $('wallet').addEventListener('click',e=>{
-    if(!e.target.closest('#walletcredits')){taps=[];return}
-    if(getComputedStyle($('garage')).display==='none'||G.state==='battle'){taps=[];return}
-    if(e.button!==0)return;
-    const now=performance.now();taps=taps.filter(t=>now-t<=3000);taps.push(now);
-    if(taps.length>=5){taps=[];open()}
-  });
-  $('creditredeemclose').onclick=close;$('creditredeemcancel').onclick=close;
-  $('creditredeemform').addEventListener('submit',e=>{
-    e.preventDefault();
-    const code=input.value.replace(/\s+/g,'');
-    if(redeemHash(code)!=='3491dd71'){$('creditredeemmsg').textContent='Invalid code';input.focus({preventScroll:true});return}
-    const ids=new Set(TANKS.map(t=>t.id));for(const id of Object.keys(TANK))ids.add(id);
-    for(const id of ids){if(!owned(id))ownFree(id);else{save.tankR[id]=1;ensureMods(id)}}
-    saveNow();close();garageUI();
-    toast.textContent='Code redeemed!';toast.style.display='block';clearTimeout(toastTimer);
-    toastTimer=setTimeout(()=>{toast.style.display='none'},3000);
-  });
-  // Keep every key typed in this dialog away from the game's controls.
-  const consumed=new Set();
-  for(const type of ['keydown','keyup','keypress'])window.addEventListener(type,e=>{
-    if(!isOpen()){
-      if(type==='keyup'&&consumed.has(e.code)){consumed.delete(e.code);e.stopImmediatePropagation()}
-      return;
-    }
-    e.stopImmediatePropagation();
-    if(type==='keydown'){
-      consumed.add(e.code);
-      if(e.key==='Escape'){e.preventDefault();close()}
-      else if(e.key==='Enter'&&e.target===input){e.preventDefault();document.getElementById('creditredeemok').click()}
-      else if(e.key==='Tab'){
-        const items=[input,$('creditredeemcancel'),$('creditredeemok'),$('creditredeemclose')];
-        const i=items.indexOf(document.activeElement);e.preventDefault();
-        items[e.shiftKey?(i<=0?items.length-1:i-1):(i+1)%items.length].focus();
-      }
-    }else if(type==='keyup')consumed.delete(e.code);
-  },true);
-  addEventListener('blur',()=>consumed.clear());
-}
 garageUI();showScreen('garage');requestAnimationFrame(frame);
 window.IB={G,W,cam,TANKS,TANK,NATIONS,LINE,LINKS,SHELL,startBattle,endBattle,fire,get save(){return save},keys,model,toGarage,stepBattle,renderBattle,armourAt,spotted,neUnlocked,grantNext,researchAll,specOf,gunIdx,openTree,garageUI,showGarageSection,pickTank,researchMod,buyMod,mountMod,researchTank,buyTank,sellTank,sellValue,buyBoost,tankState,treeProblems,owned,shellDamage,playerShell,switchShell,useKit,battleReward,tankXp,hudBoxes,platoon,get net(){return net},sendFriendReq,acceptFreq,declineFreq,sendQuick,inviteFriend,blockFriend,createPlatoon,joinPlatoon,leavePlatoon,rudeName,safeName,normCode,tierSpread,platoonSpread,platoonTierMsg,resetProgress,tankCost,modCost,tankPlate,plateScale,startPlatoonBattle,netBeginGuest};
 })();
