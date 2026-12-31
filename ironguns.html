@@ -494,10 +494,12 @@ const UINT32=!!gl.getExtension('OES_element_index_uint');
 function drawMesh(m){if(m.ib){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.drawElements(gl.TRIANGLES,m.n,m.i32?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0)}else gl.drawArrays(gl.TRIANGLES,0,m.n)}
 // the island itself: one indexed grid mesh over the heightfield with smooth normals
 function buildTerrainMesh(HG){const chunks=[];const h=(i,j)=>HG[clamp(j,0,NG-1)*NG+clamp(i,0,NG-1)];const mk=arr=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);return b};
-  const CH=UINT32?NG-1:TCH;for(let cj=0;cj<NG-1;cj+=CH)for(let ci=0;ci<NG-1;ci+=CH){const n=Math.min(CH,NG-1-ci)+1,m=Math.min(CH,NG-1-cj)+1;const P=new Float32Array(n*m*3),N=new Float32Array(n*m*3),U=new Float32Array(n*m*2);
+  // battleLoadFixV1
+  const CH=50;for(let cj=0;cj<NG-1;cj+=CH)for(let ci=0;ci<NG-1;ci+=CH){const n=Math.min(CH,NG-1-ci)+1,m=Math.min(CH,NG-1-cj)+1;const P=new Float32Array(n*m*3),N=new Float32Array(n*m*3),U=new Float32Array(n*m*2);
     for(let j=0;j<m;j++)for(let i=0;i<n;i++){const k=j*n+i,gi=ci+i,gj=cj+j;P[k*3]=gi*CELL;P[k*3+1]=h(gi,gj);P[k*3+2]=gj*CELL;const nx=h(gi-1,gj)-h(gi+1,gj),nz=h(gi,gj-1)-h(gi,gj+1),ny=2*CELL;const l=Math.hypot(nx,ny,nz);N[k*3]=nx/l;N[k*3+1]=ny/l;N[k*3+2]=nz/l;U[k*2]=gi*CELL/110;U[k*2+1]=gj*CELL/110}
     const I=new (UINT32?Uint32Array:Uint16Array)((n-1)*(m-1)*6);let q=0;for(let j=0;j<m-1;j++)for(let i=0;i<n-1;i++){const a=j*n+i,b=a+1,c=a+n,d=c+1;I[q++]=a;I[q++]=c;I[q++]=b;I[q++]=b;I[q++]=c;I[q++]=d}
-    const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);chunks.push({vb:mk(P),nb:mk(N),ub:mk(U),ib,i32:UINT32,n:I.length,cx:(ci+n/2)*CELL,cz:(cj+m/2)*CELL,r:Math.max(n,m)*CELL*0.72})}
+    const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);let lo=Infinity,hi=-Infinity;for(let k=1;k<P.length;k+=3){if(P[k]<lo)lo=P[k];if(P[k]>hi)hi=P[k]} // battleLoadFixV1
+    chunks.push({vb:mk(P),nb:mk(N),ub:mk(U),ib,i32:UINT32,n:I.length,cx:(ci+n/2)*CELL,cz:(cj+m/2)*CELL,r:Math.max(n,m)*CELL*0.72,x0:(ci+(n-1)/2)*CELL,z0:(cj+(m-1)/2)*CELL,cy:(lo+hi)/2,br:Math.hypot((n-1)*CELL,(m-1)*CELL,hi-lo)/2+4})}
   return chunks}
 function pyrTris(){const T=[];const c=[[-0.5,-0.5],[0.5,-0.5],[0.5,0.5],[-0.5,0.5]];for(let i=0;i<4;i++){const a=c[i],b=c[(i+1)%4];T.push([[a[0],0,a[1],undefined,undefined,undefined,0,1],[0,1,0,undefined,undefined,undefined,0.5,0],[b[0],0,b[1],undefined,undefined,undefined,1,1]])}return T}
 function sphereTris(lo,la,disp){const T=[];const R={};const pt=(i,j)=>{const key=i%lo+','+j;const th=j/la*PI,ph=(i%lo)/lo*TAU;let x=Math.sin(th)*Math.cos(ph),y=Math.cos(th),z=Math.sin(th)*Math.sin(ph);let r=0.5;if(disp){if(R[key]===undefined)R[key]=(j===0||j===la)?1:1+(srnd()-0.5)*disp;r*=R[key]}return [x*r,y*r,z*r,disp?undefined:x,disp?undefined:y,disp?undefined:z,i/lo,j/la]};
@@ -855,10 +857,17 @@ function tuftCell(cx,cz){const k=cx*1000+cz;let m=TUFTS.get(k);if(m)return m;see
     for(let p=0;p<2;p++){const ang=a+p*PI/2;const dx=Math.cos(ang)*w/2,dz=Math.sin(ang)*w/2;const nx=-Math.sin(ang),nz=Math.cos(ang);T.push([[x-dx,y-1,z-dz,nx,0.3,nz,0,1],[x+dx,y-1,z+dz,nx,0.3,nz,1,1],[x+dx,y+h,z+dz,nx,0.3,nz,1,0]],[[x-dx,y-1,z-dz,nx,0.3,nz,0,1],[x+dx,y+h,z+dz,nx,0.3,nz,1,0],[x-dx,y+h,z-dz,nx,0.3,nz,0,0]])}}
   m=T.length?mesh(T):{empty:true};TUFTS.set(k,m);if(TUFTS.size>90){const first=TUFTS.keys().next().value;const o=TUFTS.get(first);if(!o.empty)freeMesh(o);TUFTS.delete(first)}return m}
 // everything solid in the world, drawn for both the shadow pass and the eye
+// battleLoadFixV1
+function terrainVisible(c){const m=VP;
+  for(let a=0;a<3;a++)for(let sign=-1;sign<=1;sign+=2){
+    const x=m[3]+sign*m[a],y=m[7]+sign*m[4+a],z=m[11]+sign*m[8+a],w=m[15]+sign*m[12+a];
+    if(x*c.x0+y*c.cy+z*c.z0+w < -c.br*Math.hypot(x,y,z))return false;
+  }return true}
 function drawWorld(g,eye,fx2,fz2){const me=g.me;const T=g.tide;
   const near=(x,z,r,far)=>{const dx=x-eye[0],dz=z-eye[2];const R=(far||1900)+r;return dx*dx+dz*dz<R*R&&(dx*fx2+dz*fz2)>-80-r};
   if(!depthPass)drawM(M.disc,WORLD/2,-2,WORLD/2,0,60000,1,60000,'water',[0.55,0.85,1],{mode:2,rep:[600,600],shin:90,spec:0.9});
-  if(depthPass)gl.disable(gl.CULL_FACE);for(const c of TERR){if(!depthPass||Math.hypot(c.cx-eye[0],c.cz-eye[2])<c.r+1200)drawM(c,0,0,0,0,1,1,1,'grass',WHITE,{mode:1,rep:[1,1],spec:0.04})}if(depthPass)gl.enable(gl.CULL_FACE);
+  // battleLoadFixV1
+  if(depthPass)gl.disable(gl.CULL_FACE);for(const c of TERR){if(depthPass?Math.hypot(c.cx-eye[0],c.cz-eye[2])<c.r+1200:terrainVisible(c))drawM(c,0,0,0,0,1,1,1,'grass',WHITE,{mode:1,rep:[1,1],spec:0.04})}if(depthPass)gl.enable(gl.CULL_FACE);
   if(g.roadMesh&&!depthPass)drawM(g.roadMesh,0,0,0,0,1,1,1,'road',WHITE,{rep:[1,1],spec:0.08,noShadow:true});
   if(!depthPass&&GFX!=='low'){const rad=GFX==='high'?900:520;const c0x=Math.floor((eye[0]-rad)/400),c1x=Math.floor((eye[0]+rad)/400),c0z=Math.floor((eye[2]-rad)/400),c1z=Math.floor((eye[2]+rad)/400);
     for(let cx=c0x;cx<=c1x;cx++)for(let cz=c0z;cz<=c1z;cz++){const mx=cx*400+200,mz=cz*400+200;if(Math.hypot(mx-eye[0],mz-eye[2])>rad+40||!near(mx,mz,300))continue;const m=tuftCell(cx,cz);if(!m.empty)drawM(m,0,0,0,0,1,1,1,'tuft',WHITE,{mode:6,spec:0,noShadow:true})}}
@@ -1045,7 +1054,8 @@ const tEnd=e=>{for(const t of e.changedTouches){const s=touch.ids[t.identifier];
 cv.addEventListener('touchend',tEnd);cv.addEventListener('touchcancel',tEnd);
 $('tFire').ontouchstart=e=>{e.preventDefault();touch.fire=true};$('tFire').ontouchend=$('tFire').ontouchcancel=e=>{e.preventDefault();touch.fire=false};$('tBuild').ontouchstart=e=>{e.preventDefault();if(G)build(G.me)};$('tEat').ontouchstart=e=>{e.preventDefault();if(G)eat(G.me)};$('tShield').ontouchstart=e=>{e.preventDefault();if(G)drink(G.me)};$('tJump').ontouchstart=e=>{e.preventDefault();if(G&&G.me.vehicle)vehFire(G.me.vehicle,G.me);else touch.jump=true};$('tRide').ontouchstart=e=>{e.preventDefault();if(G)toggleVehicle(G.me)};$('tDrop').ontouchstart=e=>{e.preventDefault();if(G)dropGun(G.me)};$('tAim').ontouchstart=e=>{e.preventDefault();touch.aim=!touch.aim;$('tAim').style.borderColor=touch.aim?'#ffd84a':''};
 // ---------- loop ----------
-function frame(ts){const dt=Math.min(0.05,(ts-last)/1000||0.016);last=ts;if(G){update(dt);draw()}else{gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0.62,0.82,0.95,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);ctx.clearRect(0,0,W,H)}requestAnimationFrame(frame)}
+// battleLoadFixV1
+function frame(ts){const dt=Math.min(G&&G.frame?1:0.05,(ts-last)/1000||0.016);last=ts;if(G){const steps=Math.max(1,Math.ceil(dt/0.05));for(let i=0;i<steps;i++)update(dt/steps);draw()}else{gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0.62,0.82,0.95,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);ctx.clearRect(0,0,W,H)}requestAnimationFrame(frame)}
 function setGfx(level){if(level!=='low'&&level!=='med'&&level!=='high'||level===GFX){paintGfx();return}GFX=level;try{localStorage.setItem('igun_gfx',level)}catch(e){}allocShadow(level==='low'?512:level==='med'?1024:2048);resize();paintGfx()}
 function paintGfx(){const b=$('gfxBtn');if(b)b.textContent='GFX '+(GFX==='high'?'HIGH':GFX==='med'?'MEDIUM':'LOW');wireGfx()}
 function wireGfx(){const map={gfxLow:'low',gfxMed:'med',gfxHigh:'high'};for(const id in map){const b=$(id);if(!b)continue;b.style.borderColor=GFX===map[id]?'#ffd84a':'';b.onclick=()=>setGfx(map[id])}}
