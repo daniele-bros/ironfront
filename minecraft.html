@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="ironcraft-build" content="20261230-ore-specks">
+<meta name="ironcraft-build" content="20261231-cobble-fence-spawns">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title>Ironcraft – Free Voxel Survival Sandbox in Your Browser | Iron Games</title>
 <meta name="description" content="Ironcraft is a free browser-based voxel survival sandbox with building, exploration, private or safety-limited public multiplayer, and optional weather, horror and survival challenges. By Daniele Bros.">
@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Ironcraft – Free Voxel Survival Sandbox in Your Browser | Iron Games">
 <meta name="twitter:description" content="Build, explore and survive in a free browser-based voxel sandbox by Daniele Bros.">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"VideoGame","name":"Ironcraft","url":"https://irongames.win/minecraft.html","genre":["Survival","Sandbox","Voxel","Multiplayer"],"gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@type":"Organization","name":"Daniele Bros"},"publisher":{"@type":"Organization","name":"Daniele Bros"},"inLanguage":"en","dateModified":"2026-12-30","description":"Ironcraft is a free browser-based voxel survival sandbox with building, exploration and optional challenge modes."},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Iron Games","item":"https://irongames.win/"},{"@type":"ListItem","position":2,"name":"Ironcraft","item":"https://irongames.win/minecraft.html"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"VideoGame","name":"Ironcraft","url":"https://irongames.win/minecraft.html","genre":["Survival","Sandbox","Voxel","Multiplayer"],"gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD","availability":"https://schema.org/InStock"},"author":{"@type":"Organization","name":"Daniele Bros"},"publisher":{"@type":"Organization","name":"Daniele Bros"},"inLanguage":"en","dateModified":"2026-12-31","description":"Ironcraft is a free browser-based voxel survival sandbox with building, exploration and optional challenge modes."},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Iron Games","item":"https://irongames.win/"},{"@type":"ListItem","position":2,"name":"Ironcraft","item":"https://irongames.win/minecraft.html"}]}]}</script>
 <style>
 :root{--btn:#172128;--btnh:#243945;--txt:#f4e6c4;--shadow:#05080a;--panel:#d8d0bd;--slot:#66747a;--iron:#d39a33;--ember:#c74632;}
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -753,6 +753,7 @@ label.lb{font-size:13px;color:#a0a0a0;align-self:flex-start;margin-left:calc(50%
     <span><b>E</b> Inventory</span><span><b>Q</b> Drop item</span>
     <span><b>Middle click</b> Pick block (Creative)</span><span><b>F3</b> Debug info</span>
     <span><b>Esc</b> Pause / close menu</span><span><b>Double Space</b> Fly (Creative)</span>
+    <span><b>Safe base</b> Regular monsters will not spawn within 8 blocks of cobblestone, mossy cobblestone, cobble slabs or stairs, fences, or fence gates. Bosses, dungeon spawners, and animals still can.</span>
     <span><b>/locate citadel</b> Points to the Iron Citadel, a rare steel fortress inspired by the Maginot Line. Off when No Cheating is on.</span><span><b>Bunker lever</b> On the main fort floor. Right-click or Use opens the blast door. The stairs go down to bedrock.</span><span><b>Cannons</b> Steel cannons on the fort aim and charge a shot you can dodge. Mine the cannon block for iron. Peaceful keeps them from firing.</span><span><b>Void</b> Below bedrock there is no floor, but you can place blocks and pour water there. Fall past Y -64 and the void hurts you. Creative still dies below Y -96. A void death takes every item.</span>
     <span><b>Shift+Click</b> Quick move items</span><span><b>Right click slot</b> Split stack</span>
   </div>
@@ -2417,6 +2418,7 @@ class World{
     if(id===147&&!c.bents.has(i))c.bents.set(i,{items:new Array(5).fill(null),cd:0}); // a hopper works from the moment it is placed
     if(old!==id&&c.bents.has(i)&&BLOCKS[old].gui){if(!opt.keepEntity){const be=c.bents.get(i);c.bents.delete(i);if(!opt.noDrop&&be&&be.items&&typeof dropInventory==='function')dropInventory(be.items,x,y,z)}}
     if(c.lit){if(opt.noLight)c.relight=true;else this.updateLightAt(x,y,z,old,id)}
+    if(spawnGuardId(old)||spawnGuardId(id))c.guards=null; // cobble and fences block nearby monster spawns
     this.markDirtyAround(x,y,z);
     if(!opt.gen){const pdx=(x>>4)-((player&&player.x||0)>>4),pdz=(z>>4)-((player&&player.z||0)>>4);if(pdx*pdx+pdz*pdz<=9){c._alEdit=true}} // antiLagPerfV1
     if(!opt.gen&&!opt.silent){this.neighborChanged(x,y,z);}
@@ -11775,6 +11777,10 @@ function purgeMobs(){
   if(game.ax&&game.ax.mobs)game.ax.mobs=game.ax.mobs.filter(e=>!hostileEntity(e));
   if(game.dims)for(const k in game.dims){const d=game.dims[k];if(d&&d.ents)d.ents=d.ents.filter(e=>!hostileEntity(e))}
 }
+const SPAWN_GUARD_IDS=new Set([4,30,56,59,61,183,192,195,196,197]); // cobble, mossy cobble, cobble slab/stairs, oak/spruce/birch fences and gates
+function spawnGuardId(id){return SPAWN_GUARD_IDS.has(id)}
+function chunkGuards(c){if(c.guards)return c.guards;const out=[],bl=c.blocks;for(let i=0;i<bl.length;i++)if(spawnGuardId(bl[i]))out.push(i);c.guards=out;return out}
+function nearSpawnGuard(x,y,z){const r=8;for(let cx=(x-r)>>4;cx<=(x+r)>>4;cx++)for(let cz=(z-r)>>4;cz<=(z+r)>>4;cz++){const c=world.getChunk(cx,cz);if(!c||!c.generated)continue;const g=chunkGuards(c);if(!g.length)continue;const wx=cx*16,wz=cz*16;for(let n=0;n<g.length;n++){const i=g[n],bx=wx+(i>>13),by=i&511,bz=wz+((i>>9)&15);if(Math.abs(bx-x)<=r&&Math.abs(by-y)<=r&&Math.abs(bz-z)<=r)return true}}return false}
 function trySpawnMobs(){
   if(!player||player.dead||mpMobsFromHost())return;const p=player;let hostile=0,passive=0;for(const e of entities){if(!(e instanceof Mob)||e.dead)continue;const dx=e.x-p.x,dz=e.z-p.z;if(dx*dx+dz*dz>128*128)continue;if(e.def.passive||e.def.animal)passive++;else hostile++}
   const lifeWild=typeof lifeOn==='function'&&lifeOn()&&world&&world.dimKey==='over';
@@ -11786,13 +11792,13 @@ function trySpawnMobs(){
     if(lifeWild)continue; // Realistic Life: wildlife comes from lifePopulate, not zombies, creepers or farm animals
     if(!world.lava&&!world.nether&&!world.end&&!world.modDim)spots=spots.filter(y=>world.getLight(x,y,z)<=3&&world.getSky(x,y,z)*dayF<1); // overworld hostiles want the dark: unlit caves and rooms by day, anywhere unlit at night
     if(!spots.length)continue;const y=spots[floor(Math.random()*spots.length)];
-    const dx=x-p.x,dz=z-p.z,dy=y-p.y;const d2=dx*dx+dy*dy+dz*dz;if(d2<18*18)continue;if(typeof campNear==='function'&&campNear(x,y,z,11))continue;
+    const dx=x-p.x,dz=z-p.z,dy=y-p.y;const d2=dx*dx+dy*dy+dz*dz;if(d2<18*18)continue;if(typeof campNear==='function'&&campNear(x,y,z,11))continue;if(nearSpawnGuard(x,y,z))continue;
     const sk=world.getSky(x,y,z),bl=world.getLight(x,y,z);const effSky=sk*dayF; // at night the sky gives no protection: any unlit spot can spawn
     if(world.modDim){const md=MODDIM[world.modDim];if(md.era&&!md.mobs.length)continue;const pick=md.mobs[Math.random()<(md.firstOdds||0.6)?0:1];const def=MOBDEF[pick]; // modDimsV1: each fun-mod dimension spawns its own two mobs
-      if((def.passive?passive<10:def.neutral?entities.filter(e=>e.type===pick&&!e.dead).length<4:hostile<12&&game.difficulty>0&&!noMobsOn())&&Math.random()<0.25){const n=def.passive?1+floor(Math.random()*2):1;for(let i=0;i<n;i++){const ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2;const oy=y+(def.flying?2:0);if(!feetHeadFree(ox,oy,oz,!!def.tall)||(!def.flying&&!BLOCKS[world.getBlock(ox,y-1,oz)].opaque))continue;const m=new Mob(pick,ox+0.5,oy,oz+0.5);if(boxesOverlapEntity(m.x-m.w/2,m.y,m.z-m.w/2,m.x+m.w/2,m.y+m.h,m.z+m.w/2))continue;entities.push(m);if(def.passive)passive++;else if(!def.neutral)hostile++}}
+      if((def.passive?passive<10:def.neutral?entities.filter(e=>e.type===pick&&!e.dead).length<4:hostile<12&&game.difficulty>0&&!noMobsOn())&&Math.random()<0.25){const n=def.passive?1+floor(Math.random()*2):1;for(let i=0;i<n;i++){const ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2;const oy=y+(def.flying?2:0);if(!def.passive&&nearSpawnGuard(ox,oy,oz))continue;if(!feetHeadFree(ox,oy,oz,!!def.tall)||(!def.flying&&!BLOCKS[world.getBlock(ox,y-1,oz)].opaque))continue;const m=new Mob(pick,ox+0.5,oy,oz+0.5);if(boxesOverlapEntity(m.x-m.w/2,m.y,m.z-m.w/2,m.x+m.w/2,m.y+m.h,m.z+m.w/2))continue;entities.push(m);if(def.passive)passive++;else if(!def.neutral)hostile++}}
       continue}
     if(world.lava){const g=world.getBlock(x,y-1,z);const inf=world.lavaInfo(x,z);const cave=world.getSky(x,y,z)===0&&y<inf.height-4;
-      const place=(type,n,tall)=>{for(let i=0;i<n;i++){const ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2;const b0=world.getBlock(ox,y,oz);if((b0!==0&&b0!==129)||world.getBlock(ox,y+1,oz)!==0||(tall&&world.getBlock(ox,y+2,oz)!==0)||!BLOCKS[world.getBlock(ox,y-1,oz)].opaque)continue;const m=new Mob(type,ox+0.5,y,oz+0.5);if(boxesOverlapEntity(m.x-m.w/2,m.y,m.z-m.w/2,m.x+m.w/2,m.y+m.h,m.z+m.w/2))continue;entities.push(m);if(MOBDEF[type].passive)passive++;else hostile++}};
+      const place=(type,n,tall)=>{for(let i=0;i<n;i++){const ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2;if(!(MOBDEF[type]&&MOBDEF[type].passive)&&nearSpawnGuard(ox,y,oz))continue;const b0=world.getBlock(ox,y,oz);if((b0!==0&&b0!==129)||world.getBlock(ox,y+1,oz)!==0||(tall&&world.getBlock(ox,y+2,oz)!==0)||!BLOCKS[world.getBlock(ox,y-1,oz)].opaque)continue;const m=new Mob(type,ox+0.5,y,oz+0.5);if(boxesOverlapEntity(m.x-m.w/2,m.y,m.z-m.w/2,m.x+m.w/2,m.y+m.h,m.z+m.w/2))continue;entities.push(m);if(MOBDEF[type].passive)passive++;else hostile++}};
       if(!noMobsOn()&&game.difficulty>0&&!cave&&(g===127||g===128||g===135||g===125)){ // lavaRichV1: groups of piglins and lots of obsidian golems (and mites) on the Lava World surface
         const cnt=t=>entities.filter(e=>e instanceof Mob&&!e.dead&&e.type===t).length;
         const rp=Math.random();
@@ -11803,10 +11809,10 @@ function trySpawnMobs(){
         else if(g===125&&inf.volcano){if(r<0.06)place(Math.random()<0.5?'ember_imp':'blaze',1,true)}
         else if((g===127||g===128||g===135||g===125)&&r<0.08){const k=Math.random();place(k<0.42?'cinder_hound':k<0.8?'ember_imp':k<0.93?'magma_brute':'blaze',k<0.42?1+floor(Math.random()*2):1,true)}}
       continue}
-    if(world.end){if(hostile<40&&game.difficulty>0&&Math.random()<0.5){const n=1+floor(Math.random()*3);for(let i=0;i<n;i++){const ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2;if(world.getBlock(ox,y,oz)!==0||world.getBlock(ox,y+1,oz)!==0||world.getBlock(ox,y+2,oz)!==0||world.getBlock(ox,y-1,oz)!==99)continue;entities.push(new Mob('enderman',ox+0.5,y,oz+0.5));hostile++}}continue}
-    if(world.nether){if(hostile<24&&game.difficulty>0&&Math.random()<0.5){const nearFort=world.getBlock(x,y-1,z)===88||world.getBlock(x,y-2,z)===88;const type=nearFort&&Math.random()<0.6?'wither_skeleton':nearFort&&Math.random()<0.3?'blaze':Math.random()<0.45?'piglin':'zombified_piglin';const n=type==='blaze'?1:2+floor(Math.random()*3);for(let i=0;i<n;i++){const ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2;if(world.getBlock(ox,y,oz)!==0||world.getBlock(ox,y+1,oz)!==0||!BLOCKS[world.getBlock(ox,y-1,oz)].opaque)continue;entities.push(new Mob(type,ox+0.5,y,oz+0.5));hostile++}}continue}
+    if(world.end){if(hostile<40&&game.difficulty>0&&Math.random()<0.5){const n=1+floor(Math.random()*3);for(let i=0;i<n;i++){const ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2;if(nearSpawnGuard(ox,y,oz)||world.getBlock(ox,y,oz)!==0||world.getBlock(ox,y+1,oz)!==0||world.getBlock(ox,y+2,oz)!==0||world.getBlock(ox,y-1,oz)!==99)continue;entities.push(new Mob('enderman',ox+0.5,y,oz+0.5));hostile++}}continue}
+    if(world.nether){if(hostile<24&&game.difficulty>0&&Math.random()<0.5){const nearFort=world.getBlock(x,y-1,z)===88||world.getBlock(x,y-2,z)===88;const type=nearFort&&Math.random()<0.6?'wither_skeleton':nearFort&&Math.random()<0.3?'blaze':Math.random()<0.45?'piglin':'zombified_piglin';const n=type==='blaze'?1:2+floor(Math.random()*3);for(let i=0;i<n;i++){const ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2;if(nearSpawnGuard(ox,y,oz)||world.getBlock(ox,y,oz)!==0||world.getBlock(ox,y+1,oz)!==0||!BLOCKS[world.getBlock(ox,y-1,oz)].opaque)continue;entities.push(new Mob(type,ox+0.5,y,oz+0.5));hostile++}}continue}
     if(bl<=3&&effSky<1&&hostile<(night?75:45)*(horror?1.5:1)&&game.difficulty>0){let type=pickHostile(c,x,y,z);if(!type)continue;if(CUSTOM_WILD.hostile.length&&Math.random()<0.12)type=modWildPick(CUSTOM_WILD.hostile,type,c.biomes[(x&15)*16+(z&15)]);if(horror&&night&&Math.random()<0.15&&!entities.some(e=>e instanceof Mob&&e.type==='stalker'&&!e.dead))type='stalker';else if(horror&&night&&Math.random()<0.05&&!entities.some(e=>e instanceof Mob&&e.type==='cartoon_cat'&&!e.dead))type='cartoon_cat';const n=(type==='spider'||type==='slime'||type==='witch'||type==='stalker'||type==='cartoon_cat')?1:type==='enderman'?1+floor(Math.random()*2):1+floor(Math.random()*3);
-      for(let i=0;i<n;i++){let ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2,oy=y;const tall=!!MOBDEF[type].tall;if(!feetHeadFree(ox,oy,oz,tall)){const npos=findClearNear(ox,oy,oz,tall,2);if(!npos)continue;ox=npos[0];oy=npos[1];oz=npos[2]}const m=new Mob(type,ox+0.5,oy,oz+0.5);if(type==='slime'&&oy<40&&Math.random()<0.5)m.setSize(3);if(boxesOverlapEntity(m.x-m.w/2,m.y,m.z-m.w/2,m.x+m.w/2,m.y+m.h,m.z+m.w/2))continue;entities.push(m);hostile++}}
+      for(let i=0;i<n;i++){let ox=x+floor(Math.random()*5)-2,oz=z+floor(Math.random()*5)-2,oy=y;const tall=!!MOBDEF[type].tall;if(!feetHeadFree(ox,oy,oz,tall)){const npos=findClearNear(ox,oy,oz,tall,2);if(!npos)continue;ox=npos[0];oy=npos[1];oz=npos[2]}if(nearSpawnGuard(ox,oy,oz))continue;const m=new Mob(type,ox+0.5,oy,oz+0.5);if(type==='slime'&&oy<40&&Math.random()<0.5)m.setSize(3);if(boxesOverlapEntity(m.x-m.w/2,m.y,m.z-m.w/2,m.x+m.w/2,m.y+m.h,m.z+m.w/2))continue;entities.push(m);hostile++}}
   }
   // passive animals: surface only, daylight, grass
   if(!lifeWild&&passive<14&&day>0.5&&Math.random()<0.25*(MOD_RULES.mobs===undefined?1:MOD_RULES.mobs)){const cx=(floor(p.x)>>4)+floor(Math.random()*11)-5,cz=(floor(p.z)>>4)+floor(Math.random()*11)-5;const c=world.getChunk(cx,cz);if(c&&c.generated){const x=cx*16+floor(Math.random()*16),z=cz*16+floor(Math.random()*16);const y=surfaceSpot(x,z);
